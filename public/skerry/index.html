@@ -209,6 +209,16 @@ brute:".######.|#.#..#.#|########|#.####.#|########|.##..##.|.##..##.|###..###",
 king:"#.#..#.#|########|.#.##.#.|.######.|########|#.####.#|#.#..#.#|.#....#."
 };
 const BM={};for(const k in ART){const a=new Uint8Array(64);ART[k].split('|').forEach((r,j)=>{for(let i=0;i<8;i++)a[j*8+i]=r[i]==='#'?1:0});BM[k]=a}
+/* finer 16 by 16 pictures, used where the screen has room. Anything not redrawn yet is the 8 by 8 picture doubled */
+const ART16={
+you:"......####......|.....######.....|.....######.....|.....######.....|......####......|....########..#.|...##########.#.|..###.####.####.|..##..####..#.#.|..##..####....#.|......####......|.....######.....|.....##..##.....|.....##..##.....|.....##..##.....|....###..###....",
+beast:"................|................|...........#..#.|..........######|.........###.###|#.......########|##....#########.|.##############.|.#############..|..###########...|..###########...|..##.##..##.##..|..##.##..##.##..|..##.##..##.##..|.###.##.###.##..|................",
+forest:"......####......|....###.####....|...####.#####...|..######.#####..|..###.########..|.#####.####.###.|.##############.|.###.#####.####.|..############..|..####.#####.#..|...##########...|.....######.....|......####......|......####......|.....######.....|................",
+sea:"................|................|................|....####........|..##....##......|##........######|................|................|................|................|............####|##........##....|..########......|................|................|................",
+town:"................|.......##.......|......####......|.....######.....|.##..######..##.|####.##..##.####|####.##..##.####|#..#.######.#..#|#..#.######.#..#|####.##..##.####|################|################|###..######..###|###..######..###|###..######..###|................"
+};
+const B16={};for(const k in BM){const a=new Uint8Array(256);if(ART16[k])ART16[k].split('|').forEach((r,j)=>{for(let i=0;i<16;i++)a[j*16+i]=r[i]==='#'?1:0});else for(let j=0;j<16;j++)for(let i=0;i<16;i++)a[j*16+i]=BM[k][(j>>1)*8+(i>>1)];B16[k]=a}
+let TS=8;
 const SEA=0,GRASS=1,FOREST=2,HILL=3,MOUNT=4,SWAMP=5,SAND=6,WALL=7,FLOOR=8,EXIT=9,CHEST=10;
 const TART=['sea','grass','forest','hill','mount','swamp','sand','wall','floor','exit','chest'],PASS=[0,1,1,1,0,1,1,0,1,1,1],COST=[0,1,1.5,2,0,2,1,0,0,0,0];
 // palette: 0 black, 1 the tone, then colours that no tone uses
@@ -435,19 +445,20 @@ const cv=$('cv'),ctx=cv.getContext('2d');let K=3,COLS=13,ROWS=11,FW=0,FH=0,buf,i
 const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
 function resize(){
   const v=$('view'),vw=Math.floor(v.clientWidth)||360;ROWS=11;
-  if(WIDE.matches){const vh=(v.clientHeight||600)-8;COLS=17;K=Math.max(3,Math.floor(Math.min((vw-8)/(COLS*8),vh/(ROWS*8))));for(const r of [13,15])if(r*8*K<=vh)ROWS=r}   // wide screens: 17 squares across, drawn as large as fits, with extra rows when there is height to spare
-  else{K=vw>=480?4:vw>=312?3:2;COLS=Math.min(17,Math.floor((vw-4)/(8*K)));if(COLS%2===0)COLS--}
-  FW=COLS*8;FH=ROWS*8;cv.width=FW;cv.height=FH;cv.style.width=FW*K+'px';cv.style.height=FH*K+'px';buf=new Uint8Array(FW*FH);img=ctx.createImageData(FW,FH);
+  if(WIDE.matches){   // wide screens: finer pictures, each art dot a whole number of real screen pixels, as many squares as fit
+    const d=window.devicePixelRatio||1,aw=(vw-8)*d,ah=((v.clientHeight||600)-8)*d,k=Math.max(1,Math.floor(Math.min(aw/(17*16),ah/(11*16))));
+    TS=16;K=k/d;COLS=19*16*k<=aw?19:17;for(const r of [13,15])if(r*16*k<=ah)ROWS=r}
+  else{TS=8;K=vw>=480?4:vw>=312?3:2;COLS=Math.min(17,Math.floor((vw-4)/(8*K)));if(COLS%2===0)COLS--}
+  FW=COLS*TS;FH=ROWS*TS;cv.width=FW;cv.height=FH;cv.style.width=FW*K+'px';cv.style.height=FH*K+'px';buf=new Uint8Array(FW*FH);img=ctx.createImageData(FW,FH);
 }
-function stamp(name,cx,cy,clear,col){const b=BM[name],x0=cx*8,y0=cy*8,c=col||1;for(let j=0;j<8;j++)for(let i=0;i<8;i++){const v=b[j*8+i];if(v||clear)buf[(y0+j)*FW+x0+i]=v?c:0}}
+function stamp(name,cx,cy,clear,col){const b=TS===16?B16[name]:BM[name],x0=cx*TS,y0=cy*TS,c=col||1;for(let j=0;j<TS;j++)for(let i=0;i<TS;i++){const v=b[j*TS+i];if(v||clear)buf[(y0+j)*FW+x0+i]=v?c:0}}
 function drawMapView(){
-  // the whole island, two pixels to the square, showing only what has been seen
-  const ox=(FW-WN*2)>>1,oy=(FH-WN*2)>>1;let pc=1;const p=(x,y)=>{if(x>=0&&y>=0&&x<FW&&y<FH)buf[y*FW+x]=pc};
+  // the whole island, two dots to the square, showing only what has been seen
+  const q=TS/8,mw=FW/q,mh=FH/q,ox=(mw-WN*2)>>1,oy=(mh-WN*2)>>1,p=(x,y,c)=>{if(x>=0&&y>=0&&x<mw&&y<mh)for(let b=0;b<q;b++)for(let a=0;a<q;a++)buf[(y*q+b)*FW+x*q+a]=c};
   for(let y=0;y<WN;y++)for(let x=0;x<WN;x++){if(!explored[y*WN+x])continue;const t=world.t[y*WN+x],X=ox+x*2,Y=oy+y*2;
-    if(t===SEA)continue;pc=t===MOUNT?C_STONE:1;if(t===MOUNT||t===HILL){p(X,Y);p(X+1,Y);p(X,Y+1);p(X+1,Y+1)}else if(t===FOREST){p(X,Y);p(X+1,Y+1)}else p(X,Y)}
-  world.sites.forEach((s,k)=>{if(!S.known[k])return;const X=ox+s.x*2,Y=oy+s.y*2;for(let a=-3;a<=4;a++)for(let b=-3;b<=4;b++){const edge=a===-3||a===4||b===-3||b===4;if(X+a>=0&&Y+b>=0&&X+a<FW&&Y+b<FH)buf[(Y+b)*FW+X+a]=(edge?1:s.t==='town'?0:S.done[k]?0:((a+b)&1))?SCOL[s.t]:0}});
-  pc=C_YOU;
-  const X=ox+S.x*2,Y=oy+S.y*2;for(let a=-2;a<=3;a++){p(X+a,Y);p(X+a,Y+1);p(X,Y+a);p(X+1,Y+a)}
+    if(t===SEA)continue;const pc=t===MOUNT?C_STONE:1;if(t===MOUNT||t===HILL){p(X,Y,pc);p(X+1,Y,pc);p(X,Y+1,pc);p(X+1,Y+1,pc)}else if(t===FOREST){p(X,Y,pc);p(X+1,Y+1,pc)}else p(X,Y,pc)}
+  world.sites.forEach((s,k)=>{if(!S.known[k])return;const X=ox+s.x*2,Y=oy+s.y*2;for(let a=-3;a<=4;a++)for(let b=-3;b<=4;b++){const edge=a===-3||a===4||b===-3||b===4;p(X+a,Y+b,(edge?1:s.t==='town'?0:S.done[k]?0:((a+b)&1))?SCOL[s.t]:0)}});
+  const X=ox+S.x*2,Y=oy+S.y*2;for(let a=-2;a<=3;a++){p(X+a,Y,C_YOU);p(X+a,Y+1,C_YOU);p(X,Y+a,C_YOU);p(X+1,Y+a,C_YOU)}
 }
 function render(){
   if(!buf)resize();
