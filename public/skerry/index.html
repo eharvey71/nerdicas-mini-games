@@ -70,12 +70,27 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 #how p,#how ul{margin:4px 10px 6px}
 #how ul{padding-left:1.3em}
 #how li{margin-bottom:2px}
+#side{display:contents}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;align-items:center;padding:0}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #side>*{flex-shrink:0}
+  #stat{font-size:15px;padding:6px 10px}#stat .gl{font-size:12px;width:52px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}#stat .bar{width:38px;height:9px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>SKERRY</h1><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>SKERRY</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
   <div id="stat"></div>
   <div id="log"></div>
   <div id="pad"></div>
@@ -115,6 +130,7 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
     <h2>SAVING</h2>
     <p>The game saves itself as you walk the island, on this device. A lair is not saved part-way. Death ends the run and a new island is made.</p>
   </details>
+</div>
 </div>
 <script>
 "use strict";
@@ -416,8 +432,11 @@ function win(){
 
 /* ---------- drawing ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let K=3,COLS=13,ROWS=11,FW=0,FH=0,buf,img;
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
 function resize(){
-  const vw=Math.floor($('view').clientWidth)||360;K=vw>=480?4:vw>=312?3:2;COLS=Math.min(17,Math.floor((vw-4)/(8*K)));if(COLS%2===0)COLS--;ROWS=11;
+  const v=$('view'),vw=Math.floor(v.clientWidth)||360;ROWS=11;
+  if(WIDE.matches){const vh=(v.clientHeight||600)-8;COLS=17;K=Math.max(3,Math.floor(Math.min((vw-8)/(COLS*8),vh/(ROWS*8))));for(const r of [13,15])if(r*8*K<=vh)ROWS=r}   // wide screens: 17 squares across, drawn as large as fits, with extra rows when there is height to spare
+  else{K=vw>=480?4:vw>=312?3:2;COLS=Math.min(17,Math.floor((vw-4)/(8*K)));if(COLS%2===0)COLS--}
   FW=COLS*8;FH=ROWS*8;cv.width=FW;cv.height=FH;cv.style.width=FW*K+'px';cv.style.height=FH*K+'px';buf=new Uint8Array(FW*FH);img=ctx.createImageData(FW,FH);
 }
 function stamp(name,cx,cy,clear,col){const b=BM[name],x0=cx*8,y0=cy*8,c=col||1;for(let j=0;j<8;j++)for(let i=0;i<8;i++){const v=b[j*8+i];if(v||clear)buf[(y0+j)*FW+x0+i]=v?c:0}}
@@ -502,6 +521,11 @@ addEventListener('keydown',e=>{
   const k=e.key.length===1?e.key.toLowerCase():e.key,b=pads.find(p=>p.keys.includes(k));
   if(b){e.preventDefault();wake();b.f()}
 });
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=$('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();resize();render()});addEventListener('resize',lab);lab()}
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{resize();render()},120)});
 try{const v=localStorage.getItem('skerry.vol');if(v!==null)vol=clamp(+v||0,0,2);const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%HUES.length}catch(e){}
 setTone();setSnd();resize();
