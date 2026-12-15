@@ -21,7 +21,7 @@ body{display:flex;justify-content:center;touch-action:manipulation;-webkit-user-
 #app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-family:var(--font-display);font-size:15px;letter-spacing:.35em;margin:0;font-weight:700}
-#snd{font-size:11px;padding:4px 8px;min-height:0}
+#snd,#full{font-size:11px;padding:4px 8px;min-height:0}
 #home{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);border:2px solid var(--fg);padding:4px 8px;text-decoration:none;white-space:nowrap}
 #home:active{background:var(--fg);color:var(--bg)}
 #home:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
@@ -61,18 +61,39 @@ button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:va
 button:active{background:var(--fg);color:var(--bg)}
 button:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
 button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #view canvas{width:auto;height:auto}#snd,#full,#home{font-size:13px;padding:6px 10px}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a id="home" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>HOLLOWDEEP</h1><button id="snd" type="button">SOUND LOW</button></header>
+  <header><a id="home" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>HOLLOWDEEP</h1><button id="full" type="button" hidden>FULL SCREEN</button><button id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv" width="280" height="192"></canvas><div id="ovl"></div><div id="ban"></div></div>
+  <div id="side">
   <div id="stat"></div>
   <div id="log"></div>
   <div id="pad"></div>
 </div>
+</div>
 <script>
 "use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const d=n=>rnd(1,Math.max(1,n|0));
@@ -733,6 +754,15 @@ addEventListener('keydown',ev=>{
 try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%HUES.length;const v=localStorage.getItem('hollowdeep.vol');vol=v===null?(localStorage.getItem('hollowdeep.mute')==='1'?0:1):clamp(+v||0,0,2);muted=vol===0}catch(e){}
 setSnd();
 setHue();render();
+/* wide screens: the 280 by 192 picture as large as fits, each dot a whole number of screen pixels */
+function wideFit(){const c=document.getElementById('cv');if(!WIDE.matches){c.style.width=c.style.height='';return}
+  const v=document.getElementById('view'),q=window.devicePixelRatio||1,k=Math.max(1,Math.floor(Math.min((v.clientWidth-8)*q/280,(v.clientHeight-8)*q/192)));c.style.width=280*k/q+'px';c.style.height=192*k/q+'px'}
+addEventListener('resize',wideFit);wideFit();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
 </body>
 </html>

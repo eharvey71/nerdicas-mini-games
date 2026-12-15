@@ -70,12 +70,27 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 #how p,#how ul{margin:4px 10px 6px}
 #how ul{padding-left:1.3em}
 #how li{margin-bottom:2px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #view canvas{width:auto;height:auto}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>STOP THE PRESS</h1><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>STOP THE PRESS</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
   <div id="line"></div>
   <div id="verbs"></div>
   <div id="inv"></div>
@@ -118,8 +133,14 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
     <p>The game saves itself after every action, on this device. One or two things are hidden in a different place each new game.</p>
   </details>
 </div>
+</div>
 <script>
 "use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
 const $=id=>document.getElementById(id);
 const ri=n=>Math.floor(Math.random()*n),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -572,8 +593,9 @@ function hero(x,y,face,moving){
   if(held==='camera')camera(x+face*11,y-24);
 }
 function draw(){
-  const w=Math.max(160,Math.floor($('view').clientWidth)||358),dpr=Math.min(3,(typeof devicePixelRatio==='number'&&devicePixelRatio)||1),pw=Math.round(w*dpr),ph=Math.round(w*200/320*dpr);
+  const wd=WIDE.matches,w=wd?wideBox(1.6)[0]:Math.max(160,Math.floor($('view').clientWidth)||358),dpr=Math.min(3,(typeof devicePixelRatio==='number'&&devicePixelRatio)||1),pw=Math.round(w*dpr),ph=Math.round(w*200/320*dpr);
   if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
+  cv.style.width=wd?w+'px':'';cv.style.height=wd?Math.round(w*200/320)+'px':'';
   SC=pw/320;ctx.setTransform(SC,0,0,SC,0,0);ctx.lineJoin='round';ctx.lineCap='round';
   if(!G){R(0,0,320,200,'#101733');T('THE WEEKLY PECULIAR',160,70,16,'#ff5a8a');T('"All the news that fits, we print."',160,92,7,'#e8e2c8');moonHead(160,130,1.6,1);return}
   const img=PIC[G.room];
@@ -625,6 +647,11 @@ try{const v=localStorage.getItem('stoppress.vol');if(v!==null)vol=clamp(+v||0,0,
 setTone();setSnd();ambient();
 lines=[{t:'STOP THE PRESS. A short adventure for one reporter and one deadline.'}];
 render();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
 </body>
 </html>

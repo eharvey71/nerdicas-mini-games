@@ -100,12 +100,26 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 #stat .lab{margin-right:3px}
 #log .deck{color:var(--goal)}
 #log{height:7.2em}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>CRYPTWARD</h1><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>CRYPTWARD</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="vbtn"><button class="mini" id="turn" type="button">TURN VIEW</button><button class="mini" id="tilt" type="button">TILT LOW</button><button class="mini" id="zoom" type="button">ZOOM OUT</button></div><div id="msg"></div></div>
+  <div id="side">
   <div id="stat"></div>
   <div id="log"></div>
   <div id="pad"></div>
@@ -230,8 +244,14 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
     <p>The quest saves itself at the end of every round, and the campaign saves after every quest and purchase, on this device.</p>
   </details>
 </div>
+</div>
 <script>
 "use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
 const $=id=>document.getElementById(id);
 const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -612,7 +632,7 @@ function setZoom(){
   if(!zoom||tw===fit){const uu=rot%2?BH:BW,vv=rot%2?BW:BH;cam.x=(uu-vv)*tw/4;cam.y=(uu+vv)*th/4-hu*.6}else if(S&&mode==='play'){const h=S.turn>=0?H():liveH()[0];if(h)focus(h.cell)}
   cv.style.touchAction=zoom?'none':'manipulation';$('zoom').textContent=zoom?'ZOOM OUT':'ZOOM IN';$('tilt').textContent='TILT '+TILTN[tilt];
 }
-function resize(){const w=$('view').clientWidth||320;W=Math.max(240,w-4);VH=Math.round(clamp(W*.8,220,430));Hh=VH+STRIP+4;DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(Hh*DPR);cv.style.height=Hh+'px';setZoom()}
+function resize(){const w=$('view').clientWidth||320;W=Math.max(240,w-4);if(WIDE.matches){Hh=Math.max(260,$('view').clientHeight-4);VH=Hh-STRIP-4}else{VH=Math.round(clamp(W*.8,220,430));Hh=VH+STRIP+4}DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(Hh*DPR);cv.style.height=Hh+'px';setZoom()}
 function text(t,x,y,col,al,sz){ctx.font=`bold ${sz||11}px "Courier New",monospace`;ctx.textAlign=al||'left';ctx.fillStyle=col||FG;ctx.fillText(t,x,y)}
 const SKULL=".#####.|#######|#.###.#|#.###.#|.#####.|..#.#..|..###..",SHIELD="#######|#######|#######|#######|.#####.|..###..|...#...";
 function icon(art,x,y,p,col){ctx.fillStyle=col;art.split('|').forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='#')ctx.fillRect(x+i*p,y+j*p,p,p)})}
@@ -757,6 +777,11 @@ try{const v=localStorage.getItem('cryptward.vol');if(v!==null)vol=clamp(+v||0,0,
 setTone();setSnd();resize();
 show([['CRYPTWARD','big'],['One to four heroes. The crypt fights back.'],['A new crypt and a new task every quest.']]);
 render();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
 </body>
 </html>

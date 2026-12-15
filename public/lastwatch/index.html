@@ -77,12 +77,27 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 canvas{touch-action:none}
 #vbtn{position:absolute;right:5px;bottom:5px;display:grid;grid-template-columns:1fr 1fr;gap:5px;line-height:1.2;direction:rtl}
 #vbtn .mini{direction:ltr;background:rgba(0,0,0,.8);padding:0 8px;min-height:40px;min-width:104px;font-size:12px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px}#stat .sol{font-size:14px}#pad button{font-size:13px}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>LASTWATCH</h1><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>LASTWATCH</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="vbtn" hidden><button class="mini" id="bview" type="button">VIEW: ANGLED</button><button class="mini" id="bturn" type="button">TURN VIEW</button><button class="mini" id="bzoom" type="button">ZOOM: MID</button><button class="mini" id="btilt" type="button">TILT: MID</button></div><div id="msg"></div></div>
+  <div id="side">
   <div id="hint"></div>
   <div id="stat"></div>
   <div id="pad"></div>
@@ -171,8 +186,14 @@ canvas{touch-action:none}
     <p>The score is how many of the four come home. In FETCH that means soldiers inside the landing zone at EVAC. In the others it is everyone still alive. The mission fails if everyone is killed, or the turns run out in FETCH, SWEEP or BOMB. The best score is kept for each mission and rank.</p>
   </details>
 </div>
+</div>
 <script>
 "use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
 const $=id=>document.getElementById(id);
 const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -433,9 +454,9 @@ const carrierHome=()=>{const c=S.core.by>=0&&S.units[S.core.by];return c&&!c.dea
 const cv=$('cv'),ctx=cv.getContext('2d');let W=320,H=400,T=28,ox=0,DPR=1;
 const SOL='#7ff',HOS='#ff8a8a',WAR='#ff9bff',GOLD='#ffdc6b';
 function fit(){const v=$('view'),w=Math.max(240,(v.clientWidth||324)-4);let used=22,n=0;
-  for(const e of $('app').children)if(e.id!=='view'&&e.id!=='help'&&e.id!=='how'&&e.offsetHeight){used+=e.offsetHeight;n++}used+=n*6;
-  const vh=Math.min(window.innerHeight||1e9,window.visualViewport?visualViewport.height:1e9),av=clamp(vh-used-10,180,2000),t=Math.floor(Math.min(w/CW,av/CH));
-  const h=view&&mode==='play'?Math.round(Math.min(av,w*1.6)):t*CH,d=Math.min(3,window.devicePixelRatio||1);if(t===T&&w===W&&h===H&&d===DPR&&cv.width)return;
+  for(const e of KIDS())if(e.id!=='view'&&e.id!=='help'&&e.id!=='how'&&e.offsetHeight){used+=e.offsetHeight;n++}used+=n*6;
+  const vh=Math.min(window.innerHeight||1e9,window.visualViewport?visualViewport.height:1e9),av=WIDE.matches?Math.max(180,v.clientHeight-4):clamp(vh-used-10,180,2000),t=Math.floor(Math.min(w/CW,av/CH));   // wide screens: the board takes the whole frame
+  const h=view&&mode==='play'?Math.round(WIDE.matches?av:Math.min(av,w*1.6)):t*CH,d=Math.min(3,window.devicePixelRatio||1);if(t===T&&w===W&&h===H&&d===DPR&&cv.width)return;
   T=t;W=w;H=h;DPR=d;ox=Math.floor((W-T*CW)/2);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.height=H+'px'}
 function text(t,x,y,col,sz,al){ctx.font=`bold ${sz||10}px "Courier New",monospace`;ctx.textAlign=al||'center';ctx.fillStyle=col||FG;ctx.fillText(t,x,y)}
 function pips(u,x,y,col){const n=u.mhp,w=Math.max(2,Math.min(4,Math.floor((T-4)/n)-1));let px=x-(n*(w+1)-1)/2;for(let i=0;i<n;i++){ctx.fillStyle=i<u.hp?col:'rgba(255,255,255,.22)';ctx.fillRect(Math.round(px),y,w,3);px+=w+1}}
@@ -493,12 +514,13 @@ function draw(){
 
 /* ---------- the angled board: zoom, drag, turn ---------- */
 let view=1,rot=0,zoom=1,tilt=1,cam={u:5,v:9},camT=null,ordC=null;const ZW=[34,48,64],ZN=['FAR','MID','NEAR'],TK=[.36,.5,.68,.9],TN=['LOW','MID','HIGH','TOP'];
-const HH=()=>ZW[zoom]*TK[tilt]/2,HS=()=>clamp(1.3-TK[tilt]*.9,.4,1);
+const ZWZ=()=>Math.round(ZW[zoom]*(WIDE.matches?clamp(Math.min(W,H)/430,1,2.4):1));
+const HH=()=>ZWZ()*TK[tilt]/2,HS=()=>clamp(1.3-TK[tilt]*.9,.4,1);
 const R=(x,y)=>rot===0?[x,y]:rot===1?[y,CW-1-x]:rot===2?[CW-1-x,CH-1-y]:[CH-1-y,x];
 const RI=(u,v)=>rot===0?[u,v]:rot===1?[CW-1-v,u]:rot===2?[CW-1-u,CH-1-v]:[v,CH-1-u];
-function P2(x,y){const q=R(x,y),tw=ZW[zoom];return [W/2+((q[0]-q[1])-(cam.u-cam.v))*tw/2,H/2+((q[0]+q[1])-(cam.u+cam.v))*HH()]}
-function unP(px,py){const tw=ZW[zoom],a=(px-W/2)/(tw/2)+(cam.u-cam.v),b=(py-H/2)/HH()+(cam.u+cam.v);return RI(Math.round((a+b)/2),Math.round((b-a)/2))}
-const tokC=(x,y)=>{const p=P2(x,y);return [p[0],p[1]-ZW[zoom]*.4*HS()]};
+function P2(x,y){const q=R(x,y),tw=ZWZ();return [W/2+((q[0]-q[1])-(cam.u-cam.v))*tw/2,H/2+((q[0]+q[1])-(cam.u+cam.v))*HH()]}
+function unP(px,py){const tw=ZWZ(),a=(px-W/2)/(tw/2)+(cam.u-cam.v),b=(py-H/2)/HH()+(cam.u+cam.v);return RI(Math.round((a+b)/2),Math.round((b-a)/2))}
+const tokC=(x,y)=>{const p=P2(x,y);return [p[0],p[1]-ZWZ()*.4*HS()]};
 function clampCam(){const w=RI(cam.u,cam.v),q=R(clamp(w[0],0,CW-1),clamp(w[1],0,CH-1));cam.u=q[0];cam.v=q[1]}
 function lookAt(x,y){const q=R(x,y);cam.u=q[0];cam.v=q[1];camT=null}
 /* bring a square into the middle of the view if it is near an edge or off it */
@@ -506,7 +528,7 @@ function focus(x,y){if(FAST||!view||mode!=='play')return;const p=P2(x,y);if(p[0]
 function order(){if(ordC&&ordC.r===rot)return ordC.a;const a=[];for(let i=0;i<N;i++)a.push(i);a.sort((p,q)=>{const A=R(p%CW,(p/CW)|0),B=R(q%CW,(q/CW)|0);return (A[0]+A[1])-(B[0]+B[1])||A[0]-B[0]});ordC={r:rot,a};return a}
 function drawIso(now,tone){
   if(camT){cam.u+=(camT.u-cam.u)*.2;cam.v+=(camT.v-cam.v)*.2;if(Math.abs(camT.u-cam.u)+Math.abs(camT.v-cam.v)<.03)camT=null}
-  const tw=ZW[zoom],hw=tw/2,hh=HH(),hs=HS(),u=me(),P=cache.P,mv=u?K(u).mv:0,ord=order(),on=p=>p[0]>-tw&&p[0]<W+tw&&p[1]>-tw&&p[1]<H+tw*1.5;
+  const tw=ZWZ(),hw=tw/2,hh=HH(),hs=HS(),u=me(),P=cache.P,mv=u?K(u).mv:0,ord=order(),on=p=>p[0]>-tw&&p[0]<W+tw&&p[1]>-tw&&p[1]<H+tw*1.5;
   const dia=(sx,sy,k)=>{ctx.beginPath();ctx.moveTo(sx,sy-hh*k);ctx.lineTo(sx+hw*k,sy);ctx.lineTo(sx,sy+hh*k);ctx.lineTo(sx-hw*k,sy);ctx.closePath()};
   const box=(sx,sy,k,h,col,lw)=>{ctx.strokeStyle=col;ctx.lineWidth=lw;dia(sx,sy,k);ctx.stroke();dia(sx,sy-h,k);ctx.stroke();ctx.beginPath();for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0]]){ctx.moveTo(sx+a*hw*k,sy+b*hh*k);ctx.lineTo(sx+a*hw*k,sy+b*hh*k-h)}ctx.stroke()};
   const block=(sx,sy,k,h,a,slash)=>{const L=[sx-hw*k,sy],B=[sx,sy+hh*k],Rr=[sx+hw*k,sy];
@@ -608,10 +630,10 @@ function refresh(){const u=me();cache={P:null,aims:{}};
 let drag=null;
 function tapAt(px,py){
   if(!view){tap(Math.floor((px-ox)/T),Math.floor(py/T));return}
-  if(mode==='play'&&S){let best=null,bd=ZW[zoom]*.32;for(const o of S.units)if(!o.dead&&(o.side===0||vis[ix(o.x,o.y)])){const c=tokC(o.x,o.y),d=hyp(px-c[0],py-c[1]);if(d<bd){bd=d;best=o}}if(best){tap(best.x,best.y);return}}
+  if(mode==='play'&&S){let best=null,bd=ZWZ()*.32;for(const o of S.units)if(!o.dead&&(o.side===0||vis[ix(o.x,o.y)])){const c=tokC(o.x,o.y),d=hyp(px-c[0],py-c[1]);if(d<bd){bd=d;best=o}}if(best){tap(best.x,best.y);return}}
   const q=unP(px,py);tap(q[0],q[1])}
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,u:cam.u,v:cam.v,moved:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!drag||!view||mode!=='play')return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&hyp(dx,dy)<8)return;drag.moved=true;camT=null;const tw=ZW[zoom],a=dx/(tw/2),b=dy/HH();cam.u=drag.u-(a+b)/2;cam.v=drag.v-(b-a)/2;clampCam()});
+cv.addEventListener('pointermove',e=>{if(!drag||!view||mode!=='play')return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&hyp(dx,dy)<8)return;drag.moved=true;camT=null;const tw=ZWZ(),a=dx/(tw/2),b=dy/HH();cam.u=drag.u-(a+b)/2;cam.v=drag.v-(b-a)/2;clampCam()});
 cv.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved)return;const r=cv.getBoundingClientRect();tapAt(e.clientX-r.left,e.clientY-r.top)});
 cv.addEventListener('pointercancel',()=>{drag=null});
 const keep=()=>{try{localStorage.setItem('lastwatch.view',view+','+zoom+','+tilt)}catch(e){}};
@@ -625,6 +647,11 @@ try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.l
 setTone();setSnd();show([['LASTWATCH','big'],['Four soldiers, one wreck, and a way home.']]);refresh();
 function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 loop();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
 </body>
 </html>

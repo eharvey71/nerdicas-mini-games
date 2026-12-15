@@ -152,11 +152,24 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 #app.play.land #log{grid-column:2;grid-row:3;height:auto;min-height:2.8em;font-size:11px}
 #app.play.land #pad{grid-column:2;grid-row:4;gap:4px}#app.play.land #pad button{min-height:34px;padding:6px 1px}
 #app.play.land.sheet{display:flex;height:auto}#app.play.land.sheet #log{height:12em}
+/* wide screens: the sideways layout (board left, column right) with room to breathe; the title screen gets a wider column */
+@media (min-width:900px) and (min-height:500px){
+  #app:not(.play),#app.play.sheet{max-width:980px}
+  h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #app.play.land{max-width:1700px;grid-template-columns:minmax(0,1fr) 400px;gap:8px 14px;padding:10px 18px 14px}
+  #app.play.land header{grid-column:1/-1;grid-row:1}#app.play.land #view{grid-row:2/-1}#app.play.land h1{font-size:19px;letter-spacing:.2em}
+  #app.play.land #stat{font-size:14px;line-height:1.4;padding:5px 9px;gap:3px}#app.play.land #stat .gl{width:52px;font-size:11px}#app.play.land #stat .lab{font-size:12px;margin-right:5px}#app.play.land #stat .bar{display:inline-block}
+  #app.play.land #log{font-size:13px}
+  #app.play.land #pad{gap:6px}#app.play.land #pad button{min-height:44px;padding:8px 2px;font-size:13px}
+  /* with a mouse there is no swiping: the build buttons wrap onto extra rows and the scroll arrows go */
+  #app.play.land #pad .strip{flex-wrap:wrap;overflow:visible}#app.play.land #pad .strip button{flex:1 1 30%}#app.play.land #pad .stripw .arr{display:none}
+  #app.play.land #log{min-height:5em}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>DUSTHAVEN</h1><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>DUSTHAVEN</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="hud" hidden></div><div id="pal" hidden></div><div id="vbtn"><button class="mini" id="turn" type="button">TURN VIEW</button><button class="mini" id="tilt" type="button">TILT MID</button><button class="mini" id="zoom" type="button">ZOOM FAR</button></div><button id="endm" type="button" hidden>END MONTH</button><div id="low"><div id="tick" hidden></div></div><div id="msg"></div></div>
   <div id="stat"></div>
   <div id="log"></div>
@@ -236,6 +249,11 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 </div>
 <script>
 "use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
 const $=id=>document.getElementById(id);
 const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -422,7 +440,7 @@ function setZoom(){const k=TILT[tilt],fit=Math.min(Math.floor((W-8-OVL)/N),Math.
 let extra=0,land=false,sheet=false,drawer=true,OVT=0,OVB=0,OVL=0,endSure=0;
 $('endm').onclick=()=>{wake();if(Date.now()<endSure){endSure=0;endMonth()}else{endSure=Date.now()+3000;sfx('sel');render();setTimeout(()=>{if(mode==='play')render()},3100)}};
 const seen=()=>Math.min(window.innerHeight||1e9,window.visualViewport?visualViewport.height:1e9,document.documentElement.clientHeight||1e9);
-const wantLand=()=>mode==='play'&&!sheet&&innerWidth>innerHeight&&innerHeight<620&&innerWidth>=560;
+const wantLand=()=>mode==='play'&&!sheet&&(WIDE.matches||(innerWidth>innerHeight&&innerHeight<620&&innerWidth>=560));
 /* measure the strip and the log line once they are laid out, park the palette between them, and re-fit the board if either changed height */
 function seat(){
   const over=mode==='play'&&!land&&!sheet,em=$('endm');em.hidden=!over;if(!over)return;
@@ -435,7 +453,7 @@ function fit(){const base=clamp(W*.62,190,380);let want=0;if(mode==='play'&&!lan
 if(window.ResizeObserver)new ResizeObserver(()=>{if(mode==='play')fit()}).observe($('pad'));
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(mode==='play')fit()});
 function resize(){land=wantLand();$('app').classList.toggle('land',land);const over=mode==='play'&&!land;$('tick').hidden=!over;if(!over)$('vbtn').style.top='';$('pal').hidden=!(over&&drawer);OVT=over?($('stat').offsetHeight||96):0;OVL=0;OVB=over?($('tick').offsetHeight||58):0;
-  const w=$('view').clientWidth||320;W=Math.max(240,w-4);VH=land?Math.max(160,(window.innerHeight||400)-12-4-STRIP-6):Math.round(clamp(W*.62,190,380)+extra);Hh=VH+STRIP+4;DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(Hh*DPR);cv.style.height=Hh+'px';setZoom()}
+  const w=$('view').clientWidth||320;W=Math.max(240,w-4);VH=land?Math.max(160,(window.innerHeight||400)-(WIDE.matches?24+($('app').querySelector('header').offsetHeight||34)+8:12)-4-STRIP-6):Math.round(clamp(W*.62,190,380)+extra);Hh=VH+STRIP+4;DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(Hh*DPR);cv.style.height=Hh+'px';setZoom()}
 function text(t,x,y,col,al,sz){ctx.font=`bold ${sz||11}px "Courier New",monospace`;ctx.textAlign=al||'left';ctx.fillStyle=col||FG;ctx.fillText(t,x,y)}
 const poly=(p,fill,stroke,lw)=>{ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke()}};
 const tile=(x,y,k)=>{const cx=iX(x+.5,y+.5),cy=iY(x+.5,y+.5),a=tw/2*k,b=th/2*k;return [[cx,cy-b],[cx+a,cy],[cx,cy+b],[cx-a,cy]]};
@@ -543,6 +561,11 @@ try{const v=localStorage.getItem('dusthaven.vol');if(v!==null)vol=clamp(+v||0,0,
 setTone();setSnd();resize();
 show([['DUSTHAVEN','big'],['A mining outpost on a dead world.'],['Air, water, food, power. Keep them all.']]);
 render();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
 </body>
 </html>

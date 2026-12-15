@@ -105,12 +105,26 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 #opts{grid-column:span 3;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #opts button{font:inherit;font-size:11px;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:36px;cursor:pointer}
 #opts button:active{background:var(--fg);color:var(--bg)}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>UNDERDECK</h1><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>UNDERDECK</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
   <div id="stat"></div>
   <div id="pad"></div>
   <div id="fly" hidden>
@@ -178,8 +192,14 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
     <p>There is no saving. A run takes about ten minutes. PAUSE stops the clock.</p>
   </details>
 </div>
+</div>
 <script>
 "use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
 const $=id=>document.getElementById(id);
 const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hyp=Math.hypot;
 /* ---------- tone and sound ---------- */
@@ -375,7 +395,8 @@ function step(dt){
 const cv=$('cv'),ctx=cv.getContext('2d'),RW=320,VS=200,oc=document.createElement('canvas');let RH=200,tall=false;oc.width=RW;oc.height=RH;
 const octx=oc.getContext('2d');let img=null,px=null,zb=new Float32Array(RW),W=320,H=200,DPR=1;
 function resize(){const w=$('view').clientWidth||320;W=Math.max(240,w-4);H=Math.round(W*VS/RW);tall=mode==='play';
-  if(tall){let used=22,n=0;for(const e of $('app').children)if(e.id!=='view'&&e.offsetHeight){used+=e.offsetHeight;n++}used+=n*6;const vh=Math.min(window.innerHeight||1e9,window.visualViewport?visualViewport.height:1e9);H=Math.round(clamp(vh-used-10,H,W*1.5))}
+  if(WIDE.matches)H=Math.max(H>>1,$('view').clientHeight-4);   // wide screens: the view takes the whole frame
+  else if(tall){let used=22,n=0;for(const e of KIDS())if(e.id!=='view'&&e.offsetHeight){used+=e.offsetHeight;n++}used+=n*6;const vh=Math.min(window.innerHeight||1e9,window.visualViewport?visualViewport.height:1e9);H=Math.round(clamp(vh-used-10,H,W*1.5))}
   VH=W*VS/RW;const rh=Math.max(VS,Math.round(H*RW/W));DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.height=H+'px';if(!img||rh!==RH){RH=rh;oc.height=RH;img=octx.createImageData(RW,RH);px=new Uint32Array(img.data.buffer)}}
 let VH=200;
 const pack=(c,k)=>(255<<24)|((c[2]*k)<<16)|((c[1]*k)<<8)|(c[0]*k);
@@ -582,6 +603,11 @@ try{const v=localStorage.getItem('underdeck.vol');if(v!==null)vol=clamp(+v||0,0,
 setTone();setSnd();setTurn();resize();
 show([['UNDERDECK','big'],['Five floors down to the reactor.'],['Find the keycard. Find the lift.']]);
 render();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
 </body>
 </html>

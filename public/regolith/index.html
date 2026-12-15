@@ -71,12 +71,26 @@ button:focus-visible,.mini:focus-visible{outline:2px dashed var(--fg);outline-of
 #how p,#how ul{margin:4px 10px 6px}
 #how ul{padding-left:1.3em}
 #how li{margin-bottom:2px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>REGOLITH</h1><button class="mini" id="hue" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>REGOLITH</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="hue" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv" width="280" height="192"></canvas><div id="fuel" hidden><span>FUEL</span><span class="tk"><i id="fbar"></i></span><span id="fnum">100</span></div><div id="alert"></div><div id="msg"></div></div>
+  <div id="side">
   <div id="stat"></div>
   <div id="pad">
     <button type="button" id="bl">&#9664; ROTATE</button>
@@ -132,8 +146,14 @@ button:focus-visible,.mini:focus-visible{outline:2px dashed var(--fg);outline-of
     <p>The picture zooms in when you are close to the ground. Fly off one side and you come back on the other.</p>
   </details>
 </div>
+</div>
 <script>
 "use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -335,15 +355,23 @@ try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:localStorage.
 setHue();setSnd();genTerrain();
 show([['REGOLITH','big'],['Land soft. Land level. Mind the fuel.'],['Hold THRUST to launch']]);
 /* while flying, the view gains sky to fill the spare screen height */
-function resize(){const v=$('view'),w=Math.max(240,(v.clientWidth||284)-4),base=w*H/W;let sky=0;
-  if(tall){let used=22,n=0;for(const e of $('app').children)if(e.id!=='view'&&e.id!=='help'&&e.id!=='how'&&e.offsetHeight){used+=e.offsetHeight;n++}used+=n*6;const vh=Math.min(window.innerHeight||1e9,window.visualViewport?visualViewport.height:1e9);sky=Math.round((clamp(vh-used-10,base,w*1.8)-base)*W/w)}
-  if(sky!==SKY){SKY=sky;VH=H+SKY;$('cv').height=VH;v.style.aspectRatio=W+'/'+VH;img=ctx.createImageData(W,VH);buf=new Uint8Array(W*VH);mkStars()}}
+function resize(){const v=$('view'),c=$('cv'),wd=WIDE.matches,w=Math.max(240,(v.clientWidth||284)-4),base=w*H/W;let sky=0;
+  if(wd)sky=Math.max(0,Math.round((Math.min(Math.max(150,v.clientHeight-4),w*1.8)-base)*W/w));   // wide screens: sky fills the frame from the start
+  else if(tall){let used=22,n=0;for(const e of KIDS())if(e.id!=='view'&&e.id!=='help'&&e.id!=='how'&&e.offsetHeight){used+=e.offsetHeight;n++}used+=n*6;const vh=Math.min(window.innerHeight||1e9,window.visualViewport?visualViewport.height:1e9);sky=Math.round((clamp(vh-used-10,base,w*1.8)-base)*W/w)}
+  if(sky!==SKY){SKY=sky;VH=H+SKY;c.height=VH;img=ctx.createImageData(W,VH);buf=new Uint8Array(W*VH);mkStars()}
+  v.style.aspectRatio=wd?'':W+'/'+VH;
+  if(wd){const b=wideBox(W/VH);c.style.width=b[0]+'px';c.style.height=b[1]+'px'}else c.style.width=c.style.height=''}
 let wasPlay=false;
 function fit(){const play=S.mode!=='title'&&S.mode!=='over';if(play===wasPlay)return;wasPlay=play;$('help').hidden=play;$('how').hidden=play;if(play&&!tall){tall=true;resize();scrollTo(0,0)}}
 {let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(resize,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
 let last=0;
 function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);fit();draw();hud();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
 </body>
 </html>
