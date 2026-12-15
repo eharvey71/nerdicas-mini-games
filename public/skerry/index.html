@@ -103,6 +103,7 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
     <li>You are cyan. Monsters are red, towns pink, lairs purple, the beacon pale blue, mountains grey, the sea deep blue.</li>
     <li>Towns heal you and sell food, potions, weapons and armor.</li>
     <li>QUEST tells you what is left and which way to go.</li>
+    <li>The third button on the title screen picks CLASSIC or ADVANCED. ADVANCED adds a second island by boat, lairs with several floors, and town jobs.</li>
   </ul>
   </details>
   <details id="how">
@@ -125,6 +126,13 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
     <h2>LAIRS</h2>
     <p>The cave is the easiest, then the ruin, then the barrow. Each has lesser monsters (red), a chest, and its guardian (magenta) at the far end. Only killing the guardian gives the shard; the status panel shows the guardian's health while you are inside.</p>
     <p>You can walk back out through the doorway at any time. If you do, the guardian and the lesser monsters are back at full strength next time, but an opened chest stays empty.</p>
+    <h2>ADVANCED</h2>
+    <p>The third button on the title screen switches between CLASSIC and ADVANCED. CLASSIC is the game described above. ADVANCED adds three things, and keeps its own best score.</p>
+    <ul>
+      <li>TWO ISLANDS: buy a BOAT in any town for 150 gold. Then SAIL from the harbour town, the one you landed at, to a far island. Each crossing eats 20 rations. The far island has one town, two harder lairs and its own beacon, which wants two shards. You win when both beacons are lit, in either order.</li>
+      <li>DEEPER LAIRS: each lair has two or three floors. Stairs down lie at the far end of a floor. The guardian is on the deepest floor. Every floor has a chest, and the deepest chest holds a weapon or armor one grade better than yours. When the guardian dies a way out opens where it fell.</li>
+      <li>TOWN JOBS: JOBS in a town offers one small job: a bounty on a kind of creature, a parcel for another town, or a lost pack to find and bring back. Press JOBS again to take it. One job at a time. Pay is gold, or gear for the lost pack. The JOB row and QUEST show what is left.</li>
+    </ul>
     <h2>LEVELS</h2>
     <p>Kills give experience. Each level adds health and a little damage.</p>
     <h2>SAVING</h2>
@@ -192,6 +200,8 @@ wall:"########|#.#.#.#.|########|.#.#.#.#|########|#.#.#.#.|########|.#.#.#.#",
 floor:"........|........|........|....#...|........|........|........|........",
 exit:"########|#......#|#.####.#|#.#..#.#|#.#..#.#|#.####.#|#......#|########",
 chest:"........|.######.|#......#|########|#..##..#|#......#|########|........",
+up:"......##|......#.|....###.|....#...|..###...|..#.....|###.....|########",
+down:"########|##......|.#......|.###....|...#....|...###..|.....#..|.....###",
 town:".#....#.|###..###|###..###|#.#..#.#|........|...##...|..####..|..#..#..",
 cave:"..####..|.######.|##....##|#......#|#......#|#......#|#......#|########",
 ruin:"#..#..#.|#..#..#.|#..#....|#.....#.|#..#..#.|...#..#.|#..#..#.|########",
@@ -240,19 +250,24 @@ king:"..#..#.##.#..#..|..############..|..############..|...#..####..#...|...#..
 };
 const B16={};for(const k in BM){const a=new Uint8Array(256);if(ART16[k])ART16[k].split('|').forEach((r,j)=>{for(let i=0;i<16;i++)a[j*16+i]=r[i]==='#'?1:0});else for(let j=0;j<16;j++)for(let i=0;i<16;i++)a[j*16+i]=BM[k][(j>>1)*8+(i>>1)];B16[k]=a}
 let TS=8;
-const SEA=0,GRASS=1,FOREST=2,HILL=3,MOUNT=4,SWAMP=5,SAND=6,WALL=7,FLOOR=8,EXIT=9,CHEST=10;
-const TART=['sea','grass','forest','hill','mount','swamp','sand','wall','floor','exit','chest'],PASS=[0,1,1,1,0,1,1,0,1,1,1],COST=[0,1,1.5,2,0,2,1,0,0,0,0];
+const SEA=0,GRASS=1,FOREST=2,HILL=3,MOUNT=4,SWAMP=5,SAND=6,WALL=7,FLOOR=8,EXIT=9,CHEST=10,UP=11,DOWN=12;
+const TART=['sea','grass','forest','hill','mount','swamp','sand','wall','floor','exit','chest','up','down'],PASS=[0,1,1,1,0,1,1,0,1,1,1,1,1],COST=[0,1,1.5,2,0,2,1,0,0,0,0,0,0];
 // palette: 0 black, 1 the tone, then colours that no tone uses
 const PALX=[[0,0,0],null,[154,167,184],[255,157,225],[179,125,255],[124,155,255],[63,224,255],[255,90,77],[255,92,255],[255,233,74],[59,111,217]];
 const C_STONE=2,C_TOWN=3,C_LAIR=4,C_BEACON=5,C_YOU=6,C_MON=7,C_BOSS=8,C_CHEST=9,C_SEA=10;
-const TCOL=[C_SEA,1,1,1,C_STONE,1,1,1,1,C_LAIR,C_CHEST],SCOL={town:C_TOWN,cave:C_LAIR,ruin:C_LAIR,barrow:C_LAIR,beacon:C_BEACON};
-const TNAME=['sea','grassland','forest','hills','mountains','swamp','shore','rock','floor','doorway','chest'];
+const TCOL=[C_SEA,1,1,1,C_STONE,1,1,1,1,C_LAIR,C_CHEST,C_LAIR,C_LAIR],SCOL={town:C_TOWN,cave:C_LAIR,ruin:C_LAIR,barrow:C_LAIR,beacon:C_BEACON};
+const TNAME=['sea','grassland','forest','hills','mountains','swamp','shore','rock','floor','doorway','chest','stairs up','stairs down'];
 
 /* ---------- the island ---------- */
 const WN=40,DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
 const WPN=['DAGGER','SWORD','BROADSWORD','RUNEBLADE'],ARM=['CLOTH','LEATHER','CHAIN','PLATE'],PRICE=[40,100,220];
 const LAIRS=[{t:'cave',n:'CAVE',boss:'CAVE TROLL',hp:24,L:2},{t:'ruin',n:'RUIN',boss:'RUST KNIGHT',hp:40,L:4},{t:'barrow',n:'BARROW',boss:'BARROW WIGHT',hp:56,L:6}];
 const KING={boss:'FOG KING',hp:90,L:8};
+/* ADVANCED only: the far island's lairs and its own beacon */
+const FARL=[{t:'ruin',n:'DROWNED HALL',boss:'TIDE WARDEN',hp:70,L:7},{t:'barrow',n:'SALT TOMB',boss:'BONE ADMIRAL',hp:84,L:8}],QUEEN={boss:'FOG QUEEN',hp:120,L:10};
+let adv=false,isles=[],exps=[],lairF=[];try{adv=localStorage.getItem('skerry.adv')==='1'}catch(e){}
+const KN=()=>S.isle?S.known2:S.known,DN=()=>S.isle?S.done2:S.done,NEED=()=>S.isle?2:3,SH=()=>S.isle?S.sh2:S.shards,LK=(k,f)=>S.adv?(S.isle||0)+':'+k+':'+(f||0):k;
+const bossOf=s=>s.B||(s.t==='beacon'?KING:LAIRS[s.tier-1]);
 let world=null,lair=null,S=null,mode='title',menu=null,showMap=false,lines=[],logN=0,explored=null,sure=0;
 function vnoise(r,gw){
   const g=[];for(let i=0;i<(gw+1)*(gw+1);i++)g.push(r());
@@ -263,7 +278,7 @@ function bfs(m,sx,sy){
   for(let h=0;h<q.length;h++){const i=q[h],x=i%m.w,y=(i-x)/m.w;for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=m.w||ny>=m.h)continue;const j=ny*m.w+nx;if(d[j]<0&&PASS[m.t[j]]){d[j]=d[i]+1;q.push(j)}}}
   return d;
 }
-function genWorld(seed){
+function genWorld(seed,isFar){
   for(let att=0;att<400;att++){
     const r=mulberry(seed+att*7919),n1=vnoise(r,5),n2=vnoise(r,9),n3=vnoise(r,17),mo=vnoise(r,6),t=new Uint8Array(WN*WN);
     for(let y=0;y<WN;y++)for(let x=0;x<WN;x++){
@@ -279,28 +294,29 @@ function genWorld(seed){
     let maxD=0;for(const i of best)if(d[i]>maxD)maxD=d[i];if(maxD<26)continue;
     const far=(a,b)=>Math.max(Math.abs(a%WN-b%WN),Math.abs(Math.floor(a/WN)-Math.floor(b/WN))),picked=[st];
     const pick=(lo,hi,gap)=>{const c=best.filter(i=>d[i]>=lo&&d[i]<=hi&&picked.every(p=>far(p,i)>=gap));if(!c.length)return -1;const i=c[Math.floor(r()*c.length)];picked.push(i);return i};
-    const town2=pick(maxD*.35,maxD*.7,8),l=[pick(7,maxD*.45,6),pick(maxD*.3,maxD*.75,6),pick(maxD*.45,maxD*.9,6)],bc=pick(maxD*.8,maxD,5);
+    const town2=isFar?0:pick(maxD*.35,maxD*.7,8),l=isFar?[pick(maxD*.25,maxD*.6,6),pick(maxD*.5,maxD*.9,6)]:[pick(7,maxD*.45,6),pick(maxD*.3,maxD*.75,6),pick(maxD*.45,maxD*.9,6)],bc=pick(maxD*.8,maxD,5);
     if(town2<0||bc<0||l.some(v=>v<0))continue;
     l.sort((a,b)=>d[a]-d[b]);
-    const names=['GULLPORT','SALTWICK','TERNHOLM','KELPSIDE','MARROW','BRINE'],n0=Math.floor(r()*names.length);
-    const sites=[{t:'town',n:names[n0],i:st},{t:'town',n:names[(n0+1+Math.floor(r()*(names.length-1)))%names.length],i:town2}];
-    l.forEach((i,k)=>sites.push({t:LAIRS[k].t,n:LAIRS[k].n,i,tier:k+1}));sites.push({t:'beacon',n:'BEACON',i:bc});
+    const names=isFar?['FARHOLM','LASTLIGHT','OUTER SKER','WRACKHAVEN']:['GULLPORT','SALTWICK','TERNHOLM','KELPSIDE','MARROW','BRINE'],n0=Math.floor(r()*names.length);
+    const sites=isFar?[{t:'town',n:names[n0],i:st}]:[{t:'town',n:names[n0],i:st},{t:'town',n:names[(n0+1+Math.floor(r()*(names.length-1)))%names.length],i:town2}];
+    l.forEach((i,k)=>sites.push(isFar?{t:FARL[k].t,n:FARL[k].n,i,tier:5+k,B:FARL[k]}:{t:LAIRS[k].t,n:LAIRS[k].n,i,tier:k+1}));sites.push(isFar?{t:'beacon',n:'FAR BEACON',i:bc,tier:7,B:QUEEN}:{t:'beacon',n:'BEACON',i:bc});
     const smap=new Int8Array(WN*WN).fill(-1);sites.forEach((s,k)=>{s.x=s.i%WN;s.y=Math.floor(s.i/WN);smap[s.i]=k;if(t[s.i]!==SAND)t[s.i]=GRASS});
     return{w:WN,h:WN,t,sites,smap,d,mons:[]};
   }
   return null;
 }
-function genLair(k){
-  const s=world.sites[k],tier=s.t==='beacon'?4:s.tier,r=mulberry(S.seed*31+k*977+5),w=13,h=11,t=new Uint8Array(w*h).fill(WALL);
+function genLair(k,f){
+  f=f||0;const s=world.sites[k],fin=s.t==='beacon',tier=fin?(s.tier||4):s.tier,nf=S.adv?(fin||tier===1?2:3):1,last=f===nf-1,r=mulberry(S.seed*31+k*977+5+f*7717+(S.isle?99991:0)),w=13,h=11,t=new Uint8Array(w*h).fill(WALL);
   let x=6,y=9,n=1;t[y*w+x]=FLOOR;
   for(let g=0;g<4000&&n<62;g++){const [dx,dy]=DIRS[Math.floor(r()*4)],nx=clamp(x+dx,1,w-2),ny=clamp(y+dy,1,h-2);x=nx;y=ny;if(t[y*w+x]===WALL){t[y*w+x]=FLOOR;n++}}
-  t[9*w+6]=EXIT;
-  const m={w,h,t,mons:[],site:k,tier},d=bfs(m,6,9);let fi=9*w+6;for(let i=0;i<w*h;i++)if(d[i]>d[fi])fi=i;
-  const B=tier===4?KING:LAIRS[tier-1];
-  m.mons.push({x:fi%w,y:Math.floor(fi/w),hp:B.hp,mhp:B.hp,L:B.L,k:tier===4?'king':'brute',n:B.boss,boss:1});
+  t[9*w+6]=f?UP:EXIT;
+  const m={w,h,t,mons:[],site:k,tier,f,nf,final:fin},d=bfs(m,6,9);let fi=9*w+6;for(let i=0;i<w*h;i++)if(d[i]>d[fi])fi=i;
+  const B=bossOf(s);
+  if(last){if(!(S.adv&&DN()[k]))m.mons.push({x:fi%w,y:Math.floor(fi/w),hp:B.hp,mhp:B.hp,L:B.L,k:fin?'king':'brute',n:B.boss,boss:1});else t[fi]=EXIT}
+  else{t[fi]=DOWN;m.down=fi}
   const free=[];for(let i=0;i<w*h;i++)if(t[i]===FLOOR&&d[i]>=4&&i!==fi)free.push(i);
-  for(let q=0;q<2+Math.min(tier,3)&&free.length;q++){const i=free.splice(Math.floor(r()*free.length),1)[0],L=tier+(tier===4?2:0);m.mons.push(mk(tier>=3?'undead':tier===2?'orc':'spider',tier>=3?(tier===4?'DROWNED':'WIGHT'):tier===2?'RUST GUARD':'CAVE SPIDER',i%w,Math.floor(i/w),L))}
-  if(free.length&&!(S.loot&&S.loot[k])){const i=free[Math.floor(r()*free.length)];t[i]=CHEST}
+  for(let q=0;q<(last?2+Math.min(tier,3):2+f)&&free.length;q++){const i=free.splice(Math.floor(r()*free.length),1)[0],L=tier+(fin?2:0);m.mons.push(mk(tier>=3?'undead':tier===2?'orc':'spider',tier>=3?(fin||tier>=5?'DROWNED':'WIGHT'):tier===2?'RUST GUARD':'CAVE SPIDER',i%w,Math.floor(i/w),L))}
+  if(free.length&&!(S.loot&&S.loot[LK(k,f)])){const i=free[Math.floor(r()*free.length)];t[i]=CHEST}
   return m;
 }
 const mk=(k,n,x,y,L)=>({x,y,L,k,n,hp:4+L*4,mhp:4+L*4});
@@ -312,10 +328,10 @@ function log(s){lines.push(s);if(lines.length>300){lines.splice(0,100);logN=-1}}
 /* ---------- saving ---------- */
 function packBits(a){let s='';for(let i=0;i<a.length;i+=8){let b=0;for(let j=0;j<8;j++)b|=(a[i+j]?1:0)<<j;s+=String.fromCharCode(b)}return btoa(s)}
 function unpackBits(t,n){const s=atob(t),a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=(s.charCodeAt(i>>3)>>(i&7))&1;return a}
-function save(){if(lair||mode!=='play')return;try{localStorage.setItem('skerry.save',JSON.stringify({S,e:packBits(explored)}))}catch(e){}}
+function save(){if(lair||mode!=='play')return;try{localStorage.setItem('skerry.save',JSON.stringify(S.adv?{S,e:packBits(exps[0]),e2:packBits(exps[1])}:{S,e:packBits(explored)}))}catch(e){}}
 const hasSave=()=>{try{return !!localStorage.getItem('skerry.save')}catch(e){return false}};
 function loadGame(){
-  try{const o=JSON.parse(localStorage.getItem('skerry.save'));S=o.S;world=genWorld(S.seed);explored=unpackBits(o.e,WN*WN);lair=null;menu=null;mode='play';lines=[];logN=-1;show(null);log('You wake on the island, the fog a little closer.');quest()}
+  try{const o=JSON.parse(localStorage.getItem('skerry.save'));S=o.S;isles=[genWorld(S.seed)];exps=[unpackBits(o.e,WN*WN)];if(S.adv){isles[1]=genWorld(S.seed2,true);exps[1]=unpackBits(o.e2,WN*WN)}world=isles[S.isle||0];explored=exps[S.isle||0];lair=null;lairF=[];menu=null;mode='play';lines=[];logN=-1;show(null);log('You wake on the island, the fog a little closer.');quest()}
   catch(e){log('The save could not be read.')}
   render();
 }
@@ -323,14 +339,16 @@ function newGame(){
   let seed;do{seed=rnd(1,2000000000);world=genWorld(seed)}while(!world);
   const st=world.sites[0];
   S={seed,x:st.x,y:st.y,hp:24,mhp:24,lvl:1,xp:0,gold:30,food:150,fa:0,wpn:0,arm:0,pot:1,shards:0,steps:0,day:1,known:[1,0,0,0,0,0],done:[0,0,0,0,0,0]};
-  explored=new Uint8Array(WN*WN);lair=null;menu=null;showMap=false;mode='play';lines=[];logN=-1;prevS={};flashT={};show(null);look();
-  log(`You land at ${st.n}. The beacon is dark and the fog is coming.`);log('Find the three shards. Ask in town for a RUMOUR.');save();render();
+  isles=[world];exps=[new Uint8Array(WN*WN)];
+  if(adv){let s2=(seed*3+7)%2000000000,w2=null;while(!(w2=genWorld(s2,true)))s2++;isles[1]=w2;exps[1]=new Uint8Array(WN*WN);Object.assign(S,{adv:1,isle:0,seed2:s2,known2:[1,0,0,0],done2:[0,0,0,0],sh2:0,lit:[0,0],boat:0,loot:{},job:null,jobs:0})}
+  explored=exps[0];lairF=[];lair=null;menu=null;showMap=false;mode='play';lines=[];logN=-1;prevS={};flashT={};show(null);look();
+  log(`You land at ${st.n}. The beacon is dark and the fog is coming.`);log('Find the three shards. Ask in town for a RUMOUR.');if(adv)log('ADVANCED: a second beacon stands dark on an island across the water. Towns have JOBS and sell a BOAT. Lairs run deeper.');save();render();
 }
 
 /* ---------- turns ---------- */
 function look(){
   if(lair)return;
-  for(let dy=-5;dy<=5;dy++)for(let dx=-6;dx<=6;dx++){const x=S.x+dx,y=S.y+dy;if(x<0||y<0||x>=WN||y>=WN)continue;explored[y*WN+x]=1;const k=world.smap[y*WN+x];if(k>=0&&!S.known[k]){S.known[k]=1;const s=world.sites[k];log(`You sight ${s.t==='town'?'the town of '+s.n:'the '+s.n}.`)}}
+  for(let dy=-5;dy<=5;dy++)for(let dx=-6;dx<=6;dx++){const x=S.x+dx,y=S.y+dy;if(x<0||y<0||x>=WN||y>=WN)continue;explored[y*WN+x]=1;const k=world.smap[y*WN+x];if(k>=0&&!KN()[k]){KN()[k]=1;const s=world.sites[k];log(`You sight ${s.t==='town'?'the town of '+s.n:'the '+s.n}.`)}}
 }
 function gainXP(n){S.xp+=n;while(S.xp>=need()){S.lvl++;S.mhp+=6;S.hp=Math.min(S.mhp,S.hp+6);sfx('level');log(`*** LEVEL ${S.lvl}. You feel stronger. ***`)}}
 function strike(m){
@@ -339,11 +357,13 @@ function strike(m){
   if(m.hp>0){log(`You hit the ${m.n} for ${dm}.`);return}
   const M=cur().mons;M.splice(M.indexOf(m),1);
   const g=m.boss?0:rnd(4,10)*m.L,xp=m.boss?50*(lair.tier):m.L*8;S.gold+=g;sfx('kill');
+  if(!lair&&S.job&&S.job.k==='bounty'&&S.job.isle===S.isle&&m.n===S.job.n&&S.job.got<S.job.need){S.job.got++;log(S.job.got>=S.job.need?`That is the last of them. Collect your pay in ${isles[S.job.isle].sites[S.job.town].n}.`:`Bounty: ${S.job.got} of ${S.job.need}.`)}
   log(`You hit the ${m.n} for ${dm}. It dies.${g?` ${g} gold.`:''} +${xp} XP.`);gainXP(xp);
   if(m.boss){
-    if(lair.tier===4)return win();
-    S.done[lair.site]=1;S.shards++;sfx('shard');log(`*** You take the SHARD from the ${world.sites[lair.site].n}. ${S.shards} of 3. ***`);
-    if(S.shards===3)log('All three. Now the BEACON.');
+    if(S.adv&&lair.nf>1)lair.t[m.y*lair.w+m.x]=EXIT;   // a way out opens where the guardian fell
+    if(lair.final){if(!S.adv)return win();S.lit[S.isle]=1;DN()[lair.site]=1;if(S.lit[0]&&S.lit[1])return win();sfx('shard');log(`*** The ${world.sites[lair.site].n} is LIT. One light burns; the other still stands dark across the water. A way out opens. ***`);return}
+    DN()[lair.site]=1;if(S.isle)S.sh2++;else S.shards++;sfx('shard');log(`*** You take the SHARD from the ${world.sites[lair.site].n}. ${SH()} of ${NEED()}. ***`+(S.adv&&lair.nf>1?' A way out opens where it fell.':''));
+    if(SH()===NEED())log(S.isle?'Both. Now the FAR BEACON.':'All three. Now the BEACON.');
   }
 }
 function monsHit(m){
@@ -370,7 +390,7 @@ function monsAct(){
       for(let tries=0;tries<30;tries++){
         const x=S.x+rnd(-9,9),y=S.y+rnd(-8,8),dd=Math.abs(x-S.x)+Math.abs(y-S.y);
         if(dd<7||dd>11||!free(world,x,y)||world.smap[y*WN+x]>=0)continue;
-        const tt=world.t[y*WN+x],L=clamp(1+Math.floor((S.day-1)/3)+Math.floor(world.d[y*WN+x]/20),1,8);
+        const tt=world.t[y*WN+x],L=clamp(1+Math.floor((S.day-1)/3)+Math.floor(world.d[y*WN+x]/20)+(S.isle?3:0),1,S.isle?10:8);
         const pick=S.day>=4&&Math.random()<.3?['undead','DROWNED']:tt===FOREST?['spider','SPIDER']:tt===HILL?['orc','ORC']:tt===SWAMP?['slime','SLIME']:Math.random()<.5?['beast','WOLF']:['orc','BANDIT'];
         world.mons.push(mk(pick[0],pick[1],x,y,L));break;
       }
@@ -400,24 +420,31 @@ function move(dx,dy){
   S.x=x;S.y=y;sfx('step');
   if(lair){
     const i=y*map.w+x;
-    if(map.t[i]===CHEST){map.t[i]=FLOOR;(S.loot||(S.loot=[]))[lair.site]=1;if(Math.random()<.35){S.pot++;sfx('buy');log('A chest: a POTION inside.')}else{const g=rnd(20,40)*lair.tier;S.gold+=g;sfx('gold');log(`A chest: ${g} gold.`)}}
+    if(map.t[i]===CHEST&&S.adv&&lair.f===lair.nf-1){map.t[i]=FLOOR;S.loot[LK(lair.site,lair.f)]=1;sfx('buy');
+      if(S.wpn<3&&S.wpn<=S.arm){S.wpn++;log(`The deep chest: a ${WPN[S.wpn]}. You take it up.`)}else if(S.arm<3){S.arm++;log(`The deep chest: ${ARM[S.arm]} armor. You put it on.`)}else{const g=60*lair.tier;S.gold+=g;log(`The deep chest: ${g} gold.`)}}
+    else if(map.t[i]===DOWN)log('Stairs down. Press DOWN to go deeper.');
+    else if(map.t[i]===UP)log('Stairs up. Press UP to climb back.');
+    else if(map.t[i]===CHEST){map.t[i]=FLOOR;(S.loot||(S.loot=[]))[LK(lair.site,lair.f)]=1;if(Math.random()<.35){S.pot++;sfx('buy');log('A chest: a POTION inside.')}else{const g=rnd(20,40)*lair.tier;S.gold+=g;sfx('gold');log(`A chest: ${g} gold.`)}}
     else if(map.t[i]===EXIT)log('The doorway. Press LEAVE to go back out.');
-  }else{const k=siteHere();if(k>=0){const s=world.sites[k];log(s.t==='town'?`The town of ${s.n}. Press ENTER.`:S.done[k]?`The ${s.n}, emptied.`:`The ${s.n}. Press ENTER.`)}}
+  }else{if(S.job&&S.job.k==='search'&&!S.job.got&&S.job.isle===S.isle&&S.job.x===x&&S.job.y===y){S.job.got=1;sfx('gold');log(`You find the lost pack. Take it back to ${world.sites[S.job.town].n} for your pay.`)}const k=siteHere();if(k>=0){const s=world.sites[k];log(s.t==='town'?`The town of ${s.n}. Press ENTER.`:DN()[k]?`The ${s.n}, emptied.`:`The ${s.n}. Press ENTER.`)}}
   endTurn();
 }
 function act(){
   if(mode!=='play'||menu)return;
   if(lair){
-    if(lair.t[S.y*lair.w+S.x]!==EXIT){log('You wait.');return endTurn()}
-    const s=world.sites[lair.site],boss=lair.mons.find(m=>m.boss);lair=null;S.x=s.x;S.y=s.y;sfx('leave');
+    const tt=lair.t[S.y*lair.w+S.x];
+    if(tt===DOWN){const f=lair.f+1;lair=lairF[f]||(lairF[f]=genLair(lair.site,f));S.x=6;S.y=9;sfx('enter');log(f===lair.nf-1?'You go down. This is the deepest floor: the guardian is here.':`You go down to floor ${f+1} of ${lair.nf}.`);return render()}
+    if(tt===UP){lair=lairF[lair.f-1];S.x=lair.down%lair.w;S.y=Math.floor(lair.down/lair.w);sfx('leave');log(`You climb back to floor ${lair.f+1}.`);return render()}
+    if(tt!==EXIT){log('You wait.');return endTurn()}
+    const s=world.sites[lair.site],boss=S.adv?(DN()[lair.site]?null:{n:bossOf(s).boss}):lair.mons.find(m=>m.boss);lair=null;lairF=[];S.x=s.x;S.y=s.y;sfx('leave');
     log(boss?`You leave the ${s.n} WITHOUT ${s.t==='beacon'?'lighting it':'its shard'}. The ${boss.n} still lives; come back and kill it.`:`You step out of the ${s.n} into daylight.`);save();return render();
   }
   const k=siteHere();if(k<0){log('You wait.');return endTurn()}
   const s=world.sites[k];
   if(s.t==='town')return town(s);
-  if(S.done[k]){log(`The ${s.n} is empty now.`);return render()}
-  if(s.t==='beacon'&&S.shards<3){sfx('no');log(`The beacon door is sealed. It wants three shards; you have ${S.shards}.`);return render()}
-  S.known[k]=1;save();lair=genLair(k);S.x=6;S.y=9;sfx('enter');{const b=lair.mons.find(m=>m.boss);log(s.t==='beacon'?`You climb into the dark beacon. Kill the ${b.n} (magenta) to light it.`:`You enter the ${s.n}. The shard is held by its guardian, the ${b.n} (magenta). Kill it to take the shard.`)}render();
+  if(DN()[k]){log(`The ${s.n} is empty now.`);return render()}
+  if(s.t==='beacon'&&SH()<NEED()){sfx('no');log(`The beacon door is sealed. It wants ${NEED()===3?'three':'two'} shards; you have ${SH()}.`);return render()}
+  KN()[k]=1;save();lairF=[];lair=lairF[0]=genLair(k);S.x=6;S.y=9;sfx('enter');if(S.adv&&lair.nf>1)log(`You enter the ${s.n}: ${lair.nf} floors. The guardian, the ${bossOf(s).boss}, waits on the deepest. Find the stairs down.`);else{const b=lair.mons.find(m=>m.boss);log(s.t==='beacon'?`You climb into the dark beacon. Kill the ${b.n} (magenta) to light it.`:`You enter the ${s.n}. The shard is held by its guardian, the ${b.n} (magenta). Kill it to take the shard.`)}render();
 }
 function potion(){
   if(mode!=='play'||menu)return;
@@ -429,11 +456,28 @@ const DIRN=(dx,dy)=>{const a=Math.atan2(dy,dx)*180/Math.PI,i=Math.round(((a+360)
 const where=s=>{const dx=s.x-S.x,dy=s.y-S.y,d=Math.abs(dx)+Math.abs(dy);return d===0?'right here':`${d<8?'close by':d<20?'some way':'far'} to the ${DIRN(dx,dy)}`};
 function quest(){
   if(!S)return;
-  let s=`QUEST: ${S.shards} of 3 shards.`;
-  world.sites.forEach((x,k)=>{if(x.t==='town')return;if(x.t==='beacon'){s+=S.known[k]?` The BEACON is ${lair?'outside':where(x)}.`:' The BEACON is not yet found.';return}
-    s+=S.done[k]?` ${x.n}: shard taken.`:S.known[k]?` The ${x.n} (guardian alive) is ${lair&&lair.site===k?'where you stand':lair?'elsewhere':where(x)}.`:` The ${x.n} is not yet found.`});
+  let s=`QUEST: ${SH()} of ${NEED()} shards${S.adv?' on this island':''}.`;
+  world.sites.forEach((x,k)=>{if(x.t==='town')return;if(x.t==='beacon'){s+=KN()[k]?` The BEACON is ${lair?'outside':where(x)}.`:' The BEACON is not yet found.';return}
+    s+=DN()[k]?` ${x.n}: shard taken.`:KN()[k]?` The ${x.n} (guardian alive) is ${lair&&lair.site===k?'where you stand':lair?'elsewhere':where(x)}.`:` The ${x.n} is not yet found.`});
+  if(S.adv){s+=` LIGHTS: ${S.lit[0]+S.lit[1]} of 2.`+(S.boat?' You have a boat: SAIL from the harbour town.':' Buy a BOAT in town to cross the water.');if(S.job)s+=' JOB: '+jobLine()+'.'}
   log(s);render();
 }
+/* ---------- ADVANCED: town jobs ---------- */
+function jobLine(){const j=S.job,tn=isles[j.isle].sites[j.town].n;
+  if(j.k==='bounty')return j.got>=j.need?`bounty done, collect ${j.pay} gold in ${tn}`:`kill ${j.need} ${j.n}S near ${tn} (${j.got} of ${j.need}) for ${j.pay} gold`;
+  if(j.k==='parcel')return `carry the parcel to ${isles[j.isle2].sites[j.to].n}${j.isle2!==j.isle?' across the water':''} for ${j.pay} gold`;
+  return j.got?`take the lost pack back to ${tn}`:`find the lost pack ${S.isle===j.isle&&!lair?where(j):'on the other island'} and bring it to ${tn}`}
+function newJob(k){const t=world.sites[k],o=[];
+  const kinds=[['WOLF',1],['BANDIT',1],['ORC',1],['SPIDER',1],['SLIME',1]],b=kinds[ri(kinds.length)],n=rnd(3,4);
+  o.push({k:'bounty',isle:S.isle,town:k,n:b[0],need:n,got:0,pay:(22+S.isle*20)*n});
+  const dest=[];isles.forEach((w,q)=>w.sites.forEach((x,i)=>{if(x.t==='town'&&!(q===S.isle&&i===k)&&(q===S.isle||S.boat))dest.push([q,i])}));
+  if(dest.length){const e=dest[ri(dest.length)],x=isles[e[0]].sites[e[1]];o.push({k:'parcel',isle:S.isle,town:k,isle2:e[0],to:e[1],pay:e[0]!==S.isle?140:50+2*(Math.abs(x.x-t.x)+Math.abs(x.y-t.y))})}
+  const sp=[];for(let i=0;i<WN*WN;i++){const x=i%WN,y=(i-x)/WN,dd=Math.abs(x-t.x)+Math.abs(y-t.y);if(world.d[i]>=0&&PASS[world.t[i]]&&world.smap[i]<0&&dd>=9&&dd<=18)sp.push(i)}
+  if(sp.length){const i=sp[ri(sp.length)];o.push({k:'search',isle:S.isle,town:k,x:i%WN,y:Math.floor(i/WN),got:0,gear:1})}
+  return o[ri(o.length)]}
+function payJob(){const j=S.job;S.job=null;S.jobs++;sfx('gold');
+  if(j.gear){if(S.arm<2&&Math.random()<.5){S.arm++;log(`"You found it!" They press ${ARM[S.arm]} armor on you in thanks.`)}else if(S.wpn<2&&Math.random()<.5){S.wpn++;log(`"You found it!" They hand you a ${WPN[S.wpn]} in thanks.`)}else{S.pot+=2;S.food+=60;S.gold+=30;log('"You found it!" Two potions, 60 rations and 30 gold in thanks.')}}
+  else{S.gold+=j.pay;log(`Job done. ${j.pay} gold.`)}}
 function town(s){
   sfx('enter');log(`${s.n}. Smoke, gulls, and a wary welcome.`);
   const build=()=>{
@@ -444,21 +488,25 @@ function town(s){
     if(S.wpn<3)it.push({t:`${WPN[S.wpn+1]} ${PRICE[S.wpn]}G`,f:buy(PRICE[S.wpn],()=>{S.wpn++;log(`You buy a ${WPN[S.wpn]}.`)})});
     if(S.arm<3)it.push({t:`${ARM[S.arm+1]} ${PRICE[S.arm]}G`,f:buy(PRICE[S.arm],()=>{S.arm++;log(`You buy ${ARM[S.arm]} armor.`)})});
     it.push({t:'RUMOUR',f:()=>{
-      const k=world.sites.findIndex((x,i)=>x.t!=='town'&&!S.known[i]&&!S.done[i]);
-      if(k<0)log('"You know every corner already. Go and finish it."');
-      else{S.known[k]=1;const x=world.sites[k];log(`"The ${x.n}? ${where(x)[0].toUpperCase()+where(x).slice(1)}." It is marked on your map.`)}
+      const k=world.sites.findIndex((x,i)=>x.t!=='town'&&!KN()[i]&&!DN()[i]);
+      if(k<0)log(S.adv&&!(S.lit[0]&&S.lit[1])?'"Nothing more to tell of this island. But there is a second beacon across the water, and it is dark too."':'"You know every corner already. Go and finish it."');
+      else{KN()[k]=1;const x=world.sites[k];log(`"The ${x.n}? ${where(x)[0].toUpperCase()+where(x).slice(1)}." It is marked on your map.`)}
       render()}});
+    if(S.adv){const k=world.sites.indexOf(s),j=S.job,here=j&&j.isle===S.isle&&j.town===k,dest=j&&j.k==='parcel'&&j.isle2===S.isle&&j.to===k,ready=j&&(dest||(here&&j.k!=='parcel'&&(j.k==='bounty'?j.got>=j.need:j.got)));
+      if(!S.boat)it.push({t:'BOAT 150G',f:buy(150,()=>{S.boat=1;log(`You buy a boat. SAIL from ${isles[S.isle].sites[0].n}, the harbour town, to cross the water. Each crossing eats 20 rations.`)})});
+      else if(k===0)it.push({t:'SAIL 20 FOOD',f:()=>{if(S.food<20){sfx('no');log('You need 20 rations for the crossing.');return render()}S.food-=20;world.mons=[];S.isle=S.isle?0:1;world=isles[S.isle];explored=exps[S.isle];const h=world.sites[0];S.x=h.x;S.y=h.y;menu=null;sfx('day');look();log(`You sail to ${h.n} on ${S.isle?'the far island. The creatures here are stronger':'the home island'}.`);save();render()}});
+      it.push(ready?{t:'CLAIM PAY',f:()=>{payJob();build();render()}}:{t:j?'JOB':'JOBS',f:()=>{if(S.job){log('Your job: '+jobLine()+'.')}else if(S.offer&&S.offer.town===k&&S.offer.isle===S.isle){S.job=S.offer;S.offer=null;sfx('buy');log('You take the job: '+jobLine()+'.')}else{S.offer=newJob(k);const keep=S.job;S.job=S.offer;const t=jobLine();S.job=keep;log(`"Work? ${t[0].toUpperCase()+t.slice(1)}." Press JOBS again to take it.`)}build();render()}})}
     it.push({t:'LEAVE',f:()=>{menu=null;sfx('leave');save();render()},hot:1});
     menu=it;
   };
   build();render();
 }
-function die(why){mode='dead';menu=null;sfx('die');try{localStorage.removeItem('skerry.save')}catch(e){}log(`You are dead, ${why}, on day ${S.day}.`);show([['YOU DIED'],[why.toUpperCase(),'big'],[`Day ${S.day}. Level ${S.lvl}. ${S.shards} of 3 shards.`]])}
+function die(why){mode='dead';menu=null;sfx('die');try{localStorage.removeItem('skerry.save')}catch(e){}log(`You are dead, ${why}, on day ${S.day}.`);show([['YOU DIED'],[why.toUpperCase(),'big'],[S.adv?`Day ${S.day}. Level ${S.lvl}. ${S.lit[0]+S.lit[1]} of 2 lights, ${S.shards+S.sh2} of 5 shards.`:`Day ${S.day}. Level ${S.lvl}. ${S.shards} of 3 shards.`]])}
 function win(){
-  mode='won';menu=null;sfx('win');S.done[lair.site]=1;
-  let best=0;try{best=+localStorage.getItem('skerry.best')||0;if(!best||S.steps<best){best=S.steps;localStorage.setItem('skerry.best',best)}localStorage.removeItem('skerry.save')}catch(e){}
-  log('The Fog King comes apart like breath on glass. The beacon blazes.');
-  show([['THE BEACON IS LIT'],['VICTORY','big'],[`${S.steps} steps over ${S.day} days. Level ${S.lvl}.`],[best?`Fewest steps so far: ${best}.`:'']]);
+  mode='won';menu=null;sfx('win');DN()[lair.site]=1;
+  const bk=S.adv?'skerry.bestA':'skerry.best';let best=0;try{best=+localStorage.getItem(bk)||0;if(!best||S.steps<best){best=S.steps;localStorage.setItem(bk,best)}localStorage.removeItem('skerry.save')}catch(e){}
+  log(S.adv?'The last of the fog comes apart like breath on glass. Both beacons blaze.':'The Fog King comes apart like breath on glass. The beacon blazes.');
+  show([[S.adv?'BOTH BEACONS ARE LIT':'THE BEACON IS LIT'],['VICTORY','big'],[`${S.steps} steps over ${S.day} days. Level ${S.lvl}.`],[best?`Fewest steps so far: ${best}.`:'']]);
 }
 
 /* ---------- drawing ---------- */
@@ -478,7 +526,8 @@ function drawMapView(){
   const q=TS/8,mw=FW/q,mh=FH/q,ox=(mw-WN*2)>>1,oy=(mh-WN*2)>>1,p=(x,y,c)=>{if(x>=0&&y>=0&&x<mw&&y<mh)for(let b=0;b<q;b++)for(let a=0;a<q;a++)buf[(y*q+b)*FW+x*q+a]=c};
   for(let y=0;y<WN;y++)for(let x=0;x<WN;x++){if(!explored[y*WN+x])continue;const t=world.t[y*WN+x],X=ox+x*2,Y=oy+y*2;
     if(t===SEA)continue;const pc=t===MOUNT?C_STONE:1;if(t===MOUNT||t===HILL){p(X,Y,pc);p(X+1,Y,pc);p(X,Y+1,pc);p(X+1,Y+1,pc)}else if(t===FOREST){p(X,Y,pc);p(X+1,Y+1,pc)}else p(X,Y,pc)}
-  world.sites.forEach((s,k)=>{if(!S.known[k])return;const X=ox+s.x*2,Y=oy+s.y*2;for(let a=-3;a<=4;a++)for(let b=-3;b<=4;b++){const edge=a===-3||a===4||b===-3||b===4;p(X+a,Y+b,(edge?1:s.t==='town'?0:S.done[k]?0:((a+b)&1))?SCOL[s.t]:0)}});
+  world.sites.forEach((s,k)=>{if(!KN()[k])return;const X=ox+s.x*2,Y=oy+s.y*2;for(let a=-3;a<=4;a++)for(let b=-3;b<=4;b++){const edge=a===-3||a===4||b===-3||b===4;p(X+a,Y+b,(edge?1:s.t==='town'?0:DN()[k]?0:((a+b)&1))?SCOL[s.t]:0)}});
+  if(S.job&&S.job.k==='search'&&!S.job.got&&S.job.isle===S.isle){const X=ox+S.job.x*2,Y=oy+S.job.y*2;for(let a=-2;a<=3;a++){p(X+a,Y+a,C_CHEST);p(X+a,Y+1-a,C_CHEST)}}
   const X=ox+S.x*2,Y=oy+S.y*2;for(let a=-2;a<=3;a++){p(X+a,Y,C_YOU);p(X+a,Y+1,C_YOU);p(X,Y+a,C_YOU);p(X+1,Y+a,C_YOU)}
 }
 function render(){
@@ -491,8 +540,9 @@ function render(){
       for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
         const x=ox+i,y=oy+j;if(x<0||y<0||x>=m.w||y>=m.h){if(!lair)stamp('sea',i,j,0,C_SEA);continue}
         stamp(TART[m.t[y*m.w+x]],i,j,0,TCOL[m.t[y*m.w+x]]);
-        if(!lair){const k=world.smap[y*WN+x];if(k>=0){const s=world.sites[k];stamp(s.t==='beacon'&&mode==='won'?'lit':s.t,i,j,1,SCOL[s.t]);if(S.done[k]&&s.t!=='beacon')stamp('done',i,j,1,SCOL[s.t])}}
+        if(!lair){const k=world.smap[y*WN+x];if(k>=0){const s=world.sites[k];stamp(s.t==='beacon'&&(S.adv?S.lit[S.isle]:mode==='won')?'lit':s.t,i,j,1,SCOL[s.t]);if(DN()[k]&&s.t!=='beacon')stamp('done',i,j,1,SCOL[s.t])}}
       }
+      if(!lair&&S.job&&S.job.k==='search'&&!S.job.got&&S.job.isle===S.isle){const i=S.job.x-ox,j=S.job.y-oy;if(i>=0&&j>=0&&i<COLS&&j<ROWS)stamp('chest',i,j,1,C_CHEST)}
       for(const mo of m.mons){const i=mo.x-ox,j=mo.y-oy;if(i>=0&&j>=0&&i<COLS&&j<ROWS)stamp(mo.k,i,j,1,mo.boss?C_BOSS:C_MON)}
       if(mode!=='dead'){const i=S.x-ox,j=S.y-oy;if(i>=0&&j>=0&&i<COLS&&j<ROWS)stamp('you',i,j,1,C_YOU)}
     }
@@ -511,7 +561,7 @@ function drawStatus(){
   const st=$('stat');st.textContent='';
   const mkE=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
   const grp=name=>{const e=mkE('div','grp');if(name)e.appendChild(mkE('span','gl',name));st.appendChild(e);return e};
-  if(!S||mode==='title'){const G=grp();let b=0;try{b=+localStorage.getItem('skerry.best')||0}catch(e){}G.appendChild(mkE('span','it','A SMALL ISLAND, A DARK BEACON'));if(b)G.appendChild(mkE('span','it',`FEWEST STEPS ${b}`));return}
+  if(!S||mode==='title'){const G=grp();let b=0;try{b=+localStorage.getItem(adv?'skerry.bestA':'skerry.best')||0}catch(e){}G.appendChild(mkE('span','it',adv?'TWO ISLANDS, TWO DARK BEACONS':'A SMALL ISLAND, A DARK BEACON'));if(b)G.appendChild(mkE('span','it',`FEWEST STEPS ${b}`));return}
   const now=Date.now();let again=false;
   const it=(G,k,label,val,num,cls,bar)=>{
     val=String(val);const p=prevS[k];
@@ -528,12 +578,14 @@ function drawStatus(){
   it(G,'lvl','LVL',S.lvl,S.lvl);it(G,'hp','HP',`${S.hp}/${S.mhp}`,S.hp,'hp'+(S.hp<=S.mhp/3?' low':''),[S.hp,S.mhp]);it(G,'food','FOOD',S.food,S.food,'food'+(S.food<=20?' low':''));
   G=grp('WEALTH');it(G,'gold','GOLD',S.gold,S.gold,'gold');it(G,'xp','XP',`${S.xp}/${need()}`,S.xp,'xp',[S.xp,need()]);
   G=grp('GEAR');it(G,'wpn','',WPN[S.wpn]);it(G,'arm','',ARM[S.arm]);it(G,'pot','POTION',S.pot,S.pot);
-  G=grp('QUEST');it(G,'sh','SHARDS',`${S.shards}/3`,S.shards,'quest');it(G,'day','DAY',S.day,S.day);
+  G=grp('QUEST');it(G,'sh'+(S.isle||0),'SHARDS',`${SH()}/${NEED()}`,SH(),'quest');if(S.adv)it(G,'lit','LIGHTS',`${S.lit[0]+S.lit[1]}/2`,S.lit[0]+S.lit[1],'quest');it(G,'day','DAY',S.day,S.day);
   /* where you stand: the ground, what it costs in food to cross, and any place on it */
   {const tt=world.t[S.y*WN+S.x],at=!lair&&world.sites.find(s=>s.x===S.x&&s.y===S.y);G=grp('GROUND');
-    it(G,'gnd',lair?'IN':'ON',lair?world.sites[lair.site].n:TNAME[tt].toUpperCase(),undefined,'gnd');
+    it(G,'gnd',lair?'IN':'ON',lair?world.sites[lair.site].n:TNAME[tt].toUpperCase(),undefined,'gnd');if(lair&&lair.nf>1)it(G,'flr','FLOOR',`${lair.f+1} OF ${lair.nf}`);
+    if(S.adv&&!lair)it(G,'isle','ISLE',S.isle?'FAR':'HOME');
     if(!lair)it(G,'gcost','FOOD USE','\u00d7'+(COST[tt]||1));if(at)it(G,'gsite','AT',at.n,undefined,'gnd')}
-  if(lair){const b=lair.mons.find(m=>m.boss);it(G,'boss','GUARDIAN',b?`${b.n} ${b.hp}/${b.mhp}`:'DEAD',b?b.hp:0,'boss')}else prevS.boss=undefined;
+  if(lair){const b=lair.mons.find(m=>m.boss);it(G,'boss','GUARDIAN',b?`${b.n} ${b.hp}/${b.mhp}`:lair.f<lair.nf-1&&!DN()[lair.site]?'BELOW':'DEAD',b?b.hp:0,'boss')}else prevS.boss=undefined;
+  if(S.adv&&S.job){G=grp('JOB');const j=S.job;it(G,'job','',j.k==='bounty'?`${j.n}S ${j.got}/${j.need}`:j.k==='parcel'?`PARCEL TO ${isles[j.isle2].sites[j.to].n}`:j.got?'PACK FOUND':'FIND THE PACK','','quest');it(G,'jobt',j.k==='parcel'?'':'FOR',j.k==='parcel'?'':isles[j.isle].sites[j.town].n)}
   clearTimeout(stT);if(again)stT=setTimeout(drawStatus,400);
 }
 let pads=[];
@@ -543,12 +595,12 @@ function ui(){
   const pad=$('pad');pad.textContent='';pads=[];
   const btn=(t,f,keys,dis,hot)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e)};
   const fresh=()=>{if(mode==='play'&&Date.now()>sure){sure=Date.now()+3000;render();setTimeout(()=>render(),3100)}else{sure=0;newGame()}};
-  if(mode==='title'){btn('NEW ISLAND',newGame,['n','Enter']);btn('CONTINUE',hasSave()?loadGame:null,['c']);btn('·',null);return}
+  if(mode==='title'){btn('NEW ISLAND',newGame,['n','Enter']);btn('CONTINUE',hasSave()?loadGame:null,['c']);btn(adv?'ADVANCED':'CLASSIC',()=>{adv=!adv;try{localStorage.setItem('skerry.adv',adv?1:0)}catch(e){}sfx('step');log(adv?'ADVANCED: a second island and beacon reached by boat, lairs with several floors, and town jobs.':'CLASSIC: one island, three lairs, one beacon.');render()},['v']);return}
   if(mode==='dead'||mode==='won'){btn('NEW ISLAND',newGame,['n','Enter'],false,true);btn('·',null);btn('·',null);return}
   if(menu){menu.forEach((m,i)=>btn(m.t,m.f,m.hot?['Escape','l']:[String(i+1)],m.dis,m.hot));return}
-  const k=siteHere(),s=k>=0?world.sites[k]:null,onExit=lair&&lair.t[S.y*lair.w+S.x]===EXIT;
+  const k=siteHere(),s=k>=0?world.sites[k]:null,lt=lair?lair.t[S.y*lair.w+S.x]:-1,onExit=lt===EXIT||lt===UP||lt===DOWN;
   btn(`POTION ${S.pot}`,potion,['p'],!S.pot);btn('▲',()=>move(0,-1),['ArrowUp','w']);btn(showMap?'VIEW':'MAP',lair?null:()=>{showMap=!showMap;render()},['m']);
-  btn('◀',()=>move(-1,0),['ArrowLeft','a']);btn(onExit?'LEAVE':s?(s.t==='town'||!S.done[k]?'ENTER':'WAIT'):'WAIT',act,[' ','Enter'],false,onExit||(s&&(s.t==='town'||!S.done[k])));btn('▶',()=>move(1,0),['ArrowRight','d']);
+  btn('◀',()=>move(-1,0),['ArrowLeft','a']);btn(lt===DOWN?'DOWN':lt===UP?'UP':onExit?'LEAVE':s?(s.t==='town'||!DN()[k]?'ENTER':'WAIT'):'WAIT',act,[' ','Enter'],false,onExit||(s&&(s.t==='town'||!DN()[k])));btn('▶',()=>move(1,0),['ArrowRight','d']);
   btn(Date.now()<sure?'SURE?':'NEW ISLAND',fresh,[]);btn('▼',()=>move(0,1),['ArrowDown','s']);btn('QUEST',quest,['q']);
 }
 addEventListener('keydown',e=>{
