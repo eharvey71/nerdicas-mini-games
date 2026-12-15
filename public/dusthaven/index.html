@@ -187,6 +187,7 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
       <li>The build buttons run down the left edge of the board. BUILD hides and shows them.</li>
       <li>The numbers across the top of the board are the short version, and the newest message shows along the bottom. REPORT has the full status, the whole log and these notes.</li>
       <li>Zoomed in, drag the map to move it. Everything laid over the map fades out of the way while you drag.</li>
+      <li>On a keyboard: Q and E (or [ and ]) turn the map, R and F tilt it, + and - zoom, and the arrow keys move it. The mouse wheel zooms too. Keys 1 to 9 pick a building, ENTER ends the month, U takes back.</li>
       <li>TILT has a TOP setting that fills a tall screen. Turn the phone sideways for a wide board with everything beside it.</li>
     </ul>
   </details>
@@ -555,7 +556,17 @@ cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||!zoom)ret
 cv.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;$('view').classList.remove('moving');if(d.pan)return;const c=cellAt(e);if(c>=0)tap(c)});
 cv.addEventListener('pointercancel',()=>{drag=null;$('view').classList.remove('moving')});
 $('zoom').onclick=()=>{zoom=(zoom+1)%3;setZoom();draw()};$('tilt').onclick=()=>{tilt=(tilt+1)%4;try{localStorage.setItem('dusthaven.tilt2',tilt)}catch(e){}setZoom();draw()};$('turn').onclick=()=>{rot=(rot+1)%4;setZoom();draw()};
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||mode!=='play')return;const k=e.key.toLowerCase();if(k==='enter'){e.preventDefault();endMonth()}else if(k==='u'||k==='z')undo();else if(k==='escape'){tool='';render()}else if(k>='1'&&k<='9'){tool=TOOLS[+k-1];render()}});
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||mode!=='play')return;const k=e.key.toLowerCase();if(k==='enter'){e.preventDefault();endMonth()}else if(k==='u'||k==='z')undo();else if(k==='escape'){tool='';render()}else if(k>='1'&&k<='9'){tool=TOOLS[+k-1];render()}else if(viewKey(k))e.preventDefault()});
+/* view keys: Q E or [ ] turn, R F tilt, + - zoom, arrows move the map */
+function viewKey(k){const keep=()=>{try{localStorage.setItem('dusthaven.tilt2',tilt)}catch(x){}};
+  if(k==='q'||k==='[')rot=(rot+3)%4;else if(k==='e'||k===']')rot=(rot+1)%4;
+  else if(k==='r'){if(tilt>=3)return true;tilt++;keep()}else if(k==='f'){if(tilt<=0)return true;tilt--;keep()}
+  else if(k==='+'||k==='='){if(zoom>=2)return true;zoom++}else if(k==='-'||k==='_'){if(zoom<=0)return true;zoom--}
+  else if(k.startsWith('arrow')){if(zoom){const s=k==='arrowleft'?[-1,0]:k==='arrowright'?[1,0]:k==='arrowup'?[0,-1]:[0,1];cam.x=clamp(cam.x+s[0]*tw,-N*tw/2,N*tw/2);cam.y=clamp(cam.y+s[1]*th*2,0,N*th);draw()}return true}
+  else return false;
+  setZoom();draw();return true}
+{let wt=0;cv.addEventListener('wheel',e=>{if(!S||mode!=='play')return;e.preventDefault();const now=Date.now();if(now-wt<220)return;wt=now;viewKey(e.deltaY<0?'+':'-')},{passive:false})}
+
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{resize();render()},120)});
 try{const v=localStorage.getItem('dusthaven.vol');if(v!==null)vol=clamp(+v||0,0,2);tilt=clamp(+(localStorage.getItem('dusthaven.tilt2')??1)||0,0,3);const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%HUES.length}catch(e){}
 setTone();setSnd();resize();

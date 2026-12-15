@@ -39,7 +39,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #stat .dl{font-size:11px;font-weight:700;margin-left:5px}
 #stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
 #stat .bar i{display:block;height:100%;background:var(--c)}
-#stat .hp{--c:var(--hp)}#stat .food{--c:var(--food)}#stat .gold{--c:var(--gold)}#stat .xp{--c:var(--xp)}#stat .quest{--c:var(--quest)}#stat .boss{--c:#ff5cff}
+#stat .hp{--c:var(--hp)}#stat .food{--c:var(--food)}#stat .gold{--c:var(--gold)}#stat .xp{--c:var(--xp)}#stat .quest{--c:var(--quest)}#stat .gnd{--c:#fff}#stat .boss{--c:#ff5cff}
 #stat .low{outline:1px solid var(--c)}
 #stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
 @keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
@@ -529,7 +529,10 @@ function drawStatus(){
   G=grp('WEALTH');it(G,'gold','GOLD',S.gold,S.gold,'gold');it(G,'xp','XP',`${S.xp}/${need()}`,S.xp,'xp',[S.xp,need()]);
   G=grp('GEAR');it(G,'wpn','',WPN[S.wpn]);it(G,'arm','',ARM[S.arm]);it(G,'pot','POTION',S.pot,S.pot);
   G=grp('QUEST');it(G,'sh','SHARDS',`${S.shards}/3`,S.shards,'quest');it(G,'day','DAY',S.day,S.day);
-  G.appendChild(mkE('span','it',lair?world.sites[lair.site].n:TNAME[world.t[S.y*WN+S.x]].toUpperCase()));
+  /* where you stand: the ground, what it costs in food to cross, and any place on it */
+  {const tt=world.t[S.y*WN+S.x],at=!lair&&world.sites.find(s=>s.x===S.x&&s.y===S.y);G=grp('GROUND');
+    it(G,'gnd',lair?'IN':'ON',lair?world.sites[lair.site].n:TNAME[tt].toUpperCase(),undefined,'gnd');
+    if(!lair)it(G,'gcost','FOOD USE','\u00d7'+(COST[tt]||1));if(at)it(G,'gsite','AT',at.n,undefined,'gnd')}
   if(lair){const b=lair.mons.find(m=>m.boss);it(G,'boss','GUARDIAN',b?`${b.n} ${b.hp}/${b.mhp}`:'DEAD',b?b.hp:0,'boss')}else prevS.boss=undefined;
   clearTimeout(stT);if(again)stT=setTimeout(drawStatus,400);
 }
