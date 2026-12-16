@@ -22,7 +22,7 @@ body{display:flex;justify-content:center;-webkit-user-select:none;user-select:no
 #app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
 #app>*{flex-shrink:0}
 header{display:flex;align-items:center;gap:8px}
-h1{font-family:var(--font-display);font-size:15px;letter-spacing:.35em;margin:0;font-weight:700;flex:1}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
 .mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .mini:active{background:var(--fg);color:var(--bg)}
 #view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);display:flex;justify-content:center;line-height:0;padding:3px 0}
@@ -122,7 +122,7 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
     <h2>FOOD AND DAYS</h2>
     <p>Walking the island eats rations, faster in forest, hills and swamp. With no food you lose health as you walk. Every 200 steps is a day, and each day the fog makes the island's monsters stronger, so do not dawdle.</p>
     <h2>TOWNS</h2>
-    <p>Rest to heal, buy rations and potions, and trade up your weapon and armor one grade at a time. RUMOUR is free and marks the next place you need on your map.</p>
+    <p>Rest to heal, buy rations and potions, and trade up your weapon and armor one grade at a time. RUMOUR is free and marks the next place you need on your map. Once every place is marked, keep asking: the townsfolk tell you which guardians are weakest and what to bring.</p>
     <h2>LAIRS</h2>
     <p>The cave is the easiest, then the ruin, then the barrow. Each has lesser monsters (red), a chest, and its guardian (magenta) at the far end. Only killing the guardian gives the shard; the status panel shows the guardian's health while you are inside.</p>
     <p>You can walk back out through the doorway at any time. If you do, the guardian and the lesser monsters are back at full strength next time, but an opened chest stays empty.</p>
@@ -323,6 +323,49 @@ const mk=(k,n,x,y,L)=>({x,y,L,k,n,hp:4+L*4,mhp:4+L*4});
 const cur=()=>lair||world,need=()=>30*S.lvl*S.lvl+30;
 const monAt=(x,y)=>cur().mons.find(m=>m.x===x&&m.y===y);
 const siteHere=()=>lair?-1:world.smap[S.y*WN+S.x];
+/* ---------- the telling: words only, no rules ---------- */
+const anyOf=a=>a[Math.floor(Math.random()*a.length)];
+const TALE={
+  CAVE:{see:'A split in the hillside breathes cold air. Bones are heaped at its mouth, cracked for the marrow.',
+    in:'The daylight fails a few steps in. Something heavy shifts in the dark and the whole cave smells of wet hide.',
+    tale:'"The troll took our goats first, then the goatherd. It keeps a splinter of the old light in its den and sleeps on it like a hen on an egg."',
+    hint:'"The troll is the least of them. A decent blade and it goes down, so the hunters say. None of them went."',
+    shard:'The troll falls like a cut tree. Under its bedding of bones a shard of glass is shining, warm as a held hand.'},
+  RUIN:{see:'Broken walls of an old keep, the gate long gone. A banner too rotten to read still hangs over the arch.',
+    in:'Your steps ring on flagstones. Armor stands in the alcoves, and one suit of it turns its head.',
+    tale:'"The keep fell the night the beacon went dark. Its captain swore to hold the gate and never stopped. Rust is all that is left of him, and his oath."',
+    hint:'"The knight hits hard. Go in cloth and you will come out in a sack. Buy chain first, and a better edge."',
+    shard:'The Rust Knight folds into a heap of plates. The shard was set in his breastplate where a heart should be.'},
+  BARROW:{see:'A long green mound ringed with leaning stones. The grass on it lies flat, as if something breathed out.',
+    in:'The passage is low and the air tastes of old coins. The dead here were buried with their swords, and one has kept his.',
+    tale:'"The first lord of this isle lies in the barrow. He lit the beacon in his day. Now the fog has woken him and he wants the dark kept."',
+    hint:'"The wight is the worst on this isle. Leave it for last, when you are strong and well armored. Its touch goes through a weak coat like water."',
+    shard:'The wight sighs out and is only bones again. The shard lies on the stone bed among its grave goods.'},
+  'DROWNED HALL':{see:'A great hall half under the tide. Weed hangs from the rafters and the doors stand open to the sea.',
+    in:'Water runs over the floor and back again. Something keeps the tide here, and it does not want it to turn.',
+    tale:'"That hall was a harbour-master\'s once. The sea came in one night and stayed. The warden in there counts every wave and every trespasser."',
+    hint:'"The Tide Warden is beyond anything on the home isle. Do not cross to it in less than your best."',
+    shard:'The Tide Warden runs out between the stones like a spilled bucket. The shard is left on the wet floor, bright as a coal.'},
+  'SALT TOMB':{see:'A tomb cut into a white cliff, crusted with salt. Ship timbers frame the door, and an anchor stands before it.',
+    in:'Salt cracks under your boots. The dead here were sailors, laid in rows as if in hammocks, and their admiral still walks the line.',
+    tale:'"He lost his fleet in the fog and would not come ashore without it. So they buried him with the wrecks. He is still waiting on his ships."',
+    hint:'"The Bone Admiral is the stronger of the two over there. Take the hall first. Spend your gold before you go in, not after."',
+    shard:'The Bone Admiral salutes nobody and falls. His shard hangs on a chain at his neck, where a whistle would be.'},
+  BEACON:{see:'The beacon tower stands black against the fog. Its lamp room is empty and its door has no handle, only three hollows in the stone.',
+    in:'The stair winds up through a cold that has a voice in it. At the top the fog has a shape, and a crown.',
+    tale:'"The beacon kept the fog off for three hundred years. Then the light was broken in three and carried away, and the Fog King moved into the tower."',
+    hint:'"The door wants all three shards before it will open. And what sits at the top is worse than any of the keepers. Go up healed, with potions."',
+    sealed:'The hollows in the door are cold and empty.'},
+  'FAR BEACON':{see:'The far beacon leans over the surf, taller than its twin. Two hollows mark its door.',
+    in:'This tower is wet all the way up. The fog at the top wears a crown as well, and she has been waiting longer.',
+    tale:'"Two lights, there were. One to call ships in and one to warn them off. Light only one and the fog just moves house."',
+    hint:'"The Queen is the last and the worst. Whatever you have, bring all of it."',
+    sealed:'The two hollows in the door are crusted with salt.'}
+};
+const TOWNIN=['Smoke, gulls, and a wary welcome.','Nets dry on every wall. Nobody has put a boat out in weeks.','Shutters close as you pass, then open again a crack.','A bell hangs silent in the square; they stopped ringing it when the light went out.','Children watch you from a cart. An old man spits and then, grudgingly, nods.','The inn has one lamp lit and keeps it turned low, as if the fog might notice.'];
+const LORE=['"My grandmother saw the light as a girl. Said you could read by it a mile out to sea."','"The fog takes a little more of the fields each day. First the far wall, then the well. Do not be slow."','"The things in the hills were not always bold. They come down now because the fog is at their backs too."','"Others came before you. Good boots, some of them. We keep the boots."','"When the shards are near each other they hum. You will feel it in your teeth."','"Eat before you walk the marsh or the hills. Hard ground takes more out of you than the road."'];
+const DAYS=['The fog thickens; the island\'s creatures grow bolder.','Another field has gone grey at the edges. The creatures grow bolder.','The fog has crept closer in the night. Things move in it more freely.','The sun is a pale coin now. Whatever lives in the fog grows bolder.'];
+const tale=s=>TALE[s.n]||{};
 function log(s){lines.push(s);if(lines.length>300){lines.splice(0,100);logN=-1}}
 
 /* ---------- saving ---------- */
@@ -342,7 +385,7 @@ function newGame(){
   isles=[world];exps=[new Uint8Array(WN*WN)];
   if(adv){let s2=(seed*3+7)%2000000000,w2=null;while(!(w2=genWorld(s2,true)))s2++;isles[1]=w2;exps[1]=new Uint8Array(WN*WN);Object.assign(S,{adv:1,isle:0,seed2:s2,known2:[1,0,0,0],done2:[0,0,0,0],sh2:0,lit:[0,0],boat:0,loot:{},job:null,jobs:0})}
   explored=exps[0];lairF=[];lair=null;menu=null;showMap=false;mode='play';lines=[];logN=-1;prevS={};flashT={};show(null);look();
-  log(`You land at ${st.n}. The beacon is dark and the fog is coming.`);log('Find the three shards. Ask in town for a RUMOUR.');if(adv)log('ADVANCED: a second beacon stands dark on an island across the water. Towns have JOBS and sell a BOAT. Lairs run deeper.');save();render();
+  log(`The boat that brought you will not wait. You land at ${st.n} with a sword, a little food, and a job nobody else would take.`);log('The beacon that kept the fog off this island has gone dark. Its light was broken into three shards and carried into the wild places.');log('Find the three shards and relight it. Ask in town for a RUMOUR.');if(adv)log('ADVANCED: a second beacon stands dark on an island across the water. Towns have JOBS and sell a BOAT. Lairs run deeper.');save();render();
 }
 
 /* ---------- turns ---------- */
@@ -362,8 +405,8 @@ function strike(m){
   if(m.boss){
     if(S.adv&&lair.nf>1)lair.t[m.y*lair.w+m.x]=EXIT;   // a way out opens where the guardian fell
     if(lair.final){if(!S.adv)return win();S.lit[S.isle]=1;DN()[lair.site]=1;if(S.lit[0]&&S.lit[1])return win();sfx('shard');log(`*** The ${world.sites[lair.site].n} is LIT. One light burns; the other still stands dark across the water. A way out opens. ***`);return}
-    DN()[lair.site]=1;if(S.isle)S.sh2++;else S.shards++;sfx('shard');log(`*** You take the SHARD from the ${world.sites[lair.site].n}. ${SH()} of ${NEED()}. ***`+(S.adv&&lair.nf>1?' A way out opens where it fell.':''));
-    if(SH()===NEED())log(S.isle?'Both. Now the FAR BEACON.':'All three. Now the BEACON.');
+    DN()[lair.site]=1;if(S.isle)S.sh2++;else S.shards++;sfx('shard');if(tale(world.sites[lair.site]).shard)log(tale(world.sites[lair.site]).shard);log(`*** You take the SHARD from the ${world.sites[lair.site].n}. ${SH()} of ${NEED()}. ***`+(S.adv&&lair.nf>1?' A way out opens where it fell.':''));
+    if(SH()===NEED())log(S.isle?'Both shards hum together. The door of the FAR BEACON will open for you now.':'All three shards hum together in your pack. The door of the BEACON will open for you now.');
   }
 }
 function monsHit(m){
@@ -404,7 +447,7 @@ function endTurn(){
     S.steps++;S.fa+=COST[world.t[S.y*WN+S.x]]||1;
     while(S.fa>=4){S.fa-=4;if(S.food>0){S.food--;if(S.food===20)log('Your rations are running low.')}else{S.hp--;if(S.hp<=0){S.hp=0;die('starved on the road');return render()}}}
     if(S.food===0&&S.steps%6===0)log('You are starving.');
-    if(S.steps%200===0){S.day++;sfx('day');log(`Day ${S.day}. The fog thickens; the island's creatures grow bolder.`)}
+    if(S.steps%200===0){S.day++;sfx('day');log(`Day ${S.day}. ${anyOf(DAYS)}`)}
     look();
   }
   monsAct();
@@ -426,7 +469,7 @@ function move(dx,dy){
     else if(map.t[i]===UP)log('Stairs up. Press UP to climb back.');
     else if(map.t[i]===CHEST){map.t[i]=FLOOR;(S.loot||(S.loot=[]))[LK(lair.site,lair.f)]=1;if(Math.random()<.35){S.pot++;sfx('buy');log('A chest: a POTION inside.')}else{const g=rnd(20,40)*lair.tier;S.gold+=g;sfx('gold');log(`A chest: ${g} gold.`)}}
     else if(map.t[i]===EXIT)log('The doorway. Press LEAVE to go back out.');
-  }else{if(S.job&&S.job.k==='search'&&!S.job.got&&S.job.isle===S.isle&&S.job.x===x&&S.job.y===y){S.job.got=1;sfx('gold');log(`You find the lost pack. Take it back to ${world.sites[S.job.town].n} for your pay.`)}const k=siteHere();if(k>=0){const s=world.sites[k];log(s.t==='town'?`The town of ${s.n}. Press ENTER.`:DN()[k]?`The ${s.n}, emptied.`:`The ${s.n}. Press ENTER.`)}}
+  }else{if(S.job&&S.job.k==='search'&&!S.job.got&&S.job.isle===S.isle&&S.job.x===x&&S.job.y===y){S.job.got=1;sfx('gold');log(`You find the lost pack. Take it back to ${world.sites[S.job.town].n} for your pay.`)}const k=siteHere();if(k>=0){const s=world.sites[k];log(s.t==='town'?`The town of ${s.n}. Press ENTER.`:DN()[k]?`The ${s.n}. Nothing stirs in it now.`:`The ${s.n}. ${tale(s).see||''} Press ENTER.`)}}
   endTurn();
 }
 function act(){
@@ -443,8 +486,8 @@ function act(){
   const s=world.sites[k];
   if(s.t==='town')return town(s);
   if(DN()[k]){log(`The ${s.n} is empty now.`);return render()}
-  if(s.t==='beacon'&&SH()<NEED()){sfx('no');log(`The beacon door is sealed. It wants ${NEED()===3?'three':'two'} shards; you have ${SH()}.`);return render()}
-  KN()[k]=1;save();lairF=[];lair=lairF[0]=genLair(k);S.x=6;S.y=9;sfx('enter');if(S.adv&&lair.nf>1)log(`You enter the ${s.n}: ${lair.nf} floors. The guardian, the ${bossOf(s).boss}, waits on the deepest. Find the stairs down.`);else{const b=lair.mons.find(m=>m.boss);log(s.t==='beacon'?`You climb into the dark beacon. Kill the ${b.n} (magenta) to light it.`:`You enter the ${s.n}. The shard is held by its guardian, the ${b.n} (magenta). Kill it to take the shard.`)}render();
+  if(s.t==='beacon'&&SH()<NEED()){sfx('no');log(`${tale(s).sealed||''} The door is sealed. It wants ${NEED()===3?'three':'two'} shards; you have ${SH()}.`+(SH()?' The ones you carry hum against it, but it does not move.':''));return render()}
+  KN()[k]=1;save();lairF=[];lair=lairF[0]=genLair(k);S.x=6;S.y=9;sfx('enter');if(tale(s).in)log(tale(s).in);if(S.adv&&lair.nf>1)log(`You enter the ${s.n}: ${lair.nf} floors. The guardian, the ${bossOf(s).boss}, waits on the deepest. Find the stairs down.`);else{const b=lair.mons.find(m=>m.boss);log(s.t==='beacon'?`You climb into the dark beacon. Kill the ${b.n} (magenta) to light it.`:`You enter the ${s.n}. The shard is held by its guardian, the ${b.n} (magenta). Kill it to take the shard.`)}render();
 }
 function potion(){
   if(mode!=='play'||menu)return;
@@ -479,7 +522,7 @@ function payJob(){const j=S.job;S.job=null;S.jobs++;sfx('gold');
   if(j.gear){if(S.arm<2&&Math.random()<.5){S.arm++;log(`"You found it!" They press ${ARM[S.arm]} armor on you in thanks.`)}else if(S.wpn<2&&Math.random()<.5){S.wpn++;log(`"You found it!" They hand you a ${WPN[S.wpn]} in thanks.`)}else{S.pot+=2;S.food+=60;S.gold+=30;log('"You found it!" Two potions, 60 rations and 30 gold in thanks.')}}
   else{S.gold+=j.pay;log(`Job done. ${j.pay} gold.`)}}
 function town(s){
-  sfx('enter');log(`${s.n}. Smoke, gulls, and a wary welcome.`);
+  sfx('enter');log(`${s.n}. ${TOWNIN[(world.sites.indexOf(s)*2+(S.isle||0)*3+Math.abs(S.seed|0)%6)%6]}`);
   const build=()=>{
     const it=[],buy=(c,f)=>()=>{if(S.gold<c){sfx('no');log(`That costs ${c} gold. You have ${S.gold}.`)}else{S.gold-=c;sfx('buy');f()}build();render()};
     it.push({t:'REST 10G',f:buy(10,()=>{S.hp=S.mhp;log('You sleep at the inn. Fully healed.')}),dis:S.hp>=S.mhp});
@@ -489,8 +532,10 @@ function town(s){
     if(S.arm<3)it.push({t:`${ARM[S.arm+1]} ${PRICE[S.arm]}G`,f:buy(PRICE[S.arm],()=>{S.arm++;log(`You buy ${ARM[S.arm]} armor.`)})});
     it.push({t:'RUMOUR',f:()=>{
       const k=world.sites.findIndex((x,i)=>x.t!=='town'&&!KN()[i]&&!DN()[i]);
-      if(k<0)log(S.adv&&!(S.lit[0]&&S.lit[1])?'"Nothing more to tell of this island. But there is a second beacon across the water, and it is dark too."':'"You know every corner already. Go and finish it."');
-      else{KN()[k]=1;const x=world.sites[k];log(`"The ${x.n}? ${where(x)[0].toUpperCase()+where(x).slice(1)}." It is marked on your map.`)}
+      if(k<0){const left=world.sites.filter((x,i)=>x.t!=='town'&&!DN()[i]),told=[];for(const x of left)if(tale(x).hint)told.push(`Of the ${x.n}: ${tale(x).hint}`);
+        told.push(anyOf(LORE));if(S.adv&&!(S.lit[0]&&S.lit[1]))told.push(S.boat?'"The other light is still dark across the water. Sail from the harbour town."':'"There is a second beacon across the water, and it is dark too. You will want a boat."');
+        if(!left.length&&!S.adv)told.length=0;S.rum=(S.rum||0)+1;log(told.length?told[S.rum%told.length]:'"You know every corner already. Go and finish it."')}
+      else{KN()[k]=1;const x=world.sites[k];log(`"The ${x.n}? ${where(x)[0].toUpperCase()+where(x).slice(1)}." It is marked on your map.`);if(tale(x).tale)log(tale(x).tale)}
       render()}});
     if(S.adv){const k=world.sites.indexOf(s),j=S.job,here=j&&j.isle===S.isle&&j.town===k,dest=j&&j.k==='parcel'&&j.isle2===S.isle&&j.to===k,ready=j&&(dest||(here&&j.k!=='parcel'&&(j.k==='bounty'?j.got>=j.need:j.got)));
       if(!S.boat)it.push({t:'BOAT 150G',f:buy(150,()=>{S.boat=1;log(`You buy a boat. SAIL from ${isles[S.isle].sites[0].n}, the harbour town, to cross the water. Each crossing eats 20 rations.`)})});
