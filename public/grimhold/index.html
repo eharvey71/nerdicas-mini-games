@@ -100,6 +100,17 @@ canvas{touch-action:manipulation;width:auto}
 #stat .gl{width:44px}#stat .bad{--c:var(--hp)}
 #pad button{font-size:12px;letter-spacing:0;padding:8px 2px}#pad button.poor{opacity:.55}
 #log{height:6em}
+#stat .it.wrap{white-space:normal;flex:1 1 0;min-width:0}
+#party{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.45;font-weight:700;font-variant-numeric:tabular-nums}
+#party .ph{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.06em;border-bottom:1px dotted var(--fg);padding-bottom:2px;margin-bottom:2px}
+#party .ph .mini{font-size:10px;padding:2px 6px}
+#party .pr{display:grid;grid-template-columns:82px 44px 40px 1fr;gap:0 6px;align-items:center;white-space:nowrap;overflow:hidden}
+#party .pn{color:var(--hp)}#party .pa{overflow:hidden;text-overflow:ellipsis}#party .pa.gold{color:var(--gold)}
+#party .pb{height:7px;border:1px solid var(--hp);display:block}#party .pb i{display:block;height:100%;background:var(--hp)}
+#party .ph2{font-size:11px;text-align:right}
+#party .dead{opacity:.55}#party .dead .pn{text-decoration:line-through}#party .gone{opacity:.7}
+#party.rep .pr{grid-template-columns:82px 1fr 44px 58px}#party.rep .pa{white-space:normal}#party .hdr{font-size:10px;letter-spacing:.04em;opacity:.8}
+#party .dead2 .pa{color:var(--fuel)}#party .gone2 .pa{color:var(--hp)}
 #side{display:contents}#side>*{flex-shrink:0}
 /* wide screens: the picture fills the left, everything else is a column on the right */
 @media (min-width:900px) and (min-height:500px){
@@ -112,7 +123,7 @@ canvas{touch-action:manipulation;width:auto}
   #pad button{font-size:15px;min-height:52px}
   #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
   #msg{font-size:16px}#msg .big{font-size:36px}
-  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}#party{font-size:14px}#party .pr{grid-template-columns:104px 60px 50px 1fr}#party.rep .pr{grid-template-columns:104px 1fr 54px 70px}
 }
 </style>
 </head>
@@ -124,6 +135,7 @@ canvas{touch-action:manipulation;width:auto}
   <div id="hint"></div>
   <div id="pad"></div>
   <div id="stat"></div>
+  <div id="party" hidden></div>
   <div id="log"></div>
   <details id="help">
     <summary>HELP</summary>
@@ -135,7 +147,8 @@ canvas{touch-action:manipulation;width:auto}
     <li>Thieves are fast, ignore traps and doors, and take more gold. Only a monster stops one.</li>
     <li>A hero who reaches the hoard takes 20 gold and walks back out. Kill them on the way and the gold returns.</li>
     <li>During a wave you have one BOLT: tap a hero to hit them for 6.</li>
-    <li>While a wave runs, the box under the map says what happened on that beat: who struck whom and for how much. The log keeps each first blow, the big events, and a tally when the wave ends.</li>
+    <li>While a wave runs, THE PARTY lists every hero: health, and what they are doing right now. Numbers float off the map when someone is hit (red, or blue for your monsters) or healed (green).</li>
+    <li>The box under the map says what happened on that beat. When the wave ends, a report shows what became of each hero, the damage they dealt, and the healing they gave or got.</li>
     <li>SPEED switches between SLOW, NORMAL and FAST. PAUSE stops the wave so you can read.</li>
     <li>REMOVE gives the full price back for anything built this wave, so you can change your mind.</li>
     <li>On a keyboard: 1 to 8 pick, R remove, Enter starts the wave, B bolt, F speed, P pause.</li>
@@ -264,6 +277,9 @@ let TAKE=20,STIPEND=10,BOLT=6,GROW=.04;
 
 const HV={F:'swings at',K:'strikes',T:'stabs',M:'casts at',P:'smites',C:'cleaves'},MV={rats:'bite',skel:'hits',ogre:'smashes',imp:'burns'};
 let beat=[];const tell=s=>beat.push(s);
+/* numbers that float off the map for a moment, and a name for each hero in the wave */
+let pops=[],repHide=false;const pop=(pos,txt,c,id)=>{if(!FAST)pops.push({pos,txt,c,dx:id===undefined?0:(id%3)-1,t0:Date.now()})};
+const lab=h=>HEROES[h.t].n+((S.cnt&&S.cnt[h.t]>1)?' '+h.no:'');
 let S=null,FAST=false,mode='title',rank=1,lines=[],logN=-1,sel='',paused=false,quick=false,armed=false,fx=[],traffic=null;
 function say(t,c){lines.push([t,c||'']);if(lines.length>200){lines.splice(0,60);logN=-1}}
 const isOpen=i=>S.open[i]===1,nbrs=i=>{const x=i%GW,y=(i/GW)|0,o=[];for(const [dx,dy] of DIRS){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<GW&&b<GH&&S.open[ix(a,b)])o.push(ix(a,b))}return o};
@@ -308,45 +324,45 @@ const art=n=>(/^[AEIOU]/.test(n)?'an ':'a ')+n;
 const count=s=>{const c={};for(const ch of s)c[ch]=(c[ch]||0)+1;return Object.keys(HEROES).filter(k=>c[k]).map(k=>`${c[k]} ${c[k]>1?(k==='T'?'THIEVES':HEROES[k].n+'S'):HEROES[k].n}`).join(', ')};
 
 /* ---------- a wave ---------- */
-function startWave(){if(S.phase!=='build')return;S.phase='wave';S.tick=0;S.queue=shuf(waveList(S.wave).split(''));S.heroes=[];S.bolt=1;S.esc=0;S.wv={out:0,gold:0,empty:0,k0:S.kills};armed=false;sel='';paused=false;fx=[];
+function startWave(){if(S.phase!=='build')return;S.phase='wave';S.tick=0;S.queue=shuf(waveList(S.wave).split(''));S.heroes=[];S.bolt=1;S.esc=0;S.report=null;S.cnt={};for(const c of S.queue)S.cnt[c]=(S.cnt[c]||0)+1;pops=[];S.wv={out:0,gold:0,empty:0,k0:S.kills};armed=false;sel='';paused=false;fx=[];
   for(const i in S.things)S.things[i].fresh=0;
   say(`Wave ${S.wave+1} of ${WAVES.length}: ${count(waveList(S.wave))}.`,'gold');sfx('wave');after()}
 function spawn(t){const H=HEROES[t],hp=Math.max(1,Math.round(H.hp*RANKS[S.rank].hp*(1+GROW*S.wave))),w=[];for(let i=0;i<N;i++)w.push(1+Math.random()*.5);
-  S.heroes.push({t,hp,mhp:hp,pos:ENT,carry:0,back:0,snare:0,sn:{},dH:field(HOARD,w),dE:field(ENT,w),id:S.heroes.length})}
+  S.heroes.push({t,hp,mhp:hp,pos:ENT,carry:0,back:0,snare:0,sn:{},dH:field(HOARD,w),dE:field(ENT,w),id:S.heroes.length,no:S.heroes.filter(h=>h.t===t).length+1,act:'coming in',dealt:0,gave:0,got:0,fate:''})}
 const liveH=()=>S.heroes.filter(h=>!h.dead&&!h.gone);
 const monAt=i=>{const t=S.things[i];return t&&ITEMS[t.k].mon&&t.hp>0?t:null};
-function hurtHero(h,d,why){if(h.dead||h.gone||d<=0)return;h.hp-=d;if(h.hp<=0){h.dead=1;const H=HEROES[h.t];S.purse+=H.b;S.kills++;if(h.carry){S.hoard+=h.carry;say(`The ${H.n} dies ${why} and drops ${h.carry} gold back on the hoard. +${H.b} bounty.`,'good')}else say(`The ${H.n} dies ${why}. +${H.b} bounty.`,'good');h.carry=0;sfx('kill')}}
+function hurtHero(h,d,why){if(h.dead||h.gone||d<=0)return;h.hp-=d;pop(h.pos,'\u2212'+d,'hero',h.id);if(h.hp<=0){h.dead=1;h.fate=(h.carry?`carrying ${h.carry}, `:'')+`died ${why}`;const H=HEROES[h.t];S.purse+=H.b;S.kills++;if(h.carry){S.hoard+=h.carry;say(`The ${H.n} dies ${why} and drops ${h.carry} gold back on the hoard. +${H.b} bounty.`,'good')}else say(`The ${H.n} dies ${why}. +${H.b} bounty.`,'good');h.carry=0;sfx('kill')}}
 function heroAct(h){const H=HEROES[h.t];
-  if(h.pos===HOARD&&!h.back){const take=Math.min(H.take||TAKE,S.hoard);S.hoard-=take;h.carry=take;h.back=1;if(take){say(`The ${H.n} fills a sack: ${take} gold. Kill them before they get out.`,'bad');sfx('steal')}else say(`The ${H.n} finds the hoard already empty and turns back.`,'');return}
-  if(h.back&&h.pos===ENT){h.gone=1;if(h.carry){S.lost+=h.carry;S.esc++;S.wv.out++;S.wv.gold+=h.carry;say(`The ${H.n} escapes with ${h.carry} gold. Word will spread: one more fighter next wave.`,'bad');sfx('esc')}else{S.wv.empty++;say(`The ${H.n} leaves empty-handed.`,'')}return}
+  if(h.pos===HOARD&&!h.back){const take=Math.min(H.take||TAKE,S.hoard);S.hoard-=take;h.carry=take;h.back=1;h.act=take?'filling a sack':'finds the hoard empty';if(take){say(`The ${H.n} fills a sack: ${take} gold. Kill them before they get out.`,'bad');sfx('steal')}else say(`The ${H.n} finds the hoard already empty and turns back.`,'');return}
+  if(h.back&&h.pos===ENT){h.gone=1;h.fate=h.carry?`escaped with ${h.carry} gold`:'left empty-handed';if(h.carry){S.lost+=h.carry;S.esc++;S.wv.out++;S.wv.gold+=h.carry;say(`The ${H.n} escapes with ${h.carry} gold. Word will spread: one more fighter next wave.`,'bad');sfx('esc')}else{S.wv.empty++;say(`The ${H.n} leaves empty-handed.`,'')}return}
   if(H.range){const d=near(h.pos,H.range);let b=-1;for(const i in d)if(monAt(+i)&&(b<0||d[i]<d[b]))b=+i;if(b>=0){note(h,'m'+b,`The MAGE casts at your ${ITEMS[S.things[b].k].n} from ${d[b]} square${d[b]>1?'s':''} away.`);strike(h,b,H.atk,1);return}}
   const f=h.back?h.dE:h.dH;let nx=-1;for(const n of nbrs(h.pos))if(nx<0||f[n]<f[nx])nx=n;if(nx<0)return;
   const t=S.things[nx];
-  if(t&&((ITEMS[t.k].mon&&t.hp>0)||(t.k==='door'&&t.hp>0&&h.t!=='T'))){if((t.att||0)<2){t.att=(t.att||0)+1;note(h,'a'+nx,t.k==='door'?`The ${H.n} starts breaking down the door.`:`The ${H.n} attacks your ${ITEMS[t.k].n}.`);strike(h,nx,H.atk,0)}return}
-  h.pos=nx;if(t&&t.k==='door'&&t.hp>0&&h.t==='T')note(h,'d'+nx,'The THIEF picks the lock and slips through the door.');
+  if(t&&((ITEMS[t.k].mon&&t.hp>0)||(t.k==='door'&&t.hp>0&&h.t!=='T'))){if((t.att||0)<2){t.att=(t.att||0)+1;note(h,'a'+nx,t.k==='door'?`The ${H.n} starts breaking down the door.`:`The ${H.n} attacks your ${ITEMS[t.k].n}.`);strike(h,nx,H.atk,0)}else h.act='waiting for room to fight';return}
+  h.pos=nx;h.act=h.back?(h.carry?`carrying ${h.carry} gold out`:'walking out'):'walking in';if(t&&t.k==='door'&&t.hp>0&&h.t==='T')note(h,'d'+nx,'The THIEF picks the lock and slips through the door.');
   if(t&&ITEMS[t.k].trap&&!t.off){const I=ITEMS[t.k];
     if(h.t==='T'){note(h,'t'+nx,`The THIEF steps over the ${I.n}.`);return}
     if(t.k==='spike'){fx.push({a:nx,b:nx,c:'trap'});tell(`SPIKES stab ${H.n} (${I.dmg}).`);hurtHero(h,I.dmg,'on the spikes');sfx('trap')}
-    else if(t.k==='snare'&&!h.sn[nx]){h.sn[nx]=1;h.snare=I.hold;fx.push({a:nx,b:nx,c:'trap'});say(`The ${H.n} is caught in the snare.`,'')}}}
+    else if(t.k==='snare'&&!h.sn[nx]){h.sn[nx]=1;h.snare=I.hold;h.act='caught in a snare';fx.push({a:nx,b:nx,c:'trap'});say(`The ${H.n} is caught in the snare.`,'')}}}
 function note(h,key,text){if(!h.said)h.said={};if(h.said[key])return;h.said[key]=1;say(text,'')}
-function strike(h,i,dmg,ranged){const t=S.things[i],I=ITEMS[t.k];fx.push({a:h.pos,b:i,c:'hero'});tell(`${HEROES[h.t].n} ${I.mon?HV[h.t]:'batters'} ${I.n} (${dmg}).`);t.hp-=dmg;sfx('hit');
+function strike(h,i,dmg,ranged){const t=S.things[i],I=ITEMS[t.k];fx.push({a:h.pos,b:i,c:'hero'});tell(`${HEROES[h.t].n} ${I.mon?HV[h.t]:'batters'} ${I.n} (${dmg}).`);t.hp-=dmg;h.dealt+=dmg;h.act=`${I.mon?HV[h.t]:'batters'} ${I.n}`;pop(i,'\u2212'+dmg,I.mon?'mon':'door');sfx('hit');
   if(t.hp<=0){t.hp=0;if(I.mon){say(`The ${HEROES[h.t].n} kills your ${I.n}.`,'bad');sfx('mdie')}else say('The door is broken down.','bad')}}
 function step(){
   if(!S||S.phase!=='wave')return;S.tick++;fx=[];beat=[];for(const i in S.things)S.things[i].att=0;
   if(S.queue.length&&S.tick%2===1)spawn(S.queue.shift());
-  for(const h of S.heroes){if(h.dead||h.gone)continue;if(h.snare>0){h.snare--;continue}const n=HEROES[h.t].speed||1;for(let a=0;a<n&&!h.dead&&!h.gone&&h.snare<=0;a++)heroAct(h)}
+  for(const h of S.heroes){if(h.dead||h.gone)continue;if(h.snare>0){h.snare--;h.act='caught in a snare';continue}const n=HEROES[h.t].speed||1;for(let a=0;a<n&&!h.dead&&!h.gone&&h.snare<=0;a++)heroAct(h)}
   /* your monsters answer */
   for(const i in S.things){const t=S.things[i],I=ITEMS[t.k];if(!I.mon||t.hp<=0)continue;const d=near(+i,I.range||1),c=liveH().filter(h=>h.pos in d).sort((a,b)=>a.hp-b.hp).slice(0,I.hits||1);
     for(const h of c){const dm=Math.max(0,I.atk-(I.range?0:(HEROES[h.t].armor||0)));fx.push({a:+i,b:h.pos,c:'mon'});tell(`${I.n} ${MV[t.k]} ${HEROES[h.t].n} (${dm}).`);hurtHero(h,dm,`to your ${I.n}`)}}
   /* vents, then the priests */
   if(S.tick%2===0)for(const i in S.things){const t=S.things[i];if(t.k!=='vent'||t.off)continue;const c=liveH().filter(h=>h.pos===+i&&h.t!=='T');if(c.length){fx.push({a:+i,b:+i,c:'trap'});sfx('trap');for(const h of c)if(h.t!=='T'){tell(`FIRE VENT burns ${HEROES[h.t].n} (${ITEMS.vent.dmg}).`);hurtHero(h,ITEMS.vent.dmg,'in the fire')}}}
-  for(const p of liveH()){const H=HEROES[p.t];if(!H.heal)continue;const d=near(p.pos,2),c=liveH().filter(h=>h.pos in d&&h.hp<h.mhp).sort((a,b)=>(a.hp/a.mhp)-(b.hp/b.mhp))[0];if(c){c.hp=Math.min(c.mhp,c.hp+H.heal);fx.push({a:p.pos,b:c.pos,c:'heal'});tell(`PRIEST heals ${HEROES[c.t].n} (${H.heal}).`)}}
+  for(const p of liveH()){const H=HEROES[p.t];if(!H.heal)continue;const d=near(p.pos,2),c=liveH().filter(h=>h.pos in d&&h.hp<h.mhp).sort((a,b)=>(a.hp/a.mhp)-(b.hp/b.mhp))[0];if(c){{const b=c.hp;c.hp=Math.min(c.mhp,c.hp+H.heal);const g=c.hp-b;c.got+=g;p.gave+=g;p.act=`healing ${c===p?'self':lab(c)}`;pop(c.pos,'+'+g,'heal',c.id)}fx.push({a:p.pos,b:c.pos,c:'heal'});tell(`PRIEST heals ${HEROES[c.t].n} (${H.heal}).`)}}
   if(!S.queue.length&&!liveH().length)endWave();
-  else if(S.tick>700){for(const h of liveH()){h.gone=1;S.wv.empty++}endWave()}}
+  else if(S.tick>700){for(const h of liveH()){h.gone=1;h.fate='gave up and left';S.wv.empty++}endWave()}}
 function bolt(i){if(S.phase!=='wave'||S.bolt<1)return;const c=liveH().filter(h=>h.pos===i).sort((a,b)=>a.hp-b.hp)[0];if(!c){sfx('no');say('The bolt needs a hero to land on. Tap a square with one in it.','');return after()}
   S.bolt--;armed=false;fx.push({a:c.pos,b:c.pos,c:'bolt'});sfx('bolt');say(`Your bolt strikes the ${HEROES[c.t].n} for ${BOLT}.`,'gold');hurtHero(c,BOLT,'to your bolt');if(!S.queue.length&&!liveH().length)endWave();after()}
 function endWave(){
-  beat=[];
+  beat=[];repHide=false;S.report={wave:S.wave+1,rows:S.heroes.map(h=>({n:lab(h),t:h.t,fate:h.fate||'left',dead:!!h.dead,dealt:h.dealt,gave:h.gave,got:h.got}))};
   {const v=S.wv||{out:0,gold:0,empty:0,k0:S.kills},p=[`${S.kills-v.k0} killed`];if(v.out)p.push(`${v.out} escaped with ${v.gold} gold`);if(v.empty)p.push(`${v.empty} left empty-handed`);say(`Wave ${S.wave+1} tally: ${p.join(', ')}.`,'gold')}
   if(S.hoard<=0)return end(false);
   for(const i in S.things){const t=S.things[i],I=ITEMS[t.k];if((I.mon||t.k==='door')&&t.hp<=0)delete S.things[i];else{t.off=0;if(I.hp)t.hp=I.hp}}
@@ -415,6 +431,8 @@ function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillSty
     if(a.length>3){ctx.font=`bold ${Math.round(C*.26)}px "Courier New",monospace`;ctx.textAlign='right';ctx.fillStyle='#fff';ctx.fillText('+'+(a.length-3),x+C*.48,y-C*.25)}}
   /* blows struck this beat */
   for(const f of fx){const [ax,ay]=cxy(f.a),[bx,by]=cxy(f.b);ctx.strokeStyle=COL[f.c]||'#fff';ctx.lineWidth=lw;if(f.a===f.b){O(ax,ay,C*.42);if(f.c==='bolt'){L(ax-C*.3,ay-C*.5,ax+C*.1,ay-C*.1,ax-C*.1,ay+C*.05,ax+C*.3,ay+C*.5)}}else{ctx.setLineDash([C*.12,C*.1]);L(ax,ay,bx,by);ctx.setLineDash([])}}
+  /* numbers rising off whoever was hit or healed */
+  if(pops.length){pops=pops.filter(p=>t-p.t0<900);ctx.textAlign='center';ctx.font=`bold ${Math.round(C*.36)}px "Courier New",monospace`;for(const p of pops){const [x,y]=cxy(p.pos),a=(t-p.t0)/900,px=x+p.dx*C*.3,py=y-C*(.25+.45*a);ctx.globalAlpha=1-a*a;ctx.fillStyle='#000';ctx.fillText(p.txt,px+1,py+1);ctx.fillStyle=COL[p.c]||'#fff';ctx.fillText(p.txt,px,py)}ctx.globalAlpha=1}
   if(S.phase==='wave'&&armed&&Math.floor(t/400)%2){ctx.strokeStyle='#fff';ctx.lineWidth=1;for(const k in at){const [x,y]=cxy(+k);ctx.strokeRect(x-C*.46,y-C*.46,C*.92,C*.92)}}
   if(S.phase==='wave'&&paused){ctx.font=`bold ${Math.round(C*.45)}px "Courier New",monospace`;ctx.textAlign='center';ctx.fillStyle='#ffdc6b';ctx.fillText('PAUSED',C*GW/2,C*GH-C*.25)}}
 
@@ -431,9 +449,24 @@ function drawStatus(){const st=$('stat');st.textContent='';
     if(f&&now<f.dUntil&&f.d)e.appendChild(mk('span','dl '+(f.d>0?'up':'dn'),(f.d>0?'+':'−')+Math.abs(f.d)));if(f&&now<f.dUntil)again=true;G.appendChild(e)};
   let G=grp('KEEP');it(G,'wave','WAVE',`${Math.min(S.wave+1,WAVES.length)}/${WAVES.length}`);it(G,'hoard','HOARD',S.hoard,S.hoard,S.hoard<40?'bad':'gold');it(G,'purse','PURSE',S.purse,S.purse,'fuel');it(G,'kills','KILLS',S.kills,S.kills);
   if(S.phase==='wave'){G=grp('NOW');const a=liveH();it(G,'in','INSIDE',a.length);it(G,'q','STILL TO COME',S.queue.length);it(G,'car','CARRYING',a.reduce((s,h)=>s+h.carry,0),undefined,a.some(h=>h.carry)?'bad':'')}
-  else if(S.phase==='build'){G=grp('NEXT');G.appendChild(mk('span','it bad',count(waveList(S.wave))))}
+  else if(S.phase==='build'){G=grp('NEXT');G.appendChild(mk('span','it bad wrap',count(waveList(S.wave))))}
   clearTimeout(stT);if(again)stT=setTimeout(drawStatus,450)}
 function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+/* the party: who is in the dungeon and what each is doing; after the wave, what became of them */
+function drawParty(){const el=$('party'),lg=$('log');el.textContent='';
+  if(mode!=='play'||!S){el.hidden=true;lg.hidden=false;return}
+  if(S.phase==='wave'){el.hidden=false;lg.hidden=!WIDE.matches;el.className='';
+    const hd=mk('div','ph',`THE PARTY \u00b7 WAVE ${S.wave+1}`);el.appendChild(hd);
+    for(const h of S.heroes){const r=mk('div','pr'+(h.dead?' dead':h.gone?' gone':''));r.appendChild(mk('span','pn',lab(h)));
+      const b=mk('span','pb');const f=mk('i');f.style.width=Math.round(100*clamp(h.hp/h.mhp,0,1))+'%';b.appendChild(f);r.appendChild(b);
+      r.appendChild(mk('span','ph2',h.dead||h.gone?'':`${Math.max(0,h.hp)}/${h.mhp}`));
+      r.appendChild(mk('span','pa'+(h.carry&&!h.dead?' gold':''),h.dead||h.gone?h.fate:h.act));el.appendChild(r)}
+    if(S.queue.length)el.appendChild(mk('div','pr gone',`${S.queue.length} more still to come in.`));return}
+  lg.hidden=false;
+  if(!S.report||repHide){el.hidden=true;return}
+  el.hidden=false;el.className='rep';const hd=mk('div','ph',`WAVE ${S.report.wave} REPORT`);const x=mk('button','mini','HIDE');x.type='button';x.onclick=()=>{repHide=true;refresh()};hd.appendChild(x);el.appendChild(hd);
+  const head=mk('div','pr hdr');for(const s of ['HERO','WHAT BECAME OF THEM','DEALT','HEALING'])head.appendChild(mk('span','',s));el.appendChild(head);
+  for(const r of S.report.rows){const e=mk('div','pr'+(r.dead?' dead2':' gone2'));e.appendChild(mk('span','pn',r.n));e.appendChild(mk('span','pa',r.fate));e.appendChild(mk('span','',r.dealt||'\u2013'));e.appendChild(mk('span','',r.gave?`gave ${r.gave}`:r.got?`got ${r.got}`:'\u2013'));el.appendChild(e)}}
 let info='';
 function drawHint(){const h=$('hint');let t='';
   if(mode!=='play'||!S)t='You are the dungeon. Heroes come in eight waves for the hoard. Fill the passages with monsters and traps, and keep the gold.';
@@ -459,7 +492,7 @@ function drawPad(){const pad=$('pad');pad.textContent='';pads=[];
   btn(`START WAVE ${S.wave+1}`,startWave,['Enter'],!sel,2);
   btn(Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[])}
 let sure=0,speed=1;
-function refresh(){drawStatus();drawPad();drawHint();drawLog();fit()}
+function refresh(){drawStatus();drawPad();drawHint();drawParty();drawLog();fit()}
 
 /* ---------- input, the clock, and start ---------- */
 cv.addEventListener('pointerdown',e=>{if(mode!=='play'||!S)return;wake();const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*GW),y=Math.floor((e.clientY-r.top)/r.height*GH);if(x<0||y<0||x>=GW||y>=GH)return;const i=ix(x,y);
