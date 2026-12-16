@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Coldreach</title>
+<meta name="description" content="A long road in space. Carry a hundred sleeping colonists across nine jumps to a new world before the window closes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(6.5em + 8px);overflow:hidden;font-weight:700}
+#stat .gl{width:52px}#stat .you{--c:var(--you)}#stat .bad{--c:var(--hp)}#stat .dead{opacity:.5;text-decoration:line-through}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}
+#log{height:7em}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px}#pad button{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>COLDREACH</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="hint"></div>
+  <div id="pad"></div>
+  <div id="stat"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>Get the ark from LASTPORT to HAVEN, nine jumps away, before the last day. The 100 sleepers are your score.</li>
+    <li>At LASTPORT, spend your credits first: FUEL to fly, FOOD for the crew, PARTS for repairs. Then SET COURSE.</li>
+    <li>Each jump offers two stops, A and B. The button shows the kind of world, the days at cruise, and any hazard on the way.</li>
+    <li>Under way, GO and HOLD start and stop the clock. PACE trades fuel for speed. RATIONS trades crew health for food.</li>
+    <li>When something happens the buttons become your choices. The odds of each are written in the log.</li>
+    <li>Stations sell things, repair the hull and treat the crew. Other worlds give one free haul: fuel at gas giants, food at ice moons and garden worlds, parts at barren rocks.</li>
+    <li>The line under the picture tells you how long your fuel and food last and whether you are ahead of the clock.</li>
+    <li>On a keyboard: Space or Enter for the lit button, 1 to 5 for choices and purchases, V pace, H rations, P repair, M map, T rest.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ALL THE RULES</summary>
+    <h2>THE VOYAGE</h2>
+    <ul>
+      <li>The route is new every game. After LASTPORT there are eight jumps with two worlds each, then HAVEN. Not every world links to both worlds of the next jump.</li>
+      <li>Each leg is 7 to 13 days at cruise. You lose if you have not made HAVEN by the last day.</li>
+      <li>Hull damage that leaves the hull under 50 usually breaches the hold and kills sleepers.</li>
+      <li>You also lose if the hull reaches 0, the whole crew dies, or no sleepers are left.</li>
+    </ul>
+    <h2>FUEL AND PACE</h2>
+    <ul>
+      <li>CRUISE covers one day of distance for 1 fuel. DRIFT covers 0.6 for 0.35 fuel. BURN covers 1.5 for 2.4 fuel and breaks down more often.</li>
+      <li>With dry tanks the ark coasts at 0.3 a day and sleeper pods fail most days.</li>
+    </ul>
+    <h2>FOOD AND THE CREW</h2>
+    <ul>
+      <li>Each living crew member eats 1 food a day, or half on HALF RATIONS. Sleepers eat nothing.</li>
+      <li>Crew are WELL, POOR, CRITICAL or DEAD. On half rations they slip more often and mend more slowly. With no food they fail fast.</li>
+      <li>REST in orbit costs a day and often mends the sick. A station CLINIC lifts every sick crew member one step for 60 credits each.</li>
+      <li>Each crew member has a job, and it only counts while they are WELL or POOR. PILOT: better odds in belts and when running. ENGINEER: repairs give 30 hull, not 20. MEDIC: the sick mend faster. SCOUT: bigger hauls and better salvage. PURSER: 12% off at stations.</li>
+    </ul>
+    <h2>HAZARDS</h2>
+    <ul>
+      <li>A leg may cross one hazard, met halfway. ASTEROID BELT: thread it, go around, or wait. RADIATION STORM: shelter for 2 days or push through. PIRATE LANE: pirates are likely. NEBULA: the middle of the leg is slower and more goes wrong.</li>
+      <li>Other trouble comes by chance on any day: grit on the hull, drive faults (a spare part saves the delay), sickness, spoiled food, failing sleeper pods, derelicts, distress calls and pirates.</li>
+    </ul>
+    <h2>WORLDS</h2>
+    <ul>
+      <li>STATION: fuel in tens, food in twenty-fives, parts one at a time. Prices climb about 10% with every jump. DOCK REPAIR restores the hull for 3 credits a point.</li>
+      <li>GAS GIANT: scoop 10 to 18 fuel. ICE MOON: 28 to 46 food. BARREN ROCK: usually 1 or 2 parts. GARDEN WORLD: 40 to 65 food. Each takes a day, works once per visit, and carries a small risk.</li>
+      <li>REPAIR uses one part and one day for 20 hull, anywhere.</li>
+    </ul>
+    <h2>RANK AND SCORE</h2>
+    <ul>
+      <li>CHARTER: 1100 credits, 106 days, score &times;1. CO-OP: 880 credits, 99 days, &times;2. STOWAWAYS: 700 credits, 93 days, &times;3.</li>
+      <li>Score on arrival: sleepers alive times the rank number, plus 10 for each living crew member, plus 1 for each day to spare. The best score for each rank is kept.</li>
+      <li>The voyage is saved after every day. CONTINUE on the title screen picks it up.</li>
+    </ul>
+  </details>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ch=p=>Math.random()<p;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG)};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={step:[[180,.012]],sel:[[700,.03]],day:[[220,.02]],good:[[523,.06],[659,.06],[784,.1]],bad:[['n',.08],[160,.12,80]],warn:[[330,.1],[262,.16]],buy:[[880,.03],[1175,.05]],no:[[120,.07]],arrive:[[392,.08],[523,.08],[659,.14]],die:[[330,.12,160],[160,.2,60]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]],lose:[[440,.25,220],[220,.3,110],[110,.5,50]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('coldreach.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- the rules, as numbers ---------- */
+const TYPES={station:{n:'STATION',col:'#ffffff',act:null},gas:{n:'GAS GIANT',col:'#ffb86b',act:'SCOOP FUEL'},ice:{n:'ICE MOON',col:'#9fe8ff',act:'CUT ICE'},rock:{n:'BARREN ROCK',col:'#c4c4c4',act:'STRIP WRECKS'},garden:{n:'GARDEN WORLD',col:'#8dff9a',act:'FORAGE'}};
+const HAZ={belt:'ASTEROID BELT',storm:'RADIATION STORM',lane:'PIRATE LANE',neb:'NEBULA'};
+const ROLES=['PILOT','ENGINEER','MEDIC','SCOUT','PURSER'],HN=['WELL','POOR','CRITICAL','DEAD'];
+const RANKS=[{n:"CHARTER",cr:1100,mult:1,days:106},{n:"CO-OP",cr:880,mult:2,days:99},{n:"STOWAWAYS",cr:700,mult:3,days:93}];
+const PACE=[{n:'DRIFT',v:.6,f:.35},{n:'CRUISE',v:1,f:1},{n:'BURN',v:1.5,f:2.4}];
+const LAYERS=10;let EVP=.26;
+const PLACES=['TARN','ORRIN','KESTREL','VASK','HALCYON','MIRE','DROVER','SABLE','COBALT','WREN','ASHFALL','GANT','LODE','PELL','QUILL','RHEA NINE','THORNE','UMBER','VESPER','YARROW','ZEAL','BRACK','CINDER','DELVE'],PEOPLE=['ADA','BRAM','CASS','DEV','ESME','FINN','GRETA','HOLT','IDA','JONO','KIT','LENA','MOSS','NELL','OSK','PRIYA','QUIN','ROOK','SUNI','TESS'];
+
+let S=null,FAST=false,mode='title',rank=0,lines=[],logN=-1,going=false,showMap=false,timer=0,sure={k:'',t:0};
+function say(t,c){lines.push([t,c||'']);if(lines.length>200){lines.splice(0,60);logN=-1}}
+const alive=()=>S.crew.filter(c=>c.h<3),has=r=>S.crew.some(c=>c.role===r&&c.h<2);
+const node=id=>S.nodes[id],legOf=(a,b)=>S.legs[a+'-'+b];
+const price=k=>{const n=node(S.at),m=(1+.1*n.layer)*(has('PURSER')?.88:1);return Math.round({fuel:40,food:22,part:45}[k]*m)};   // fuel per 10, food per 25, one part
+
+/* ---------- a new voyage ---------- */
+function gen(){
+  const names=shuf(PLACES.slice()),nodes=[],legs={},add=(layer,row,type,name)=>{nodes.push({id:nodes.length,layer,row,type,name,next:[]});return nodes.length-1};
+  const kinds=()=>{const r=Math.random();return r<.3?'station':r<.5?'gas':r<.67?'ice':r<.84?'rock':'garden'};
+  add(0,.5,'station','LASTPORT');
+  for(let l=1;l<LAYERS-1;l++)for(let r=0;r<2;r++){const t=kinds();add(l,r,t,names.pop()+(t==='station'?' STATION':''))}
+  add(LAYERS-1,.5,'garden','HAVEN');
+  /* at least one station early in the middle and one late, so there is always somewhere to buy */
+  for(const ls of [[3,4],[6,7]])if(!nodes.some(n=>ls.includes(n.layer)&&n.type==='station')){const n=nodes.find(n=>n.layer===ls[ri(2)]&&n.row===ri(2))||nodes.find(n=>n.layer===ls[0]);n.type='station';n.name=n.name+' STATION'}
+  const at=(l,r)=>nodes.find(n=>n.layer===l&&(l===0||l===LAYERS-1||n.row===r));
+  const link=(a,b)=>{if(a.next.includes(b.id))return;a.next.push(b.id);const r=Math.random();legs[a.id+'-'+b.id]={dist:rnd(7,13),haz:r<.42?'':r<.6?'belt':r<.74?'storm':r<.88?'lane':'neb',half:false}};
+  for(let l=0;l<LAYERS-1;l++)for(let r=0;r<2;r++){const a=at(l,r);if(!a)continue;if(l===0||l===LAYERS-2){for(let q=0;q<2;q++)link(a,at(l+1,q))}else{link(a,at(l+1,r));if(ch(.55))link(a,at(l+1,1-r))}}
+  const R=RANKS[rank],ppl=shuf(PEOPLE.slice());
+  S={rank,day:1,limit:R.days,fuel:20,food:60,parts:1,cr:R.cr,hull:100,sleep:100,crew:ROLES.map((role,i)=>({n:ppl[i],role,h:0})),nodes,legs,at:0,to:-1,prog:0,pace:1,ration:0,path:[0],ev:null,over:null,shop:true,did:{},stat:{ev:0}};
+}
+function newGame(){gen();mode='play';lines=[];logN=-1;going=false;showMap=false;
+  say(`You command the ark ${'COLDREACH'}: five crew awake, one hundred colonists asleep in the hold. LASTPORT is dying behind you. HAVEN is ${LAYERS-1} jumps out.`,'gold');
+  say(`Reach HAVEN by day ${S.limit}. Stock up here first: fuel to fly, food for the crew, parts for repairs.`,'');show(null);sfx('arrive');refresh();save()}
+
+/* ---------- crew and ship ---------- */
+function hurt(c,why){if(c.h>=3)return;c.h++;if(c.h===3){say(`${c.n}, your ${c.role.toLowerCase()}, is dead${why?': '+why:''}.`,'bad');sfx('die');S.stat.dead=(S.stat.dead||0)+1}else say(`${c.n} (${c.role.toLowerCase()}) is ${why||'hurt'}: now ${HN[c.h]}.`,'bad')}
+const someone=()=>{const a=alive();return a[ri(a.length)]};
+function hull(d,why){S.hull=clamp(S.hull-d,0,100);say(`${why} Hull -${d}.`,'bad');sfx('bad');if(S.hull>0&&S.hull<50&&ch(.6))lose(rnd(2,6),'The hold is breached.')}
+function lose(n,why){n=Math.min(n,S.sleep);if(!n)return;S.sleep-=n;say(`${why} ${n} sleeper${n>1?'s':''} lost.`,'bad');sfx('bad')}
+function gain(o,why){const p=[];for(const k in o){if(!o[k])continue;S[k]+=o[k];p.push(`${o[k]>0?'+':''}${o[k]} ${({cr:'credits',fuel:'fuel',food:'food',parts:o[k]===1?'part':'parts'})[k]}`)}say(`${why} ${p.join(', ')}.`,'good');sfx('good')}
+
+/* ---------- things that happen on the way: each is a text, and maybe a choice with its odds ---------- */
+function ask(title,text,opts){S.ev={title,text,opts};going=false;say(title+': '+text,'gold');opts.forEach(o=>say(`  ${o.t}: ${o.d}`,''));sfx('warn')}
+function choose(i){const e=S.ev;if(!e||!e.opts[i])return;S.ev=null;e.opts[i].f();S.stat.ev++;check();if(!S.over&&S.to>=0&&!S.ev)going=true;after()}
+const EV={
+  rock(){hull(rnd(7,16),'A scatter of grit rakes the ark.')},
+  fault(){if(S.parts>0){S.parts--;say(`The drive coughs. ${has('ENGINEER')?'Your engineer swaps':'You swap'} in a spare part and it holds.`,'')}else{S.prog=Math.max(0,S.prog-1.5);S.day++;say('The drive coughs and there is no spare. A day and a half lost patching it by hand.','bad');sfx('bad')}},
+  sick(){const c=someone();if(c)hurt(c,ch(.5)?'down with ship fever':'burned in a coolant leak')},
+  spoil(){const n=Math.min(S.food,rnd(10,24));if(n>0){S.food-=n;say(`A freezer fails overnight. ${n} food spoiled.`,'bad');sfx('bad')}},
+  cryo(){const n=rnd(5,10);ask('CRYO FAULT',`A bank of sleeper pods is losing power. ${n} colonists are in it.`,[
+    {t:'SPEND A PART',d:S.parts>0?'fix it now, nobody lost':'you have no parts',dis:S.parts<1,f:()=>{S.parts--;say('The bank is rewired. Everyone in it sleeps on.','good');sfx('good')}},
+    {t:'RISK IT',d:'1 in 3 it holds, otherwise they die',f:()=>{if(ch(.34))say('The bank steadies by itself.','good');else lose(n,'The bank goes dark.')}}])},
+  derelict(){const p=has('SCOUT')?.7:.55;ask('DERELICT',`A dead freighter tumbles off the bow.`,[
+    {t:'BOARD IT',d:`${Math.round(p*10)} in 10 salvage, about 1 in 7 someone is hurt, costs a day`,f:()=>{S.day++;if(ch(p)){const k=ri(3);gain(k===0?{fuel:rnd(8,16)}:k===1?{parts:rnd(1,2)}:{food:rnd(25,45),cr:rnd(20,60)},'The boarding party comes back loaded.')}else say('Stripped long ago. Nothing but frost.','');if(ch(.14)){const c=someone();if(c)hurt(c,'hurt aboard the wreck')}}},
+    {t:'PASS BY',d:'nothing gained, nothing lost',f:()=>say('You leave it turning in the dark.','')}])},
+  call(){ask('DISTRESS CALL','A prospector is adrift with a dead reactor, begging for food and a tow.',[
+    {t:'HELP',d:'costs a day and 15 food; usually they pay you back',dis:S.food<15,f:()=>{S.day++;S.food-=15;if(ch(.75))gain(ch(.5)?{cr:rnd(80,160)}:{parts:1,fuel:rnd(4,8)},'They share what they have in thanks.');else say('They have nothing to give but thanks.','')}},
+    {t:'FLY ON',d:'no cost. The crew will remember',f:()=>{say('You fly on. Nobody on the bridge says much.','');if(ch(.2)){const c=someone();if(c&&c.h===0){c.h=1;say(`${c.n} takes it badly: now POOR.`,'bad')}}}}])},
+  pirates(){const toll=Math.max(40,Math.round(S.cr*.2)),pr=has('PILOT')?.7:.5;ask('PIRATES','A cutter matches your course and demands a toll.',[
+    {t:`PAY ${toll}`,d:'they leave you alone',dis:S.cr<toll,f:()=>{S.cr-=toll;say(`You pay ${toll} credits. The cutter peels away.`,'')}},
+    {t:'RUN',d:`6 fuel; ${Math.round(pr*10)} in 10 you lose them, else the hull is hit`,dis:S.fuel<6,f:()=>{S.fuel-=6;if(ch(pr))say('You lose them in your own exhaust.','good');else hull(rnd(12,26),'They rake you as you pull away.')}},
+    {t:'FIGHT',d:'1 in 2 you win and loot them, else hull and crew are hit',f:()=>{if(ch(.5))gain({cr:rnd(60,140),fuel:rnd(3,8)},'You hole their drive and take what they drop.');else{hull(rnd(15,30),'They board through the cargo lock.');const c=someone();if(c)hurt(c,'wounded in the fight')}}}])},
+  wind(){S.prog+=1;say('A clean slingshot round a dead star. A day gained.','good')},
+  quiet(){}
+};
+function crossing(){const h=legOf(S.at,S.to).haz;
+  if(h==='belt'){const p=has('PILOT')?.8:.6;ask('ASTEROID BELT','The belt lies across your course.',[
+    {t:'THREAD IT',d:`${Math.round(p*10)} in 10 clean, otherwise heavy hull damage`,f:()=>{if(ch(p))say('You thread the belt without a scratch.','good');else hull(rnd(16,34),'A rock the size of a house clips the ark.')}},
+    {t:'GO AROUND',d:'safe: 3 more days and 3 more fuel',f:()=>{S.day+=3;S.fuel=Math.max(0,S.fuel-3);say('You take the long way round the belt.','')}},
+    {t:'WAIT FOR A GAP',d:'1 day, then 9 in 10 clean',f:()=>{S.day++;if(ch(.9))say('A gap opens on the second watch and you slip through.','good');else hull(rnd(10,22),'The gap closes on you.')}}])}
+  else if(h==='storm')ask('RADIATION STORM','The star ahead is throwing off a storm.',[
+    {t:'SHELTER',d:'2 days in the shadow of a moon, no harm',f:()=>{S.day+=2;say('You sit out the storm in a moon\'s shadow.','')}},
+    {t:'PUSH THROUGH',d:'no delay; hull scorched, and 1 in 2 a crew member sickens',f:()=>{hull(rnd(6,14),'The storm scours the hull.');if(ch(.5)){const c=someone();if(c)hurt(c,'radiation sick')}}}])
+  else if(h==='lane'){if(ch(.75))EV.pirates();else say('The lane is empty today. You keep your lights low.','')}
+  else if(h==='neb')say('You enter the nebula. Sensors are blind and the going is slow.','')}
+
+/* ---------- one day under way ---------- */
+function day(){
+  if(!S||S.over||S.ev||S.to<0)return;
+  const L=legOf(S.at,S.to),P=PACE[S.pace];S.day++;sfx('day');
+  /* fuel and distance */
+  let v=P.v*(L.haz==='neb'&&S.prog>L.dist*.3&&S.prog<L.dist*.8?.7:1);
+  if(S.fuel<=0){v=.3;if(!S.did.dry){S.did.dry=1;say('The tanks are DRY. The ark coasts on momentum and the sleeper pods are losing power.','bad');sfx('bad')}if(ch(.6))lose(rnd(2,5),'Pods fail in the cold.')}
+  else{S.did.dry=0;S.fuel=Math.max(0,+(S.fuel-P.f).toFixed(2))}
+  S.prog+=v;
+  /* food and health */
+  const a=alive(),need=a.length*(S.ration?.5:1);
+  if(S.food>=need)S.food=+(S.food-need).toFixed(1);else{S.food=0;if(!S.did.starve){S.did.starve=1;say('The food is GONE. The crew are starving.','bad');sfx('bad')}}
+  const starving=S.food<=0,med=has('MEDIC');
+  for(const c of a){
+    if(c.h===0){if(ch(starving?.22:S.ration?.035:0))hurt(c,starving?'starving':'weak from short rations')}
+    else if(c.h===1){if(ch((starving?.3:S.ration?.14:.06)-(med?.03:0)))hurt(c,'worse');else if(!starving&&ch((S.ration?.05:.12)+(med?.1:0))){c.h=0;say(`${c.n} is back on their feet.`,'good')}}
+    else if(c.h===2){if(ch((starving?.3:S.ration?.16:.09)-(med?.04:0)))hurt(c,'');else if(!starving&&ch(.08+(med?.12:0))){c.h=1;say(`${c.n} is out of danger: now POOR.`,'good')}}}
+  /* the hazard in the middle of the leg, then chance */
+  if(!L.half&&S.prog>=L.dist/2&&L.haz){L.half=true;crossing()}
+  else if(S.prog<L.dist&&ch(EVP+(S.pace===2?.06:0)+(L.haz==='neb'?.06:0))){const t=[['rock',3],['fault',S.pace===2?4:2.5],['sick',2],['spoil',1.2],['cryo',2],['derelict',2.2],['call',1.4],['pirates',L.haz==='lane'?3:.8],['wind',1.6]];let s=0;for(const q of t)s+=q[1];let r=Math.random()*s;for(const q of t){r-=q[1];if(r<=0){EV[q[0]]();break}}}
+  check();
+  if(!S.over&&!S.ev&&S.prog>=L.dist)arrive();
+}
+function arrive(){const n=node(S.to);S.at=S.to;S.to=-1;S.prog=0;S.path.push(S.at);S.did={};going=false;S.shop=false;
+  if(n.layer===LAYERS-1){end('won');return}
+  say(`Day ${S.day}: you make orbit at ${n.name}, ${n.type==='ice'?'an':'a'} ${TYPES[n.type].n.toLowerCase()}. ${LAYERS-1-n.layer} jump${LAYERS-1-n.layer>1?'s':''} to HAVEN.`,'gold');sfx('arrive');
+  if(n.type==='station')say('A station: you can buy fuel, food and parts, dock for hull repairs, and use the clinic.','');else say(`No trade here, but you can ${TYPES[n.type].act.toLowerCase()} once, rest, or repair with your own parts.`,'')}
+function check(){if(S.over)return;
+  if(S.hull<=0)return end('hull');if(!alive().length)return end('crew');if(S.sleep<=0)return end('sleep');if(S.day>S.limit)return end('late')}
+function end(k){S.over=k;S.ev=null;going=false;const R=RANKS[S.rank];let best=0;try{best=+localStorage.getItem('coldreach.best'+S.rank)||0}catch(e){}
+  if(k==='won'){const sc=S.sleep*R.mult+alive().length*10+Math.max(0,S.limit-S.day);S.score=sc;if(sc>best){best=sc;try{localStorage.setItem('coldreach.best'+S.rank,best)}catch(e){}}
+    say(`Day ${S.day}: HAVEN. ${S.sleep} of 100 colonists wake under a new sun, with ${alive().length} of 5 crew to greet them.`,'gold');sfx('win');
+    show([['HAVEN','big'],[`${S.sleep} of 100 colonists delivered. ${alive().length} of 5 crew alive.`],[`Day ${S.day} of ${S.limit}. Score ${sc}. Best as ${R.n}: ${best}.`]])}
+  else{const why={hull:'The hull gives way. The ark breaks up between the stars.',crew:'The last of the crew is dead. The ark flies on with nobody at the helm.',sleep:'The last sleeper pod has gone dark. There is nobody left to deliver.',late:'The window has closed. HAVEN swings out of reach for a generation.'}[k];
+    say('The voyage is over. '+why,'bad');sfx('lose');show([['LOST','big'],[why],[`Day ${S.day}. ${S.path.length-1} of ${LAYERS-1} jumps made.`+(best?` Best as ${R.n}: ${best}.`:'')]])}
+  try{localStorage.removeItem('coldreach.save')}catch(e){}}
+
+/* ---------- in orbit ---------- */
+function buy(k){const p=price(k),n={fuel:10,food:25,part:1}[k];if(S.cr<p){sfx('no');say(`That costs ${p} credits. You have ${S.cr}.`,'');return after()}S.cr-=p;if(k==='part')S.parts++;else S[k]+=n;sfx('buy');after()}
+function dock(){const c=Math.round((100-S.hull)*3*(has('PURSER')?.88:1));if(S.hull>=100)return;if(S.cr<c){sfx('no');say(`A full dock repair costs ${c} credits. You have ${S.cr}.`,'');return after()}S.cr-=c;S.hull=100;sfx('buy');say(`The dock crew make the hull good for ${c} credits.`,'good');after()}
+function clinic(){const sick=alive().filter(c=>c.h>0);if(!sick.length)return;const c=60*sick.length;if(S.cr<c){sfx('no');say(`The clinic wants ${c} credits. You have ${S.cr}.`,'');return after()}S.cr-=c;sick.forEach(x=>x.h--);sfx('buy');say(`The clinic treats ${sick.length} of your crew for ${c} credits.`,'good');after()}
+function eatDay(n){for(let i=0;i<n;i++){S.day++;const need=alive().length*(S.ration?.5:1);S.food=Math.max(0,+(S.food-need).toFixed(1))}}
+function local(){const n=node(S.at),t=n.type;if(S.did.local||t==='station')return;S.did.local=1;eatDay(1);const sc=has('SCOUT');
+  if(t==='gas'){gain({fuel:rnd(10,18)+(sc?4:0)},'You skim the cloud tops for a day.');if(ch(.15))hull(rnd(6,14),'A storm cell catches the scoop.')}
+  else if(t==='ice'){gain({food:rnd(28,46)+(sc?10:0)},'Ice for the tanks and the grow racks.');if(ch(.1)){const c=someone();if(c)hurt(c,'frostbitten on the ice')}}
+  else if(t==='rock'){if(ch(sc?.85:.7))gain({parts:rnd(1,2)},'You strip an old mining rig.');else say('The rigs here were picked clean long ago.','');if(ch(.1)){const c=someone();if(c)hurt(c,'hurt in a rockfall')}}
+  else{gain({food:rnd(40,65)+(sc?12:0)},'Fruit, roots and clean water.');if(ch(.12)){const c=someone();if(c)hurt(c,'sick from something in the water')}}
+  check();after()}
+function rest(){eatDay(1);let n=0;for(const c of alive())if(c.h>0&&ch((c.h===1?.55:.35)+(has('MEDIC')?.25:0))){c.h--;n++}say(n?`A day's rest. ${n} of the crew ${n>1?'are':'is'} better.`:'A day\'s rest. Nobody is any better.',n?'good':'');check();after()}
+function repair(){if(S.parts<1||S.hull>=100){sfx('no');return after()}S.parts--;const g=has('ENGINEER')?30:20;S.hull=clamp(S.hull+g,0,100);if(S.to<0)eatDay(1);else S.day++;sfx('buy');say(`A part and a day's work. Hull +${g}.`,'good');check();after()}
+function setCourse(id){if(S.over||S.to>=0||!node(S.at).next.includes(id))return;const L=legOf(S.at,id);S.to=id;S.prog=0;L.half=false;S.did={};showMap=false;going=true;
+  say(`Day ${S.day}: you break orbit for ${node(id).name}. ${L.dist} days at cruise${L.haz?', through '+(L.haz==='belt'?'an ':'a ')+HAZ[L.haz].toLowerCase():''}.`,'gold');sfx('arrive');after()}
+function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
+function save(){if(FAST||!S)return;try{localStorage.setItem('coldreach.save',JSON.stringify(S,(k,v)=>k==='ev'?null:v))}catch(e){}}
+
+/* ---------- drawing ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let W=320,H=200,DPR=1,course=false;
+const STARS=[];for(let i=0;i<110;i++)STARS.push([Math.random(),Math.random(),.25+Math.random()*.75]);
+function fit(){const v=$('view'),wd=WIDE.matches,w=Math.max(240,(v.clientWidth||324)-4),h=wd?Math.max(180,v.clientHeight-4):Math.round(w*.6),d=Math.min(3,window.devicePixelRatio||1);
+  if(w===W&&h===H&&d===DPR&&cv.width)return;W=w;H=h;DPR=d;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.height=H+'px'}
+const tone=a=>{const c=HUES[hueI];return `rgba(${c[0]},${c[1]},${c[2]},${a})`};
+const U=()=>clamp(W/430,1,2.1);
+function text(t,x,y,col,sz,al){ctx.font=`bold ${Math.round((sz||11)*U())}px "Courier New",monospace`;ctx.textAlign=al||'left';ctx.fillStyle=col||FG;ctx.fillText(t,x,y)}
+const lcg=s=>()=>(s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff;
+function stars(dx){ctx.fillStyle=tone(.8);for(const s of STARS){if(dx){s[0]-=dx*s[2];if(s[0]<0){s[0]+=1;s[1]=Math.random()}}const z=s[2]>.8?2:1;ctx.globalAlpha=.35+s[2]*.6;ctx.fillRect(Math.round(s[0]*W),Math.round(s[1]*H),z,z)}ctx.globalAlpha=1}
+function ship(x,y,s,flame,t){ctx.save();ctx.translate(x,y+Math.sin(t/700)*s*.6);ctx.lineWidth=Math.max(1.5,s*.12);ctx.strokeStyle='#7ff';ctx.fillStyle='#000';
+  ctx.beginPath();ctx.moveTo(-s*5,-s);ctx.lineTo(s*3.4,-s);ctx.lineTo(s*5,0);ctx.lineTo(s*3.4,s);ctx.lineTo(-s*5,s);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();for(let i=-3;i<=2;i++){ctx.moveTo(i*s*1.2,-s);ctx.lineTo(i*s*1.2,s)}ctx.stroke();   // the sleeper hold
+  ctx.beginPath();ctx.ellipse(s*1.9,0,s*.7,s*2.2,0,0,6.3);ctx.stroke();   // the crew ring
+  ctx.beginPath();ctx.moveTo(-s*5,-s*1.4);ctx.lineTo(-s*6,-s*1.4);ctx.lineTo(-s*6,s*1.4);ctx.lineTo(-s*5,s*1.4);ctx.stroke();
+  if(flame){const f=s*(1.5+flame*2.2)+Math.sin(t/60)*s*.5;ctx.strokeStyle='#ffdc6b';ctx.beginPath();ctx.moveTo(-s*6,-s);ctx.lineTo(-s*6-f,0);ctx.lineTo(-s*6,s);ctx.stroke()}
+  ctx.restore()}
+function planet(cx,cy,r,type,seed,t){const R=lcg(seed*7919+11),col=TYPES[type].col;ctx.lineWidth=Math.max(1.5,r*.035);ctx.strokeStyle=col;
+  if(type==='station'){const a=t/4000;ctx.beginPath();ctx.ellipse(cx,cy,r,r*.42,0,0,6.3);ctx.stroke();ctx.beginPath();ctx.ellipse(cx,cy,r*.82,r*.34,0,0,6.3);ctx.stroke();
+    ctx.beginPath();for(let i=0;i<6;i++){const q=a+i*Math.PI/3;ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(q)*r*.82,cy+Math.sin(q)*r*.34)}ctx.stroke();
+    ctx.fillStyle='#000';ctx.beginPath();ctx.rect(cx-r*.14,cy-r*.5,r*.28,r);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(cx,cy-r*.5);ctx.lineTo(cx,cy-r*.8);ctx.stroke();ctx.fillStyle=Math.floor(t/500)%2?col:'#000';ctx.fillRect(cx-2,cy-r*.8-2,4,4);return}
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(cx,cy,r,0,6.3);ctx.fill();ctx.stroke();ctx.save();ctx.beginPath();ctx.arc(cx,cy,r-1,0,6.3);ctx.clip();ctx.lineWidth=Math.max(1,r*.02);
+  if(type==='gas'){for(let i=0;i<6;i++){const y=cy-r+r*2*(i+.6+R()*.5)/6.4,k=R()*r*.06;ctx.beginPath();ctx.moveTo(cx-r,y);ctx.bezierCurveTo(cx-r*.3,y-k,cx+r*.3,y+k,cx+r,y);ctx.stroke()}ctx.beginPath();ctx.ellipse(cx+r*.3,cy+r*.25,r*.22,r*.1,0,0,6.3);ctx.stroke()}
+  else if(type==='ice'){for(let i=0;i<7;i++){let x=cx+(R()-.5)*r*1.6,y=cy+(R()-.5)*r*1.6;ctx.beginPath();ctx.moveTo(x,y);for(let k=0;k<4;k++){x+=(R()-.5)*r*.6;y+=(R()-.5)*r*.6;ctx.lineTo(x,y)}ctx.stroke()}}
+  else if(type==='rock'){for(let i=0;i<9;i++){const x=cx+(R()-.5)*r*1.7,y=cy+(R()-.5)*r*1.7,q=r*(.05+R()*.14);ctx.beginPath();ctx.arc(x,y,q,0,6.3);ctx.stroke();ctx.beginPath();ctx.arc(x,y,q,.6,2.6);ctx.stroke()}}
+  else{ctx.fillStyle=col;ctx.globalAlpha=.3;for(let i=0;i<6;i++){const x=cx+(R()-.5)*r*1.6,y=cy+(R()-.5)*r*1.5;ctx.beginPath();ctx.ellipse(x,y,r*(.15+R()*.3),r*(.1+R()*.2),R()*3,0,6.3);ctx.fill()}ctx.globalAlpha=1;ctx.strokeStyle='#9ccbff';for(let i=0;i<4;i++){const y=cy+(R()-.5)*r*1.6,x=cx+(R()-.5)*r;ctx.beginPath();ctx.moveTo(x-r*.3,y);ctx.lineTo(x+r*.3,y);ctx.stroke()}}
+  ctx.restore();
+  if(type==='gas'&&seed%2){ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,r*.03);ctx.beginPath();ctx.ellipse(cx,cy,r*1.7,r*.34,-.25,-.35,Math.PI+.35);ctx.stroke()}}
+function drawMap(t){const pad=Math.max(22,W*.06),X=n=>pad+n.layer*(W-2*pad)/(LAYERS-1),Y=n=>H*(n.layer===0||n.layer===LAYERS-1?.47:n.row?.72:.22),cur=node(S.at),opts=S.to<0?cur.next:[];
+  for(const a of S.nodes)for(const b of a.next){const B=node(b),L=legOf(a.id,b),on=S.path.includes(a.id)&&(S.path.includes(b)||S.to===b),op=a.id===S.at&&S.to<0;
+    ctx.strokeStyle=on?'#7ff':op?'#fff':tone(.35);ctx.lineWidth=on||op?2:1;ctx.setLineDash(op?[4,4]:[]);ctx.beginPath();ctx.moveTo(X(a),Y(a));ctx.lineTo(X(B),Y(B));ctx.stroke();ctx.setLineDash([]);
+    if(L.haz&&(a.layer>=cur.layer)){const mx=(X(a)+X(B))/2,my=(Y(a)+Y(B))/2;ctx.fillStyle='#000';const u=U();ctx.fillRect(mx-6*u,my-7*u,12*u,13*u);text(L.haz[0].toUpperCase(),mx,my+4*u,'#ff9a9a',11,'center')}}
+  for(const n of S.nodes){const x=X(n),y=Y(n),r=Math.max(6,Math.min(16,W*.022)),o=opts.indexOf(n.id);ctx.fillStyle='#000';ctx.strokeStyle=TYPES[n.type].col;ctx.lineWidth=2;ctx.beginPath();
+    if(n.type==='station')ctx.rect(x-r*.8,y-r*.8,r*1.6,r*1.6);else ctx.arc(x,y,r,0,6.3);ctx.fill();ctx.stroke();
+    if(n.id===S.at&&S.to<0||n.id===S.to){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,r+4+(Math.floor(t/400)%2),0,6.3);ctx.stroke()}
+    if(o>=0)text('AB'[o],x,y-r-6*U(),'#fff',12,'center');
+    if(n.layer===0||n.layer===LAYERS-1||o>=0||n.id===S.at)text(n.name.replace(' STATION',''),clamp(x,pad+14,W-pad-14),y+r+12*U(),o>=0||n.id===S.at?'#fff':tone(.85),9,'center')}
+  if(S.to>=0){const a=cur,b=node(S.to),k=clamp(S.prog/legOf(S.at,S.to).dist,0,1);ship(X(a)+(X(b)-X(a))*k,Y(a)+(Y(b)-Y(a))*k,2.2,0,t)}
+  const key=[['station','STATION'],['gas','GAS'],['ice','ICE'],['rock','ROCK'],['garden','GARDEN']];{const u=U();let kx=6;for(const [k,l] of key){ctx.fillStyle=TYPES[k].col;ctx.fillRect(kx,H-11*u,7*u,7*u);text(l,kx+10*u,H-4*u,tone(.9),9);kx+=(18+l.length*5.6)*u}}
+  text('B BELT  S STORM  L LANE  N NEBULA',W-6,12*U(),'#ff9a9a',9,'right')}
+function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.textBaseline='alphabetic';
+  if(mode!=='play'||!S){stars(.0006);ship(W*.42,H*.5,Math.max(4,W*.012),.6,t);return}
+  if(showMap||course){stars(0);drawMap(t);return}
+  if(S.to>=0){const L=legOf(S.at,S.to),k=clamp(S.prog/L.dist,0,1),P=PACE[S.pace],mv=going&&!S.ev&&!S.over?P.v:0,d=node(S.to),mid=k>.3&&k<.72;
+    stars(.0012*mv);
+    planet(W*.84,H*.36,Math.max(5,H*(.04+.2*k*k)),d.type,d.id,t);
+    if(L.haz==='belt'&&mid){const R=lcg(S.to*31+7);ctx.strokeStyle='#c4c4c4';ctx.lineWidth=1.5;for(let i=0;i<14;i++){const x=((R()+t/9000*(.5+R()))%1)*W,y=R()*H*.8,q=3+R()*7;ctx.beginPath();ctx.moveTo(x-q,y);ctx.lineTo(x-q*.3,y-q*.8);ctx.lineTo(x+q,y-q*.2);ctx.lineTo(x+q*.5,y+q*.7);ctx.closePath();ctx.stroke()}}
+    if(L.haz==='storm'&&mid){ctx.strokeStyle='rgba(255,154,154,.55)';ctx.lineWidth=1;for(let i=0;i<16;i++){const a=.2+i*.09+Math.sin(t/300+i)*.02;ctx.beginPath();ctx.moveTo(W,0);ctx.lineTo(W-Math.cos(a)*W*1.2,Math.sin(a)*W*1.2);ctx.stroke()}}
+    if(L.haz==='neb'&&mid){const R=lcg(S.to*13+3);ctx.strokeStyle='rgba(240,150,255,.4)';ctx.lineWidth=1.5;for(let i=0;i<9;i++){ctx.beginPath();ctx.ellipse(R()*W,R()*H*.8,20+R()*W*.2,8+R()*H*.12,R()*3,0,6.3);ctx.stroke()}}
+    if(L.haz==='lane'&&mid){ctx.strokeStyle='#ff9a9a';ctx.lineWidth=1.5;for(let i=0;i<2;i++){const x=W*(.55+i*.14),y=H*(.72-i*.5)+Math.sin(t/500+i)*4;ctx.beginPath();ctx.moveTo(x+10,y);ctx.lineTo(x-8,y-5);ctx.lineTo(x-4,y);ctx.lineTo(x-8,y+5);ctx.closePath();ctx.stroke()}}
+    ship(W*.3,H*.52,Math.max(3.5,W*.011),mv?[.25,.6,1.2][S.pace]:0,t);
+    /* how far along the leg */
+    const u=U(),x0=W*.1,x1=W*.9,y=H-18*u;ctx.strokeStyle=tone(.6);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.fillStyle='#7ff';ctx.fillRect(x0,y-2*u,(x1-x0)*k,4*u);
+    if(L.haz){ctx.fillStyle=L.half?tone(.5):'#ff9a9a';ctx.fillRect((x0+x1)/2-1,y-6*u,2,12*u)}
+    text(node(S.at).name,x0,y+13*u,tone(.9),9);text(d.name,x1,y+13*u,'#fff',9,'right');text(`${Math.min(L.dist,S.prog).toFixed(1)} OF ${L.dist}`+(L.haz?`  ·  ${HAZ[L.haz]}${L.half?' PASSED':' AHEAD'}`:''),W/2,y-9*u,L.haz&&!L.half?'#ff9a9a':tone(.9),9,'center');
+    if(!going&&!S.ev&&!S.over)text('HOLDING. PRESS GO.',W/2,16*U(),'#ffdc6b',11,'center')}
+  else{const n=node(S.at),r=Math.min(H*.3,W*.2),cx=W*.6,cy=H*.5,a=t/2600;stars(0);
+    const sx=cx+Math.cos(a)*r*1.9,sy=cy+Math.sin(a)*r*.5,behind=Math.sin(a)<0;
+    if(behind)ship(sx,sy,Math.max(2.5,r*.06),0,t);planet(cx,cy,r,n.type,n.id,t);if(!behind)ship(sx,sy,Math.max(2.5,r*.06),0,t);
+    text(n.name,8,16*U(),'#fff',12);text(TYPES[n.type].n+(n.layer===0?' · HOME':''),8,30*U(),TYPES[n.type].col,10)}}
+
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+/* the shortest flying still to do, in days at cruise */
+function left(){const memo={},f=id=>{if(id in memo)return memo[id];const n=node(id);if(n.layer===LAYERS-1)return memo[id]=0;return memo[id]=Math.min(...n.next.map(b=>legOf(id,b).dist+f(b)))};return S.to>=0?Math.max(0,legOf(S.at,S.to).dist-S.prog)+f(S.to):f(S.at)}
+let prevS={},flashT={},stT=0;
+function drawStatus(){const st=$('stat');st.textContent='';
+  const grp=name=>{const e=mk('div','grp');if(name)e.appendChild(mk('span','gl',name));st.appendChild(e);return e};
+  if(mode!=='play'||!S){let b=0;try{b=+localStorage.getItem('coldreach.best'+rank)||0}catch(e){}const R=RANKS[rank],G=grp();G.appendChild(mk('span','it',`${R.n}: ${R.cr} CREDITS, ${R.days} DAYS, SCORE ×${R.mult}`));G.appendChild(mk('span','it gold',b?`BEST ${b}`:'NOT YET DELIVERED'));return}
+  const now=Date.now();let again=false;
+  const it=(G,k,label,val,num,cls,inv)=>{val=String(val);const p=prevS[k];if(p&&p.val!==val)flashT[k]={until:now+700,dUntil:now+2000,d:typeof num==='number'&&typeof p.num==='number'?Math.round((num-p.num)*10)/10:0};prevS[k]={val,num};
+    const f=flashT[k],e=mk('span','it'+(cls?' '+cls:'')+(f&&now<f.until?' flash':''));if(label)e.appendChild(mk('span','lab',label));e.appendChild(mk('span','val',val));
+    if(f&&now<f.dUntil&&f.d){const up=(f.d>0)!==!!inv;e.appendChild(mk('span','dl '+(up?'up':'dn'),(f.d>0?'+':'−')+Math.abs(f.d)))}if(f&&now<f.dUntil)again=true;G.appendChild(e)};
+  const a=alive().length,perDay=a*(S.ration?.5:1),P=PACE[S.pace],dl=S.limit-S.day,need=left();
+  let G=grp('TIME');it(G,'day','DAY',`${S.day}/${S.limit}`,S.day,dl<need*.75?'bad':dl<need?'gold':'',1);it(G,'left','TO FLY',`${Math.ceil(need)} DAYS`,Math.ceil(need),'',1);it(G,'jump','JUMP',`${node(S.at).layer+(S.to>=0?1:0)}/${LAYERS-1}`);
+  G=grp('STORES');it(G,'fuel','FUEL',Math.floor(S.fuel),Math.floor(S.fuel),S.fuel<8?'bad':S.fuel<need*.5?'gold':'fuel');it(G,'food','FOOD',Math.floor(S.food),Math.floor(S.food),S.food<perDay*4?'bad':S.food<perDay*12?'gold':'fuel');it(G,'cr','CREDITS',S.cr,S.cr,'gold');
+  G=grp('SHIP');it(G,'hull','HULL',S.hull+'%',S.hull,S.hull<35?'bad':S.hull<65?'gold':'fuel');it(G,'parts','PARTS',S.parts,S.parts,S.parts?'':'gold');it(G,'sleep','SLEEPERS',S.sleep,S.sleep,'you');
+  G=grp('CREW');for(const c of S.crew)it(G,'c'+c.role,c.role,c.h===0?c.n:`${c.n} ${HN[c.h]}`,-c.h,c.h===3?'dead':c.h===2?'bad':c.h===1?'gold':'');
+  clearTimeout(stT);if(again)stT=setTimeout(drawStatus,450)}
+function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+function drawHint(){const h=$('hint');let t='';
+  if(mode!=='play'||!S)t='Carry a hundred sleepers across nine jumps to HAVEN before the last day. RANK sets your credits and days, and multiplies your score.';
+  else if(S.over)t='The voyage is over.';
+  else if(S.ev)t=S.ev.opts.map(o=>o.t.replace(/ \d+$/,'')+': '+o.d+'.').join(' ');
+  else{const a=alive().length,perDay=a*(S.ration?.5:1),P=PACE[S.pace],fd=perDay?Math.floor(S.food/perDay):99,need=left(),dl=S.limit-S.day;
+    if(course)t='Pick the next stop. A and B on the map match the buttons. Red letters are hazards on the way.';
+    else if(S.to<0)t=`In orbit. Fuel for about ${Math.floor(S.fuel)} days at cruise, food for ${fd} days. The shortest way on is ${Math.ceil(need)} days of flying and you have ${dl} days.`+(S.fuel<need*.6&&node(S.at).type==='station'?' You will need more fuel than this.':'');
+    else{const L=legOf(S.at,S.to),rem=Math.max(0,L.dist-S.prog),dd=Math.ceil(rem/P.v);t=`${P.n}: about ${dd} more day${dd===1?'':'s'} on this leg, using ${Math.ceil(dd*P.f)} fuel. Food lasts ${fd} days. `+(dl<need?`You are BEHIND: ${Math.ceil(need)} days to fly, ${dl} left. BURN to catch up.`:`${dl-Math.ceil(need)} days in hand.`)}}
+  h.textContent=t}
+let pads=[];
+function drawPad(){const pad=$('pad');pad.textContent='';pads=[];
+  const btn=(t,f,keys,hot,span)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('coldreach.save')}catch(e){}
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('coldreach.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn('NEW VOYAGE',newGame,['n','Enter'],true);btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('coldreach.save'));rank=S.rank;mode='play';lines=[];logN=-1;going=false;course=false;showMap=false;say(`You take the helm again on day ${S.day}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('coldreach.save');refresh()}}:null,['c']);return}
+  if(S.over){btn('NEW VOYAGE',()=>{mode='title';S=null;show([['COLDREACH','big'],['A hundred sleepers. Nine jumps. One window.']]);refresh()},['n','Enter'],true,3);return}
+  if(S.ev){S.ev.opts.forEach((o,i)=>btn(o.t,o.dis?null:()=>choose(i),[String(i+1)],i===0,S.ev.opts.length===2&&i===1?2:0));return}
+  const rat=()=>btn(S.ration?'RATIONS: HALF':'RATIONS: FULL',()=>{S.ration=1-S.ration;sfx('sel');say(S.ration?'Half rations: food lasts twice as long, but the crew weaken and heal slowly.':'Full rations again.','');after()},['h']);
+  const rep=()=>btn(`REPAIR (${S.parts} PART${S.parts===1?'':'S'})`,S.parts>0&&S.hull<100?repair:null,['p']);
+  const map=()=>btn(showMap?'HIDE MAP':'MAP',()=>{showMap=!showMap;sfx('sel');refresh()},['m']);
+  if(course){const n=node(S.at);n.next.forEach((id,i)=>{const d=node(id),L=legOf(S.at,id);btn(`${'AB'[i]}: ${d.name} · ${TYPES[d.type].n} · ${L.dist} DAYS${L.haz?' · '+HAZ[L.haz]:''}`,()=>{course=false;setCourse(id)},['ab'[i],String(i+1)],false,3)});btn('BACK',()=>{course=false;sfx('sel');refresh()},['Escape','b'],true,3);return}
+  if(S.to<0){const n=node(S.at),T=TYPES[n.type];
+    if(n.type==='station'){btn(`FUEL +10: ${price('fuel')}`,()=>buy('fuel'),['1']);btn(`FOOD +25: ${price('food')}`,()=>buy('food'),['2']);btn(`PART +1: ${price('part')}`,()=>buy('part'),['3']);
+      const dc=Math.round((100-S.hull)*3*(has('PURSER')?.88:1)),sick=alive().filter(c=>c.h>0).length;btn(S.hull<100?`DOCK REPAIR: ${dc}`:'DOCK REPAIR',S.hull<100?dock:null,['4']);btn(sick?`CLINIC: ${60*sick}`:'CLINIC',sick?clinic:null,['5'])}
+    else btn(S.did.local?T.act+' (DONE)':T.act+': 1 DAY',S.did.local?null:local,['1']);
+    btn('REST 1 DAY',alive().some(c=>c.h>0)?rest:null,['t']);rep();rat();map();
+    btn('SET COURSE',()=>{course=true;showMap=false;sfx('sel');refresh()},['Enter',' '],true,n.type==='station'?3:0);return}
+  btn('PACE: '+PACE[S.pace].n,()=>{S.pace=(S.pace+1)%3;sfx('sel');say(['DRIFT: slow, a third of the fuel.','CRUISE: one day of distance for one fuel.','BURN: half as fast again, but well over twice the fuel, and more breakdowns.'][S.pace],'');after()},['v']);rat();btn(going?'HOLD':'GO',()=>{going=!going;sfx('sel');refresh()},[' ','Enter'],!going);
+  rep();map();btn(Date.now()<sure.t&&sure.k==='new'?'SURE?':'NEW VOYAGE',()=>{if(sure.k==='new'&&Date.now()<sure.t){sure.k='';mode='title';S=null;try{localStorage.removeItem('coldreach.save')}catch(e){}show([['COLDREACH','big'],['A hundred sleepers. Nine jumps. One window.']]);refresh()}else{sure={k:'new',t:Date.now()+3000};refresh();setTimeout(refresh,3100)}},[])}
+function refresh(){$('help').hidden=false;drawStatus();drawPad();drawHint();drawLog();fit()}
+
+/* ---------- input, the clock, and start ---------- */
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key,b=pads.find(p=>p.keys.includes(k));if(b){e.preventDefault();wake();b.f()}});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(fit,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+setInterval(()=>{if(mode==='play'&&S&&going&&!S.ev&&!S.over&&S.to>=0&&!document.hidden){day();refresh();if(S&&!S.over)save()}},520);
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('coldreach.vol');if(v!==null)vol=clamp(+v||0,0,2);rank=clamp(+localStorage.getItem('coldreach.rank')||0,0,2)}catch(e){}
+setTone();setSnd();show([['COLDREACH','big'],['A hundred sleepers. Nine jumps. One window.']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>
