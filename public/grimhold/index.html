@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Grimhold</title>
+<meta name="description" content="You are the dungeon. Place monsters and traps, and keep the hoard from eight waves of heroes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0;display:flex;justify-content:center}
+canvas{touch-action:manipulation;width:auto}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(6.5em + 8px);overflow:hidden;font-weight:700}
+#stat .gl{width:44px}#stat .bad{--c:var(--hp)}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}#pad button.poor{opacity:.55}
+#log{height:6em}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>GRIMHOLD</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="hint"></div>
+  <div id="pad"></div>
+  <div id="stat"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>You are the dungeon. Heroes come in at the top (the red arrow) and walk to the hoard (the gold chest). Keep the gold through eight waves.</li>
+    <li>Before each wave, pick a monster or trap below and tap a passage to place it. The status line shows who is coming next.</li>
+    <li>The dots show the roads heroes are likely to take. Bigger dots mean busier.</li>
+    <li>Heroes must kill a monster to get past it, and only two can fight it at once.</li>
+    <li>Thieves are fast, ignore traps and doors, and take more gold. Only a monster stops one.</li>
+    <li>A hero who reaches the hoard takes 20 gold and walks back out. Kill them on the way and the gold returns.</li>
+    <li>During a wave you have one BOLT: tap a hero to hit them for 6.</li>
+    <li>While a wave runs, the box under the map says what happened on that beat: who struck whom and for how much. The log keeps each first blow, the big events, and a tally when the wave ends.</li>
+    <li>SPEED switches between SLOW, NORMAL and FAST. PAUSE stops the wave so you can read.</li>
+    <li>REMOVE gives the full price back for anything built this wave, so you can change your mind.</li>
+    <li>On a keyboard: 1 to 8 pick, R remove, Enter starts the wave, B bolt, F speed, P pause.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ALL THE RULES</summary>
+    <h2>THE DUNGEON</h2>
+    <ul>
+      <li>The passages are new every game. There are always three ways into the hoard, and usually more than one road down.</li>
+      <li>Each hero picks a road of their own, so a band may split. One thing per square; nothing on the way in or on the hoard.</li>
+      <li>You start with a purse by rank. Every hero killed pays a bounty, and you get 10 more after each wave.</li>
+      <li>Living monsters heal fully between waves. Dead ones and broken doors are gone. Traps reset.</li>
+    </ul>
+    <h2>YOUR MONSTERS (BLUE)</h2>
+    <ul>
+      <li>RATS, 10 gold: 6 health, bite for 1.</li>
+      <li>SKELETON, 20 gold: 12 health, hits for 3.</li>
+      <li>OGRE, 45 gold: 30 health, hits two heroes for 5 each.</li>
+      <li>IMP, 30 gold: 4 health, burns one hero within 3 squares for 2. Armor does not stop fire.</li>
+      <li>A monster strikes the weakest hero it can reach, once each beat. Rats, skeletons and ogres reach the squares next to them.</li>
+      <li>Heroes only fight a monster that stands on their road. An imp in a side passage is safe from swords, but not from mages.</li>
+    </ul>
+    <h2>YOUR TRAPS (YELLOW)</h2>
+    <ul>
+      <li>SPIKES, 10 gold: 2 damage to each hero who steps on them, going in and coming out.</li>
+      <li>FIRE VENT, 25 gold: 3 damage every second beat to every hero standing on it.</li>
+      <li>SNARE, 15 gold: holds each hero for 3 beats, once per hero.</li>
+      <li>DOOR, 15 gold: 12 health. Heroes break it down two at a time while the rest queue behind.</li>
+    </ul>
+    <h2>THE HEROES (RED)</h2>
+    <ul>
+      <li>FIGHTER: 10 health, hits for 2. Bounty 8.</li>
+      <li>KNIGHT: 15 health, hits for 2, armor takes 1 off every monster's blow. Bounty 14.</li>
+      <li>THIEF: 7 health, hits for 1, moves twice a beat, steps over every trap unharmed, slips through doors, and carries off 30 gold. Bounty 10.</li>
+      <li>MAGE: 6 health, hits any monster within 3 squares for 3. Bounty 12.</li>
+      <li>PRIEST: 8 health, heals the worst-hurt hero within 2 squares for 2 each beat. Bounty 12.</li>
+      <li>CHAMPION: 40 health, hits for 4, armored. Comes with the last wave. Bounty 40.</li>
+      <li>Heroes grow a little tougher each wave. Every hero who escapes with gold adds one fighter to the next wave.</li>
+    </ul>
+    <h2>WINNING, LOSING AND SCORE</h2>
+    <ul>
+      <li>A hero who finds the hoard empty turns back and leaves with nothing. That costs you no gold and brings no extra fighter.</li>
+      <li>If the hoard is empty when a wave ends, you lose. Survive all eight and you win.</li>
+      <li>Score: gold in the hoard plus gold in your purse, times 1 for APPRENTICE, 2 for KEEPER, 3 for TYRANT. The best for each rank is kept.</li>
+      <li>APPRENTICE starts with 150 gold and much weaker heroes. KEEPER starts with 90. TYRANT starts with 75 and much tougher heroes.</li>
+      <li>The dungeon is saved between waves. CONTINUE on the title screen picks it up.</li>
+    </ul>
+  </details>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG)};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={sel:[[700,.03]],place:[[440,.03],[660,.04]],no:[[120,.07]],hit:[[200,.025]],trap:[['n',.04],[300,.05,150]],kill:[[392,.05],[523,.08]],mdie:[[220,.08,110]],steal:[[660,.06,330],[330,.1,160]],esc:[[300,.12,150],[150,.2,80]],bolt:[['n',.05],[900,.08,200]],wave:[[262,.08],[330,.08],[392,.12]],clear:[[523,.06],[659,.06],[784,.1]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]],lose:[[440,.25,220],[220,.3,110],[110,.5,50]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('grimhold.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- the rules, as numbers ---------- */
+const GW=11,GH=11,N=GW*GH,ix=(x,y)=>y*GW+x,ENT=ix(5,0),HOARD=ix(5,9),DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+const ITEMS={
+  rats:{n:'RATS',c:10,mon:1,hp:6,atk:1,d:'6 health, bite for 1. A cheap way to block a passage. They cannot hurt a knight.'},
+  skel:{n:'SKELETON',c:20,mon:1,hp:12,atk:3,d:'12 health, hits for 3. A solid blocker.'},
+  ogre:{n:'OGRE',c:45,mon:1,hp:30,atk:5,hits:2,d:'30 health, hits two heroes at once for 5.'},
+  imp:{n:'IMP',c:30,mon:1,hp:4,atk:2,range:3,d:'4 health. Burns any hero within 3 squares for 2. Hide it in a side passage: swords only reach what blocks the road, but mages reach it.'},
+  spike:{n:'SPIKES',c:10,trap:1,dmg:2,d:'2 damage to every hero who steps on them.'},
+  vent:{n:'FIRE VENT',c:25,trap:1,dmg:3,d:'3 damage on every second beat to everyone standing on it. Best where heroes queue.'},
+  snare:{n:'SNARE',c:15,trap:1,hold:3,d:'Holds each hero for 3 beats, once. Good in front of a vent or inside an imp\'s reach.'},
+  door:{n:'DOOR',c:15,hp:12,d:'12 health. Heroes must break it down, two at a time, and they bunch up behind it. Thieves slip through.'}
+};
+const KEYS=['rats','skel','ogre','imp','spike','vent','snare','door'];
+const HEROES={
+  F:{n:'FIGHTER',hp:10,atk:2,b:8},
+  K:{n:'KNIGHT',hp:15,atk:2,armor:1,b:14},
+  T:{n:'THIEF',hp:7,atk:1,speed:2,take:30,b:10},
+  M:{n:'MAGE',hp:6,atk:3,range:3,b:12},
+  P:{n:'PRIEST',hp:8,atk:1,heal:2,b:12},
+  C:{n:'CHAMPION',hp:40,atk:4,armor:1,b:40}
+};
+const WAVES=['FF','FFT','FKFT','MFKFT','KKMTF','PKKMTF','PKKMMTF','PKKMMTFC'];
+const RANKS=[{n:'APPRENTICE',gold:150,hp:.65,mult:1},{n:'KEEPER',gold:90,hp:1.15,mult:2},{n:'TYRANT',gold:75,hp:1.4,mult:3}];
+let TAKE=20,STIPEND=10,BOLT=6,GROW=.04;
+
+const HV={F:'swings at',K:'strikes',T:'stabs',M:'casts at',P:'smites',C:'cleaves'},MV={rats:'bite',skel:'hits',ogre:'smashes',imp:'burns'};
+let beat=[];const tell=s=>beat.push(s);
+let S=null,FAST=false,mode='title',rank=1,lines=[],logN=-1,sel='',paused=false,quick=false,armed=false,fx=[],traffic=null;
+function say(t,c){lines.push([t,c||'']);if(lines.length>200){lines.splice(0,60);logN=-1}}
+const isOpen=i=>S.open[i]===1,nbrs=i=>{const x=i%GW,y=(i/GW)|0,o=[];for(const [dx,dy] of DIRS){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<GW&&b<GH&&S.open[ix(a,b)])o.push(ix(a,b))}return o};
+
+/* ---------- a new dungeon ---------- */
+function gen(){
+  const open=new Array(N).fill(0),seen={},st=[[5,1]];seen['5,1']=1;open[ix(5,1)]=1;
+  while(st.length){const [x,y]=st[st.length-1],o=shuf(DIRS.slice()).map(([dx,dy])=>[x+dx*2,y+dy*2,x+dx,y+dy]).filter(([a,b])=>a>=1&&b>=1&&a<=9&&b<=9&&!seen[a+','+b]);
+    if(!o.length){st.pop();continue}const [a,b,wx,wy]=o[0];seen[a+','+b]=1;open[ix(a,b)]=1;open[ix(wx,wy)]=1;st.push([a,b])}
+  /* a few extra openings so there is more than one road, and three ways into the hoard */
+  const walls=[];for(let y=1;y<=9;y++)for(let x=1;x<=9;x++)if(!open[ix(x,y)]&&((x&1)^(y&1)))walls.push(ix(x,y));
+  shuf(walls).slice(0,6).forEach(i=>open[i]=1);open[ix(4,9)]=open[ix(6,9)]=open[ix(5,8)]=1;open[ENT]=1;
+  return open}
+function field(target,w){   // cost to reach the target from every square; w gives each hero its own taste in roads
+  const d=new Array(N).fill(1e9),q=[target];d[target]=0;
+  while(q.length){let bi=0;for(let i=1;i<q.length;i++)if(d[q[i]]<d[q[bi]])bi=i;const c=q.splice(bi,1)[0];for(const n of nbrs(c)){const nd=d[c]+(w?w[n]:1);if(nd<d[n]-1e-9){d[n]=nd;if(!q.includes(n))q.push(n)}}}
+  return d}
+function near(pos,r){const d={},q=[pos];d[pos]=0;for(let h=0;h<q.length;h++){const c=q[h];if(d[c]>=r)continue;for(const n of nbrs(c))if(!(n in d)){d[n]=d[c]+1;q.push(n)}}return d}
+function roads(){   // how often each square is walked, from a sample of heroes: shown while building
+  const t=new Array(N).fill(0);for(let k=0;k<30;k++){const w=[];for(let i=0;i<N;i++)w.push(1+Math.random()*.5);const d=field(HOARD,w);let c=ENT,g=0;while(c!==HOARD&&g++<200){t[c]++;let b=-1;for(const n of nbrs(c))if(b<0||d[n]<d[b])b=n;c=b}}
+  traffic=t}
+function waveList(w){return S.waves[w]+'F'.repeat(S.extra||0)}
+function newGame(){
+  const R=RANKS[rank];S={rank,wave:0,purse:R.gold,hoard:100,open:null,things:{},waves:[],extra:0,phase:'build',heroes:[],queue:[],tick:0,bolt:1,kills:0,lost:0,over:null};
+  S.open=gen();
+  S.waves=WAVES.map((s,w)=>{if(w<2)return s;const pool='FT'+(w>=2?'K':'')+(w>=3?'M':'')+(w>=5?'P':''),a=s.split(''),c=a.map((x,i)=>x==='C'?-1:i).filter(i=>i>=0);a[c[ri(c.length)]]=pool[ri(pool.length)];return a.join('')});
+  mode='play';lines=[];logN=-1;sel='';paused=false;armed=false;fx=[];roads();
+  say('You keep this dungeon, and the hoard at the bottom of it. Word has got out. Eight bands of heroes are coming for the gold.','gold');
+  say('Spend your purse on monsters and traps along the passages, then START WAVE. The dots show the roads heroes are likely to take.','');
+  show(null);sfx('wave');refresh();save()}
+
+/* ---------- building ---------- */
+function place(k,i){const I=ITEMS[k];
+  if(S.phase!=='build')return;
+  if(!isOpen(i)){sfx('no');return}
+  if(i===ENT||i===HOARD){sfx('no');say('Nothing can be built on the way in or on the hoard itself.','');return after()}
+  if(S.things[i]){sfx('no');say(`There is already ${art(ITEMS[S.things[i].k].n)} there. REMOVE it first.`,'');return after()}
+  if(S.purse<I.c){sfx('no');say(`${I.n} costs ${I.c}. Your purse holds ${S.purse}.`,'');return after()}
+  S.purse-=I.c;S.things[i]={k,hp:I.hp||0,fresh:1,off:0};sfx('place');after()}
+function removeAt(i){const t=S.things[i];if(S.phase!=='build'||!t){sfx('no');return}const I=ITEMS[t.k],back=t.fresh?I.c:Math.floor(I.c/2);S.purse+=back;delete S.things[i];sfx('sel');say(`${I.n} removed. ${back} gold back${t.fresh?'':' (half: it was built in an earlier wave)'}.`,'');after()}
+const art=n=>(/^[AEIOU]/.test(n)?'an ':'a ')+n;
+const count=s=>{const c={};for(const ch of s)c[ch]=(c[ch]||0)+1;return Object.keys(HEROES).filter(k=>c[k]).map(k=>`${c[k]} ${c[k]>1?(k==='T'?'THIEVES':HEROES[k].n+'S'):HEROES[k].n}`).join(', ')};
+
+/* ---------- a wave ---------- */
+function startWave(){if(S.phase!=='build')return;S.phase='wave';S.tick=0;S.queue=shuf(waveList(S.wave).split(''));S.heroes=[];S.bolt=1;S.esc=0;S.wv={out:0,gold:0,empty:0,k0:S.kills};armed=false;sel='';paused=false;fx=[];
+  for(const i in S.things)S.things[i].fresh=0;
+  say(`Wave ${S.wave+1} of ${WAVES.length}: ${count(waveList(S.wave))}.`,'gold');sfx('wave');after()}
+function spawn(t){const H=HEROES[t],hp=Math.max(1,Math.round(H.hp*RANKS[S.rank].hp*(1+GROW*S.wave))),w=[];for(let i=0;i<N;i++)w.push(1+Math.random()*.5);
+  S.heroes.push({t,hp,mhp:hp,pos:ENT,carry:0,back:0,snare:0,sn:{},dH:field(HOARD,w),dE:field(ENT,w),id:S.heroes.length})}
+const liveH=()=>S.heroes.filter(h=>!h.dead&&!h.gone);
+const monAt=i=>{const t=S.things[i];return t&&ITEMS[t.k].mon&&t.hp>0?t:null};
+function hurtHero(h,d,why){if(h.dead||h.gone||d<=0)return;h.hp-=d;if(h.hp<=0){h.dead=1;const H=HEROES[h.t];S.purse+=H.b;S.kills++;if(h.carry){S.hoard+=h.carry;say(`The ${H.n} dies ${why} and drops ${h.carry} gold back on the hoard. +${H.b} bounty.`,'good')}else say(`The ${H.n} dies ${why}. +${H.b} bounty.`,'good');h.carry=0;sfx('kill')}}
+function heroAct(h){const H=HEROES[h.t];
+  if(h.pos===HOARD&&!h.back){const take=Math.min(H.take||TAKE,S.hoard);S.hoard-=take;h.carry=take;h.back=1;if(take){say(`The ${H.n} fills a sack: ${take} gold. Kill them before they get out.`,'bad');sfx('steal')}else say(`The ${H.n} finds the hoard already empty and turns back.`,'');return}
+  if(h.back&&h.pos===ENT){h.gone=1;if(h.carry){S.lost+=h.carry;S.esc++;S.wv.out++;S.wv.gold+=h.carry;say(`The ${H.n} escapes with ${h.carry} gold. Word will spread: one more fighter next wave.`,'bad');sfx('esc')}else{S.wv.empty++;say(`The ${H.n} leaves empty-handed.`,'')}return}
+  if(H.range){const d=near(h.pos,H.range);let b=-1;for(const i in d)if(monAt(+i)&&(b<0||d[i]<d[b]))b=+i;if(b>=0){note(h,'m'+b,`The MAGE casts at your ${ITEMS[S.things[b].k].n} from ${d[b]} square${d[b]>1?'s':''} away.`);strike(h,b,H.atk,1);return}}
+  const f=h.back?h.dE:h.dH;let nx=-1;for(const n of nbrs(h.pos))if(nx<0||f[n]<f[nx])nx=n;if(nx<0)return;
+  const t=S.things[nx];
+  if(t&&((ITEMS[t.k].mon&&t.hp>0)||(t.k==='door'&&t.hp>0&&h.t!=='T'))){if((t.att||0)<2){t.att=(t.att||0)+1;note(h,'a'+nx,t.k==='door'?`The ${H.n} starts breaking down the door.`:`The ${H.n} attacks your ${ITEMS[t.k].n}.`);strike(h,nx,H.atk,0)}return}
+  h.pos=nx;if(t&&t.k==='door'&&t.hp>0&&h.t==='T')note(h,'d'+nx,'The THIEF picks the lock and slips through the door.');
+  if(t&&ITEMS[t.k].trap&&!t.off){const I=ITEMS[t.k];
+    if(h.t==='T'){note(h,'t'+nx,`The THIEF steps over the ${I.n}.`);return}
+    if(t.k==='spike'){fx.push({a:nx,b:nx,c:'trap'});tell(`SPIKES stab ${H.n} (${I.dmg}).`);hurtHero(h,I.dmg,'on the spikes');sfx('trap')}
+    else if(t.k==='snare'&&!h.sn[nx]){h.sn[nx]=1;h.snare=I.hold;fx.push({a:nx,b:nx,c:'trap'});say(`The ${H.n} is caught in the snare.`,'')}}}
+function note(h,key,text){if(!h.said)h.said={};if(h.said[key])return;h.said[key]=1;say(text,'')}
+function strike(h,i,dmg,ranged){const t=S.things[i],I=ITEMS[t.k];fx.push({a:h.pos,b:i,c:'hero'});tell(`${HEROES[h.t].n} ${I.mon?HV[h.t]:'batters'} ${I.n} (${dmg}).`);t.hp-=dmg;sfx('hit');
+  if(t.hp<=0){t.hp=0;if(I.mon){say(`The ${HEROES[h.t].n} kills your ${I.n}.`,'bad');sfx('mdie')}else say('The door is broken down.','bad')}}
+function step(){
+  if(!S||S.phase!=='wave')return;S.tick++;fx=[];beat=[];for(const i in S.things)S.things[i].att=0;
+  if(S.queue.length&&S.tick%2===1)spawn(S.queue.shift());
+  for(const h of S.heroes){if(h.dead||h.gone)continue;if(h.snare>0){h.snare--;continue}const n=HEROES[h.t].speed||1;for(let a=0;a<n&&!h.dead&&!h.gone&&h.snare<=0;a++)heroAct(h)}
+  /* your monsters answer */
+  for(const i in S.things){const t=S.things[i],I=ITEMS[t.k];if(!I.mon||t.hp<=0)continue;const d=near(+i,I.range||1),c=liveH().filter(h=>h.pos in d).sort((a,b)=>a.hp-b.hp).slice(0,I.hits||1);
+    for(const h of c){const dm=Math.max(0,I.atk-(I.range?0:(HEROES[h.t].armor||0)));fx.push({a:+i,b:h.pos,c:'mon'});tell(`${I.n} ${MV[t.k]} ${HEROES[h.t].n} (${dm}).`);hurtHero(h,dm,`to your ${I.n}`)}}
+  /* vents, then the priests */
+  if(S.tick%2===0)for(const i in S.things){const t=S.things[i];if(t.k!=='vent'||t.off)continue;const c=liveH().filter(h=>h.pos===+i&&h.t!=='T');if(c.length){fx.push({a:+i,b:+i,c:'trap'});sfx('trap');for(const h of c)if(h.t!=='T'){tell(`FIRE VENT burns ${HEROES[h.t].n} (${ITEMS.vent.dmg}).`);hurtHero(h,ITEMS.vent.dmg,'in the fire')}}}
+  for(const p of liveH()){const H=HEROES[p.t];if(!H.heal)continue;const d=near(p.pos,2),c=liveH().filter(h=>h.pos in d&&h.hp<h.mhp).sort((a,b)=>(a.hp/a.mhp)-(b.hp/b.mhp))[0];if(c){c.hp=Math.min(c.mhp,c.hp+H.heal);fx.push({a:p.pos,b:c.pos,c:'heal'});tell(`PRIEST heals ${HEROES[c.t].n} (${H.heal}).`)}}
+  if(!S.queue.length&&!liveH().length)endWave();
+  else if(S.tick>700){for(const h of liveH()){h.gone=1;S.wv.empty++}endWave()}}
+function bolt(i){if(S.phase!=='wave'||S.bolt<1)return;const c=liveH().filter(h=>h.pos===i).sort((a,b)=>a.hp-b.hp)[0];if(!c){sfx('no');say('The bolt needs a hero to land on. Tap a square with one in it.','');return after()}
+  S.bolt--;armed=false;fx.push({a:c.pos,b:c.pos,c:'bolt'});sfx('bolt');say(`Your bolt strikes the ${HEROES[c.t].n} for ${BOLT}.`,'gold');hurtHero(c,BOLT,'to your bolt');if(!S.queue.length&&!liveH().length)endWave();after()}
+function endWave(){
+  beat=[];
+  {const v=S.wv||{out:0,gold:0,empty:0,k0:S.kills},p=[`${S.kills-v.k0} killed`];if(v.out)p.push(`${v.out} escaped with ${v.gold} gold`);if(v.empty)p.push(`${v.empty} left empty-handed`);say(`Wave ${S.wave+1} tally: ${p.join(', ')}.`,'gold')}
+  if(S.hoard<=0)return end(false);
+  for(const i in S.things){const t=S.things[i],I=ITEMS[t.k];if((I.mon||t.k==='door')&&t.hp<=0)delete S.things[i];else{t.off=0;if(I.hp)t.hp=I.hp}}
+  S.wave++;S.heroes=[];S.extra=S.esc||0;fx=[];
+  if(S.wave>=WAVES.length)return end(true);
+  S.purse+=STIPEND;S.phase='build';S.bolt=1;
+  say(`Wave ${S.wave} is over. The hoard holds ${S.hoard}. +${STIPEND} gold for the purse; your living monsters are healed and your traps reset.`,'gold');
+  say(`Next: ${count(waveList(S.wave))}.`,'');sfx('clear');roads();after()}
+function end(won){S.over=won?'won':'lost';S.phase='over';const R=RANKS[S.rank];let best=0;try{best=+localStorage.getItem('grimhold.best'+S.rank)||0}catch(e){}
+  if(won){const sc=(S.hoard+S.purse)*R.mult;S.score=sc;if(sc>best){best=sc;try{localStorage.setItem('grimhold.best'+S.rank,best)}catch(e){}}
+    say(`The last band is dead or fled. The hoard still holds ${S.hoard} gold.`,'gold');sfx('win');show([['THE HOARD HOLDS','big'],[`${S.hoard} of 100 gold kept, ${S.lost} carried off. ${S.kills} heroes killed.`],[`Score ${sc}. Best as ${R.n}: ${best}.`]])}
+  else{say('The hoard is empty. There is nothing left to keep.','bad');sfx('lose');show([['PLUNDERED','big'],[`The hoard was emptied in wave ${S.wave+1} of ${WAVES.length}.`],[`${S.kills} heroes killed.`+(best?` Best as ${R.n}: ${best}.`:'')]])}
+  try{localStorage.removeItem('grimhold.save')}catch(e){}if(typeof refresh==='function')refresh()}
+function after(){if(typeof refresh==='function')refresh();if(S&&S.phase==='build')save()}
+function save(){if(FAST||!S||S.phase!=='build')return;try{localStorage.setItem('grimhold.save',JSON.stringify(S))}catch(e){}}
+
+/* ---------- drawing ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let C=32,DPR=1,OX=0,OY=0;
+const COL={hero:'#ff9a9a',mon:'#7ff',trap:'#ffdc6b',door:'#f0dcff',gold:'#ffdc6b',heal:'#a9f0b8',bolt:'#ffffff'};
+function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let c;
+  if(WIDE.matches)c=Math.floor(Math.min(v.clientWidth-8,v.clientHeight-8)/GW);else c=Math.floor(((v.clientWidth||330)-4)/GW);
+  c=Math.max(20,c);if(c===C&&d===DPR&&cv.width)return;C=c;DPR=d;cv.width=Math.round(C*GW*DPR);cv.height=Math.round(C*GH*DPR);cv.style.width=C*GW+'px';cv.style.height=C*GH+'px'}
+const tone=a=>{const c=HUES[hueI];return `rgba(${c[0]},${c[1]},${c[2]},${a})`};
+const cxy=i=>[(i%GW+.5)*C,(((i/GW)|0)+.5)*C];
+function L(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
+function O(x,y,rx,ry){ctx.beginPath();ctx.ellipse(x,y,rx,ry===undefined?rx:ry,0,0,6.3);ctx.stroke()}
+function bar(x,y,w,f,col){ctx.fillStyle='#000';ctx.fillRect(x-w/2-1,y-1,w+2,Math.max(4,C*.09)+2);ctx.strokeStyle=col;ctx.lineWidth=1;ctx.strokeRect(x-w/2,y,w,Math.max(4,C*.09));ctx.fillStyle=col;ctx.fillRect(x-w/2,y,w*clamp(f,0,1),Math.max(4,C*.09))}
+function icon(k,x,y,r){
+  if(k==='rats'){O(x-r*.1,y+r*.25,r*.6,r*.35);O(x+r*.6,y+r*.05,r*.25);L(x-r*.7,y+r*.3,x-r*1.1,y-r*.1);L(x+r*.5,y-r*.2,x+r*.45,y-r*.45,x+r*.7,y-r*.25)}
+  else if(k==='skel'){O(x,y-r*.45,r*.42);L(x-r*.15,y-r*.5,x-r*.14,y-r*.5);L(x+r*.15,y-r*.5,x+r*.16,y-r*.5);L(x,y-r*.03,x,y+r*.85);L(x-r*.5,y+r*.2,x+r*.5,y+r*.2);L(x-r*.4,y+r*.5,x+r*.4,y+r*.5)}
+  else if(k==='ogre'){ctx.strokeRect(x-r*.8,y-r*.5,r*1.6,r*1.4);L(x-r*.8,y-r*.5,x-r*.95,y-r);L(x+r*.8,y-r*.5,x+r*.95,y-r);L(x-r*.4,y-r*.1,x-r*.15,y-r*.1);L(x+r*.15,y-r*.1,x+r*.4,y-r*.1);L(x-r*.4,y+r*.45,x+r*.4,y+r*.45)}
+  else if(k==='imp'){L(x,y-r*.7,x+r*.45,y,x,y+r*.7,x-r*.45,y,x,y-r*.7);L(x-r*.45,y,x-r,y-r*.6,x-r*.75,y+r*.1);L(x+r*.45,y,x+r,y-r*.6,x+r*.75,y+r*.1);L(x,y+r*.7,x+r*.3,y+r)}
+  else if(k==='spike'){for(let q=-1;q<=1;q++)L(x+q*r*.6-r*.3,y+r*.6,x+q*r*.6,y-r*.5,x+q*r*.6+r*.3,y+r*.6);L(x-r,y+r*.6,x+r,y+r*.6)}
+  else if(k==='vent'){O(x,y+r*.45,r*.8,r*.3);for(let q=-1;q<=1;q++)L(x+q*r*.4,y+r*.3,x+q*r*.4-r*.15,y-r*.1,x+q*r*.4+r*.15,y-r*.45,x+q*r*.4,y-r*.85)}
+  else if(k==='snare'){O(x,y,r*.8);L(x-r*.56,y-r*.56,x+r*.56,y+r*.56);L(x+r*.56,y-r*.56,x-r*.56,y+r*.56)}
+  else if(k==='door'){ctx.strokeRect(x-r*1.25,y-r*.9,r*2.5,r*1.8);L(x,y-r*.9,x,y+r*.9);O(x-r*.3,y,r*.1);O(x+r*.3,y,r*.1)}}
+function hero(t,x,y,r){const big=t==='C'?1.25:1;r*=big;O(x,y-r*.55,r*.3);L(x,y-r*.25,x,y+r*.35);L(x,y+r*.35,x-r*.35,y+r*.9);L(x,y+r*.35,x+r*.35,y+r*.9);L(x-r*.45,y,x+r*.45,y);
+  if(t==='F'||t==='K'||t==='C')L(x+r*.45,y+r*.1,x+r*.75,y-r*.85);
+  if(t==='K'||t==='C')ctx.strokeRect(x-r*.9,y-r*.25,r*.5,r*.6);
+  if(t==='T')L(x-r*.45,y-r*.4,x,y-r*1.15,x+r*.45,y-r*.4);
+  if(t==='M'){L(x+r*.6,y-r*.9,x+r*.6,y+r*.9);L(x+r*.35,y-r*.9,x+r*.85,y-r*.9);L(x+r*.6,y-r*1.15,x+r*.6,y-r*.65)}
+  if(t==='P'){L(x-r*.7,y-r*1.05,x-r*.7,y-r*.15);L(x-r*.95,y-r*.8,x-r*.45,y-r*.8)}
+  if(t==='C')L(x-r*.35,y-r*.85,x-r*.35,y-r*1.2,x-r*.12,y-r*.95,x,y-r*1.25,x+r*.12,y-r*.95,x+r*.35,y-r*1.2,x+r*.35,y-r*.85)}
+function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,C*GW,C*GH);if(!S)return;
+  const lw=Math.max(1.5,C*.05);ctx.lineCap='round';ctx.lineJoin='round';
+  /* passages: a wall wherever an open square meets rock */
+  ctx.strokeStyle=FG;ctx.lineWidth=lw;
+  for(let i=0;i<N;i++){if(!S.open[i])continue;const x=i%GW,y=(i/GW)|0,X=x*C,Y=y*C;
+    const shut=(a,b)=>a<0||b<0||a>=GW||b>=GH||!S.open[ix(a,b)];
+    if(shut(x,y-1)&&i!==ENT)L(X,Y+1,X+C,Y+1);if(shut(x+1,y))L(X+C-1,Y,X+C-1,Y+C);if(shut(x,y+1))L(X,Y+C-1,X+C,Y+C-1);if(shut(x-1,y))L(X+1,Y,X+1,Y+C)}
+  /* likely roads, while building */
+  if(S.phase==='build'&&traffic){for(let i=0;i<N;i++){const n=traffic[i];if(!n||i===ENT)continue;const [x,y]=cxy(i);ctx.fillStyle=tone(.25+.5*n/30);const q=Math.max(1.5,C*(.04+.07*n/30));ctx.fillRect(x-q,y-q,q*2,q*2)}}
+  /* the way in, and the hoard */
+  {const [x,y]=cxy(ENT);ctx.strokeStyle=COL.hero;ctx.lineWidth=lw;L(x,y-C*.3,x,y+C*.25);L(x-C*.2,y,x,y+C*.28,x+C*.2,y)}
+  {const [x,y]=cxy(HOARD),r=C*.3;ctx.strokeStyle=COL.gold;ctx.lineWidth=lw;ctx.strokeRect(x-r,y-r*.5,r*2,r*1.3);L(x-r,y-r*.5,x-r*.7,y-r*1.05,x+r*.7,y-r*1.05,x+r,y-r*.5);L(x-r*.15,y-r*.1,x+r*.15,y-r*.1);
+    ctx.font=`bold ${Math.round(C*.3)}px "Courier New",monospace`;ctx.textAlign='center';ctx.fillStyle=COL.gold;ctx.fillText(S.hoard,x,y+C*.48)}
+  /* what you have built */
+  for(const k in S.things){const th=S.things[k],I=ITEMS[th.k],[x,y]=cxy(+k),r=C*.3,dead=I.hp&&th.hp<=0;
+    ctx.globalAlpha=dead||th.off?.3:1;ctx.lineWidth=lw;ctx.strokeStyle=I.mon?COL.mon:th.k==='door'?COL.door:COL.trap;icon(th.k,x,y-(I.hp?C*.06:0),r);ctx.globalAlpha=1;
+    if(I.hp&&!dead&&th.hp<I.hp)bar(x,y+C*.34,C*.6,th.hp/I.hp,I.mon?COL.mon:COL.door)}
+  /* the heroes, side by side when they share a square */
+  const at={};for(const h of S.heroes)if(!h.dead&&!h.gone)(at[h.pos]||(at[h.pos]=[])).push(h);
+  for(const k in at){const a=at[k],[x,y]=cxy(+k),n=Math.min(a.length,3);for(let j=0;j<n;j++){const h=a[j],hx=x+(j-(n-1)/2)*C*.3,r=C*(n>1?.24:.3);ctx.strokeStyle=COL.hero;ctx.lineWidth=lw*(n>1?.8:1);hero(h.t,hx,y-C*.05,r);
+      if(h.carry){ctx.fillStyle=COL.gold;ctx.fillRect(hx-C*.07,y-C*.47,C*.14,C*.1)}if(h.snare>0){ctx.strokeStyle=COL.trap;ctx.lineWidth=1;O(hx,y,C*.34)}
+      bar(hx,y+C*.34,C*(n>1?.24:.5),h.hp/h.mhp,COL.hero)}
+    if(a.length>3){ctx.font=`bold ${Math.round(C*.26)}px "Courier New",monospace`;ctx.textAlign='right';ctx.fillStyle='#fff';ctx.fillText('+'+(a.length-3),x+C*.48,y-C*.25)}}
+  /* blows struck this beat */
+  for(const f of fx){const [ax,ay]=cxy(f.a),[bx,by]=cxy(f.b);ctx.strokeStyle=COL[f.c]||'#fff';ctx.lineWidth=lw;if(f.a===f.b){O(ax,ay,C*.42);if(f.c==='bolt'){L(ax-C*.3,ay-C*.5,ax+C*.1,ay-C*.1,ax-C*.1,ay+C*.05,ax+C*.3,ay+C*.5)}}else{ctx.setLineDash([C*.12,C*.1]);L(ax,ay,bx,by);ctx.setLineDash([])}}
+  if(S.phase==='wave'&&armed&&Math.floor(t/400)%2){ctx.strokeStyle='#fff';ctx.lineWidth=1;for(const k in at){const [x,y]=cxy(+k);ctx.strokeRect(x-C*.46,y-C*.46,C*.92,C*.92)}}
+  if(S.phase==='wave'&&paused){ctx.font=`bold ${Math.round(C*.45)}px "Courier New",monospace`;ctx.textAlign='center';ctx.fillStyle='#ffdc6b';ctx.fillText('PAUSED',C*GW/2,C*GH-C*.25)}}
+
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+let prevS={},flashT={},stT=0;
+function drawStatus(){const st=$('stat');st.textContent='';
+  const grp=name=>{const e=mk('div','grp');if(name)e.appendChild(mk('span','gl',name));st.appendChild(e);return e};
+  if(mode!=='play'||!S){let b=0;try{b=+localStorage.getItem('grimhold.best'+rank)||0}catch(e){}const R=RANKS[rank],G=grp();G.appendChild(mk('span','it',`${R.n}: ${R.gold} GOLD TO START, SCORE ×${R.mult}`));G.appendChild(mk('span','it gold',b?`BEST ${b}`:'NOT YET HELD'));return}
+  const now=Date.now();let again=false;
+  const it=(G,k,label,val,num,cls)=>{val=String(val);const p=prevS[k];if(p&&p.val!==val)flashT[k]={until:now+700,dUntil:now+2000,d:typeof num==='number'&&typeof p.num==='number'?num-p.num:0};prevS[k]={val,num};
+    const f=flashT[k],e=mk('span','it'+(cls?' '+cls:'')+(f&&now<f.until?' flash':''));if(label)e.appendChild(mk('span','lab',label));e.appendChild(mk('span','val',val));
+    if(f&&now<f.dUntil&&f.d)e.appendChild(mk('span','dl '+(f.d>0?'up':'dn'),(f.d>0?'+':'−')+Math.abs(f.d)));if(f&&now<f.dUntil)again=true;G.appendChild(e)};
+  let G=grp('KEEP');it(G,'wave','WAVE',`${Math.min(S.wave+1,WAVES.length)}/${WAVES.length}`);it(G,'hoard','HOARD',S.hoard,S.hoard,S.hoard<40?'bad':'gold');it(G,'purse','PURSE',S.purse,S.purse,'fuel');it(G,'kills','KILLS',S.kills,S.kills);
+  if(S.phase==='wave'){G=grp('NOW');const a=liveH();it(G,'in','INSIDE',a.length);it(G,'q','STILL TO COME',S.queue.length);it(G,'car','CARRYING',a.reduce((s,h)=>s+h.carry,0),undefined,a.some(h=>h.carry)?'bad':'')}
+  else if(S.phase==='build'){G=grp('NEXT');G.appendChild(mk('span','it bad',count(waveList(S.wave))))}
+  clearTimeout(stT);if(again)stT=setTimeout(drawStatus,450)}
+function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+let info='';
+function drawHint(){const h=$('hint');let t='';
+  if(mode!=='play'||!S)t='You are the dungeon. Heroes come in eight waves for the hoard. Fill the passages with monsters and traps, and keep the gold.';
+  else if(S.phase==='over')t=S.over==='won'?'The dungeon held.':'The dungeon fell.';
+  else if(S.phase==='wave'&&!armed&&beat.length){const c={},o=[];for(const s of beat){if(!(s in c))o.push(s);c[s]=(c[s]||0)+1}t=o.slice(0,6).map(s=>c[s]>1?s.replace(/\.$/,' \u00d7'+c[s]+'.'):s).join(' ')+(o.length>6?` And ${o.length-6} more.`:'')}
+  else if(S.phase==='wave')t=armed?'BOLT: tap a square with a hero in it. It does '+BOLT+' damage to the weakest one there.':'The heroes walk in by themselves. You have one BOLT each wave: tap a hero to strike them. Red is theirs, blue is yours, yellow is a trap.';
+  else if(sel==='remove')t='REMOVE: tap something you built. Full price back if you built it this wave, half if it is older.';
+  else if(sel)t=`${ITEMS[sel].n} (${ITEMS[sel].c} gold): ${ITEMS[sel].d} Tap a passage to place it.`;
+  else if(info)t=info;
+  else t='Pick something below, then tap a passage. Heroes must kill a monster to get past it, and only two can fight it at once. The dots mark their likely roads.';
+  h.textContent=t}
+let pads=[];
+function drawPad(){const pad=$('pad');pad.textContent='';pads=[];
+  const btn=(t,f,keys,hot,span)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
+  const title=()=>{mode='title';S=null;show([['GRIMHOLD','big'],['Eight bands of heroes. One hoard.']]);refresh()};
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('grimhold.save')}catch(e){}
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('grimhold.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn('NEW DUNGEON',newGame,['n','Enter'],true);
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('grimhold.save'));rank=S.rank;mode='play';lines=[];logN=-1;sel='';fx=[];roads();say(`You return to your dungeon before wave ${S.wave+1}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('grimhold.save');refresh()}}:null,['c']);return}
+  if(S.phase==='over'){btn('NEW DUNGEON',title,['n','Enter'],true,3);return}
+  if(S.phase==='wave'){btn(armed?'BOLT: PICK A HERO':`BOLT (${S.bolt})`,S.bolt>0?()=>{armed=!armed;sfx('sel');refresh()}:null,['b'],armed);btn('SPEED: '+['SLOW','NORMAL','FAST'][speed],()=>{speed=(speed+1)%3;try{localStorage.setItem('grimhold.speed',speed)}catch(e){}sfx('sel');refresh()},['f']);btn(paused?'RESUME':'PAUSE',()=>{paused=!paused;sfx('sel');refresh()},['p',' ']);return}
+  KEYS.forEach((k,i)=>{const I=ITEMS[k];btn(`${I.n} ${I.c}`,()=>{sel=sel===k?'':k;info='';sfx('sel');refresh()},[String(i+1)],sel===k).classList.toggle('poor',S.purse<I.c)});
+  btn('REMOVE',()=>{sel=sel==='remove'?'':'remove';info='';sfx('sel');refresh()},['r'],sel==='remove');
+  btn(`START WAVE ${S.wave+1}`,startWave,['Enter'],!sel,2);
+  btn(Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[])}
+let sure=0,speed=1;
+function refresh(){drawStatus();drawPad();drawHint();drawLog();fit()}
+
+/* ---------- input, the clock, and start ---------- */
+cv.addEventListener('pointerdown',e=>{if(mode!=='play'||!S)return;wake();const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*GW),y=Math.floor((e.clientY-r.top)/r.height*GH);if(x<0||y<0||x>=GW||y>=GH)return;const i=ix(x,y);
+  if(S.phase==='wave'){if(armed)bolt(i);else if(S.bolt>0&&liveH().some(h=>h.pos===i)){armed=true;bolt(i)}return}
+  if(S.phase!=='build')return;
+  if(sel==='remove')return removeAt(i);
+  if(sel)return place(sel,i);
+  const t=S.things[i];info=t?`${ITEMS[t.k].n}: ${ITEMS[t.k].d}`:i===HOARD?`The hoard: ${S.hoard} gold. Each hero who reaches it carries off ${TAKE} (a thief ${HEROES.T.take}) unless you kill them on the way out.`:i===ENT?'The way in. Every hero enters and leaves here.':'';refresh()});
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key,b=pads.find(p=>p.keys.includes(k));if(b){e.preventDefault();wake();b.f()}});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(fit,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+{let acc=0;setInterval(()=>{if(mode!=='play'||!S||S.phase!=='wave'||paused||document.hidden)return;acc+=70;if(acc>=[980,630,210][speed]){acc=0;step();if(typeof refresh==='function'&&S)refresh()}},70)}
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('grimhold.vol');if(v!==null)vol=clamp(+v||0,0,2);const sp=localStorage.getItem('grimhold.speed');if(sp!==null)speed=clamp(+sp||0,0,2);const rk=localStorage.getItem('grimhold.rank');if(rk!==null)rank=clamp(+rk||0,0,2)}catch(e){}
+setTone();setSnd();show([['GRIMHOLD','big'],['Eight bands of heroes. One hoard.']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>
