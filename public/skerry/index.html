@@ -613,7 +613,7 @@ function paint(){
   ctx.putImageData(img,0,0);
 }
 /* a slow clock for the water and the creatures; off where the reader asks for less motion */
-if(window.matchMedia&&!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(mode==='play'&&S&&!showMap&&!document.hidden){wob++;paint()}},700);
+if(window.matchMedia&&!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(mode==='play'&&S&&!showMap&&!document.hidden){wob++;paint()}},1200);
 function show(rows){
   const m=$('msg');if(!rows){m.style.display='none';return}
   m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}
