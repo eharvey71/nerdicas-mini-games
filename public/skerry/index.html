@@ -328,37 +328,37 @@ const anyOf=a=>a[Math.floor(Math.random()*a.length)];
 const TALE={
   CAVE:{see:'A split in the hillside breathes cold air. Bones are heaped at its mouth, cracked for the marrow.',
     in:'The daylight fails a few steps in. Something heavy shifts in the dark and the whole cave smells of wet hide.',
-    tale:'"The troll took our goats first, then the goatherd. It keeps a splinter of the old light in its den and sleeps on it like a hen on an egg."',
+    tale:'A troll dens there. It took our goats first, then the goatherd. It keeps a splinter of the old light and sleeps on it like a hen on an egg.',
     hint:'"The troll is the least of them. A decent blade and it goes down, so the hunters say. None of them went."',
     shard:'The troll falls like a cut tree. Under its bedding of bones a shard of glass is shining, warm as a held hand.'},
   RUIN:{see:'Broken walls of an old keep, the gate long gone. A banner too rotten to read still hangs over the arch.',
     in:'Your steps ring on flagstones. Armor stands in the alcoves, and one suit of it turns its head.',
-    tale:'"The keep fell the night the beacon went dark. Its captain swore to hold the gate and never stopped. Rust is all that is left of him, and his oath."',
+    tale:'It was the keep, until the night the beacon went dark. Its captain swore to hold the gate and never stopped. Rust is all that is left of him, and his oath.',
     hint:'"The knight hits hard. Go in cloth and you will come out in a sack. Buy chain first, and a better edge."',
     shard:'The Rust Knight folds into a heap of plates. The shard was set in his breastplate where a heart should be.'},
   BARROW:{see:'A long green mound ringed with leaning stones. The grass on it lies flat, as if something breathed out.',
     in:'The passage is low and the air tastes of old coins. The dead here were buried with their swords, and one has kept his.',
-    tale:'"The first lord of this isle lies in the barrow. He lit the beacon in his day. Now the fog has woken him and he wants the dark kept."',
+    tale:'The first lord of this isle is buried there. He lit the beacon in his day. Now the fog has woken him and he wants the dark kept.',
     hint:'"The wight is the worst on this isle. Leave it for last, when you are strong and well armored. Its touch goes through a weak coat like water."',
     shard:'The wight sighs out and is only bones again. The shard lies on the stone bed among its grave goods.'},
   'DROWNED HALL':{see:'A great hall half under the tide. Weed hangs from the rafters and the doors stand open to the sea.',
     in:'Water runs over the floor and back again. Something keeps the tide here, and it does not want it to turn.',
-    tale:'"That hall was a harbour-master\'s once. The sea came in one night and stayed. The warden in there counts every wave and every trespasser."',
+    tale:'It was the harbour-master\'s, until the sea came in one night and stayed. The warden in there counts every wave and every trespasser.',
     hint:'"The Tide Warden is beyond anything on the home isle. Do not cross to it in less than your best."',
     shard:'The Tide Warden runs out between the stones like a spilled bucket. The shard is left on the wet floor, bright as a coal.'},
   'SALT TOMB':{see:'A tomb cut into a white cliff, crusted with salt. Ship timbers frame the door, and an anchor stands before it.',
     in:'Salt cracks under your boots. The dead here were sailors, laid in rows as if in hammocks, and their admiral still walks the line.',
-    tale:'"He lost his fleet in the fog and would not come ashore without it. So they buried him with the wrecks. He is still waiting on his ships."',
+    tale:'An admiral lies there. He lost his fleet in the fog and would not come ashore without it, so they buried him with the wrecks. He is still waiting on his ships.',
     hint:'"The Bone Admiral is the stronger of the two over there. Take the hall first. Spend your gold before you go in, not after."',
     shard:'The Bone Admiral salutes nobody and falls. His shard hangs on a chain at his neck, where a whistle would be.'},
   BEACON:{see:'The beacon tower stands black against the fog. Its lamp room is empty and its door has no handle, only three hollows in the stone.',
     in:'The stair winds up through a cold that has a voice in it. At the top the fog has a shape, and a crown.',
-    tale:'"The beacon kept the fog off for three hundred years. Then the light was broken in three and carried away, and the Fog King moved into the tower."',
+    tale:'It kept the fog off for three hundred years. Then the light was broken in three and carried away, and the Fog King moved into the tower.',
     hint:'"The door wants all three shards before it will open. And what sits at the top is worse than any of the keepers. Go up healed, with potions."',
     sealed:'The hollows in the door are cold and empty.'},
   'FAR BEACON':{see:'The far beacon leans over the surf, taller than its twin. Two hollows mark its door.',
     in:'This tower is wet all the way up. The fog at the top wears a crown as well, and she has been waiting longer.',
-    tale:'"Two lights, there were. One to call ships in and one to warn them off. Light only one and the fog just moves house."',
+    tale:'There were two lights once: one to call ships in, one to warn them off. Light only one and the fog just moves house.',
     hint:'"The Queen is the last and the worst. Whatever you have, bring all of it."',
     sealed:'The two hollows in the door are crusted with salt.'}
 };
@@ -535,7 +535,7 @@ function town(s){
       if(k<0){const left=world.sites.filter((x,i)=>x.t!=='town'&&!DN()[i]),told=[];for(const x of left)if(tale(x).hint)told.push(`Of the ${x.n}: ${tale(x).hint}`);
         told.push(anyOf(LORE));if(S.adv&&!(S.lit[0]&&S.lit[1]))told.push(S.boat?'"The other light is still dark across the water. Sail from the harbour town."':'"There is a second beacon across the water, and it is dark too. You will want a boat."');
         if(!left.length&&!S.adv)told.length=0;S.rum=(S.rum||0)+1;log(told.length?told[S.rum%told.length]:'"You know every corner already. Go and finish it."')}
-      else{KN()[k]=1;const x=world.sites[k];log(`"The ${x.n}? ${where(x)[0].toUpperCase()+where(x).slice(1)}." It is marked on your map.`);if(tale(x).tale)log(tale(x).tale)}
+      else{KN()[k]=1;const x=world.sites[k];log(`"The ${x.n}? ${where(x)[0].toUpperCase()+where(x).slice(1)}.${tale(x).tale?' '+tale(x).tale:''}" It is marked on your map.`)}
       render()}});
     if(S.adv){const k=world.sites.indexOf(s),j=S.job,here=j&&j.isle===S.isle&&j.town===k,dest=j&&j.k==='parcel'&&j.isle2===S.isle&&j.to===k,ready=j&&(dest||(here&&j.k!=='parcel'&&(j.k==='bounty'?j.got>=j.need:j.got)));
       if(!S.boat)it.push({t:'BOAT 150G',f:buy(150,()=>{S.boat=1;log(`You buy a boat. SAIL from ${isles[S.isle].sites[0].n}, the harbour town, to cross the water. Each crossing eats 20 rations.`)})});
@@ -565,7 +565,11 @@ function resize(){
   else{TS=8;K=vw>=480?4:vw>=312?3:2;COLS=Math.min(17,Math.floor((vw-4)/(8*K)));if(COLS%2===0)COLS--}
   FW=COLS*TS;FH=ROWS*TS;cv.width=FW;cv.height=FH;cv.style.width=FW*K+'px';cv.style.height=FH*K+'px';buf=new Uint8Array(FW*FH);img=ctx.createImageData(FW,FH);
 }
-function stamp(name,cx,cy,clear,col){const b=TS===16?B16[name]:BM[name],x0=cx*TS,y0=cy*TS,c=col||1;for(let j=0;j<TS;j++)for(let i=0;i<TS;i++){const v=b[j*TS+i];if(v||clear)buf[(y0+j)*FW+x0+i]=v?c:0}}
+/* dx slides the picture sideways with wrap (water); dy lifts or drops it one dot (a creature breathing) */
+function stamp(name,cx,cy,clear,col,dx,dy){const b=TS===16?B16[name]:BM[name],x0=cx*TS,y0=cy*TS,c=col||1;dx=dx||0;dy=dy||0;for(let j=0;j<TS;j++)for(let i=0;i<TS;i++){const sj=j+dy,v=sj<0||sj>=TS?0:b[sj*TS+((i+dx)%TS)];if(v||clear)buf[(y0+j)*FW+x0+i]=v?c:0}}
+/* which way each picture shifts a dot: up if its top row is clear, otherwise down */
+const BOB={};function bobOf(name){const key=name+TS;if(key in BOB)return BOB[key];const b=TS===16?B16[name]:BM[name];let top=0,bot=0;for(let i=0;i<TS;i++){top+=b[i];bot+=b[(TS-1)*TS+i]}return BOB[key]=!top?1:-1}
+let wob=0;
 function drawMapView(){
   // the whole island, two dots to the square, showing only what has been seen
   const q=TS/8,mw=FW/q,mh=FH/q,ox=(mw-WN*2)>>1,oy=(mh-WN*2)>>1,p=(x,y,c)=>{if(x>=0&&y>=0&&x<mw&&y<mh)for(let b=0;b<q;b++)for(let a=0;a<q;a++)buf[(y*q+b)*FW+x*q+a]=c};
@@ -575,7 +579,8 @@ function drawMapView(){
   if(S.job&&S.job.k==='search'&&!S.job.got&&S.job.isle===S.isle){const X=ox+S.job.x*2,Y=oy+S.job.y*2;for(let a=-2;a<=3;a++){p(X+a,Y+a,C_CHEST);p(X+a,Y+1-a,C_CHEST)}}
   const X=ox+S.x*2,Y=oy+S.y*2;for(let a=-2;a<=3;a++){p(X+a,Y,C_YOU);p(X+a,Y+1,C_YOU);p(X,Y+a,C_YOU);p(X+1,Y+a,C_YOU)}
 }
-function render(){
+function render(){paint();drawStatus();ui()}
+function paint(){
   if(!buf)resize();
   buf.fill(0);
   if(world&&S){
@@ -583,19 +588,20 @@ function render(){
     else{
       const m=cur(),ox=m.w<=COLS?-((COLS-m.w)>>1):clamp(S.x-(COLS>>1),0,m.w-COLS),oy=m.h<=ROWS?-((ROWS-m.h)>>1):clamp(S.y-(ROWS>>1),0,m.h-ROWS);
       for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
-        const x=ox+i,y=oy+j;if(x<0||y<0||x>=m.w||y>=m.h){if(!lair)stamp('sea',i,j,0,C_SEA);continue}
-        stamp(TART[m.t[y*m.w+x]],i,j,0,TCOL[m.t[y*m.w+x]]);
+        const x=ox+i,y=oy+j;const wv=((y&1?wob:TS*64-wob)+(y&1?0:TS>>1))%TS;if(x<0||y<0||x>=m.w||y>=m.h){if(!lair)stamp('sea',i,j,0,C_SEA,wv);continue}
+        const tk=m.t[y*m.w+x];stamp(TART[tk],i,j,0,TCOL[tk],tk===0?wv:0);
         if(!lair){const k=world.smap[y*WN+x];if(k>=0){const s=world.sites[k];stamp(s.t==='beacon'&&(S.adv?S.lit[S.isle]:mode==='won')?'lit':s.t,i,j,1,SCOL[s.t]);if(DN()[k]&&s.t!=='beacon')stamp('done',i,j,1,SCOL[s.t])}}
       }
       if(!lair&&S.job&&S.job.k==='search'&&!S.job.got&&S.job.isle===S.isle){const i=S.job.x-ox,j=S.job.y-oy;if(i>=0&&j>=0&&i<COLS&&j<ROWS)stamp('chest',i,j,1,C_CHEST)}
-      for(const mo of m.mons){const i=mo.x-ox,j=mo.y-oy;if(i>=0&&j>=0&&i<COLS&&j<ROWS)stamp(mo.k,i,j,1,mo.boss?C_BOSS:C_MON)}
+      for(const mo of m.mons){const i=mo.x-ox,j=mo.y-oy;if(i>=0&&j>=0&&i<COLS&&j<ROWS)stamp(mo.k,i,j,1,mo.boss?C_BOSS:C_MON,0,((wob>>1)+mo.x+mo.y)&1?bobOf(mo.k):0)}
       if(mode!=='dead'){const i=S.x-ox,j=S.y-oy;if(i>=0&&j>=0&&i<COLS&&j<ROWS)stamp('you',i,j,1,C_YOU)}
     }
   }
   PALX[1]=HUES[hueI];const p=img.data;for(let i=0;i<FW*FH;i++){const o=i*4,c=PALX[buf[i]];p[o]=c[0];p[o+1]=c[1];p[o+2]=c[2];p[o+3]=255}
   ctx.putImageData(img,0,0);
-  drawStatus();ui();
 }
+/* a slow clock for the water and the creatures; off where the reader asks for less motion */
+if(window.matchMedia&&!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(mode==='play'&&S&&!showMap&&!document.hidden){wob++;paint()}},700);
 function show(rows){
   const m=$('msg');if(!rows){m.style.display='none';return}
   m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}
@@ -639,9 +645,10 @@ function ui(){
   if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className='new';e.textContent=lines[logN];lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
   const pad=$('pad');pad.textContent='';pads=[];
   const btn=(t,f,keys,dis,hot)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e)};
-  const fresh=()=>{if(mode==='play'&&Date.now()>sure){sure=Date.now()+3000;render();setTimeout(()=>render(),3100)}else{sure=0;newGame()}};
-  if(mode==='title'){btn('NEW ISLAND',newGame,['n','Enter']);btn('CONTINUE',hasSave()?loadGame:null,['c']);btn(adv?'ADVANCED':'CLASSIC',()=>{adv=!adv;try{localStorage.setItem('skerry.adv',adv?1:0)}catch(e){}sfx('step');log(adv?'ADVANCED: a second island and beacon reached by boat, lairs with several floors, and town jobs.':'CLASSIC: one island, three lairs, one beacon.');render()},['v']);return}
-  if(mode==='dead'||mode==='won'){btn('NEW ISLAND',newGame,['n','Enter'],false,true);btn('·',null);btn('·',null);return}
+  const modeBtn=()=>btn(adv?'MODE: ADVANCED':'MODE: CLASSIC',()=>{adv=!adv;try{localStorage.setItem('skerry.adv',adv?1:0)}catch(e){}sfx('step');log(adv?'ADVANCED: a second island and beacon reached by boat, lairs with several floors, and town jobs.':'CLASSIC: one island, three lairs, one beacon.');render()},['v']);
+  const fresh=()=>{if(mode==='play'&&Date.now()>sure){sure=Date.now()+3000;render();setTimeout(()=>render(),3100)}else if(mode==='play'){sure=0;if(!lair)save();S=null;lair=null;menu=null;showMap=false;mode='title';show([['SKERRY','big'],['Pick the mode, then NEW ISLAND.'],['CONTINUE returns to the island you left.']]);log('Back at the start. MODE switches between CLASSIC and ADVANCED.');render()}else{sure=0;newGame()}};
+  if(mode==='title'){btn('NEW ISLAND',newGame,['n','Enter']);btn('CONTINUE',hasSave()?loadGame:null,['c']);modeBtn();return}
+  if(mode==='dead'||mode==='won'){btn('NEW ISLAND',newGame,['n','Enter'],false,true);btn('·',null);modeBtn();return}
   if(menu){menu.forEach((m,i)=>btn(m.t,m.f,m.hot?['Escape','l']:[String(i+1)],m.dis,m.hot));return}
   const k=siteHere(),s=k>=0?world.sites[k]:null,lt=lair?lair.t[S.y*lair.w+S.x]:-1,onExit=lt===EXIT||lt===UP||lt===DOWN;
   btn(`POTION ${S.pot}`,potion,['p'],!S.pot);btn('▲',()=>move(0,-1),['ArrowUp','w']);btn(showMap?'VIEW':'MAP',lair?null:()=>{showMap=!showMap;render()},['m']);
