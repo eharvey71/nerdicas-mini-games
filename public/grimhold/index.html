@@ -209,9 +209,10 @@ body.ph.wave #hint{height:calc(2.6em + 8px);min-height:0}
       <li>RATS, 10 gold: 6 health, bite for 1.</li>
       <li>SKELETON, 20 gold: 12 health, hits for 3.</li>
       <li>OGRE, 45 gold: 30 health, hits two heroes for 5 each.</li>
-      <li>IMP, 30 gold: 4 health, burns one hero within 3 squares for 2. Armor does not stop fire.</li>
+      <li>IMP, 30 gold: 4 health, burns one hero it can see within 3 squares for 2, every beat. Armor does not stop fire.</li>
+      <li>Seeing means a straight line along a passage, up to 3 squares, with no rock and no standing door in between. The same rule holds for imps and for mages. A corner hides whatever is behind it.</li>
       <li>A monster strikes the weakest hero it can reach, once each beat. Rats, skeletons and ogres reach the squares next to them.</li>
-      <li>Heroes only fight a monster that stands on their road. An imp in a side passage is safe from swords, but not from mages.</li>
+      <li>Heroes only fight a monster that stands on their road. An imp at the end of a side passage is safe from swords, and from mages too unless one stands in line with it.</li>
     </ul>
     <h2>YOUR TRAPS (YELLOW)</h2>
     <ul>
@@ -225,7 +226,7 @@ body.ph.wave #hint{height:calc(2.6em + 8px);min-height:0}
       <li>FIGHTER: 10 health, hits for 2. Bounty 8.</li>
       <li>KNIGHT: 15 health, hits for 2, armor takes 1 off every monster's blow. Bounty 14.</li>
       <li>THIEF: 7 health, hits for 1, moves twice a beat, steps over every trap unharmed, slips through doors, and carries off 30 gold. Bounty 10.</li>
-      <li>MAGE: 6 health, hits any monster within 3 squares for 3. Bounty 12.</li>
+      <li>MAGE: 6 health and 4 spells a wave. Each spell hits a monster the mage can see within 3 squares for 3. With no spells left it fights up close for 1. Its card shows the spells left. Bounty 12.</li>
       <li>PRIEST: 8 health, heals the worst-hurt hero within 2 squares for 2 each beat. Bounty 12.</li>
       <li>CHAMPION: 40 health, hits for 4, armored. Comes with the last wave. Bounty 40.</li>
       <li>Heroes grow a little tougher each wave. Every hero who escapes with gold adds one fighter to the next wave.</li>
@@ -235,7 +236,7 @@ body.ph.wave #hint{height:calc(2.6em + 8px);min-height:0}
       <li>A hero who finds the hoard empty turns back and leaves with nothing. That costs you no gold and brings no extra fighter.</li>
       <li>If the hoard is empty when a wave ends, you lose. Survive all eight and you win.</li>
       <li>Score: gold in the hoard plus gold in your purse, times 1 for APPRENTICE, 2 for KEEPER, 3 for TYRANT. The best for each rank is kept.</li>
-      <li>APPRENTICE starts with 200 gold and much weaker heroes. KEEPER starts with 135. TYRANT starts with 110 and much tougher heroes.</li>
+      <li>APPRENTICE starts with 200 gold and much weaker heroes. KEEPER starts with 125 and somewhat tougher heroes. TYRANT starts with 100 and much tougher heroes.</li>
       <li>The dungeon is saved between waves. CONTINUE on the title screen picks it up.</li>
     </ul>
   </details>
@@ -298,7 +299,7 @@ const ITEMS={
   rats:{n:'RATS',c:10,mon:1,hp:6,atk:1,d:'6 health, bite for 1. A cheap way to block a passage. They cannot hurt a knight.'},
   skel:{n:'SKELETON',c:20,mon:1,hp:12,atk:3,d:'12 health, hits for 3. A solid blocker.'},
   ogre:{n:'OGRE',c:45,mon:1,hp:30,atk:5,hits:2,d:'30 health, hits two heroes at once for 5.'},
-  imp:{n:'IMP',c:30,mon:1,hp:4,atk:2,range:3,d:'4 health. Burns any hero within 3 squares for 2. Hide it in a side passage: swords only reach what blocks the road, but mages reach it.'},
+  imp:{n:'IMP',c:30,mon:1,hp:4,atk:2,range:3,d:'4 health. Burns any hero it can see in a straight line within 3 squares for 2. Put it at the end of a side passage that looks onto the road: swords cannot reach it there.'},
   spike:{n:'SPIKES',c:10,trap:1,dmg:2,d:'2 damage to every hero who steps on them.'},
   vent:{n:'FIRE VENT',c:25,trap:1,dmg:3,d:'3 damage on every second beat to everyone standing on it. Best where heroes queue.'},
   snare:{n:'SNARE',c:15,trap:1,hold:3,d:'Holds each hero for 3 beats, once. Good in front of a vent or inside an imp\'s reach.'},
@@ -309,13 +310,13 @@ const HEROES={
   F:{n:'FIGHTER',hp:10,atk:2,b:8},
   K:{n:'KNIGHT',hp:15,atk:2,armor:1,b:14},
   T:{n:'THIEF',hp:7,atk:1,speed:2,take:30,b:10},
-  M:{n:'MAGE',hp:6,atk:3,range:3,b:12},
+  M:{n:'MAGE',hp:6,atk:3,range:3,spells:4,melee:1,b:12},
   P:{n:'PRIEST',hp:8,atk:1,heal:2,b:12},
   C:{n:'CHAMPION',hp:40,atk:4,armor:1,b:40}
 };
-const HD={F:'FIGHTER: a plain sword arm. Hits for 2.',K:'KNIGHT: armored, so every monster blow does 1 less, and rats cannot hurt one. Hits for 2.',T:'THIEF: twice as fast, ignores traps and doors, and carries off 30 gold. Only a monster stops one.',M:'MAGE: frail, but strikes any monster within 3 squares for 3, even an imp in a side passage.',P:'PRIEST: heals the worst-hurt hero within 2 squares for 2 every beat. Kill it first.',C:'CHAMPION: very tough, armored, hits for 4. Comes with the last wave.'};for(const k in HD)HEROES[k].d=HD[k];
+const HD={F:'FIGHTER: a plain sword arm. Hits for 2.',K:'KNIGHT: armored, so every monster blow does 1 less, and rats cannot hurt one. Hits for 2.',T:'THIEF: twice as fast, ignores traps and doors, and carries off 30 gold. Only a monster stops one.',M:'MAGE: frail, with 4 spells a wave. Each hits a monster it can see in a straight line within 3 squares for 3. Out of spells, it pokes with a staff for 1. Corners and doors hide your monsters.',P:'PRIEST: heals the worst-hurt hero within 2 squares for 2 every beat. Kill it first.',C:'CHAMPION: very tough, armored, hits for 4. Comes with the last wave.'};for(const k in HD)HEROES[k].d=HD[k];
 const WAVES=['FF','FFT','FFK','MFKFT','KKMTF','PKKMTF','PKKMMTF','PKKMMTFC'];
-const RANKS=[{n:'APPRENTICE',gold:200,hp:.6,mult:1},{n:'KEEPER',gold:135,hp:1.05,mult:2},{n:'TYRANT',gold:110,hp:1.3,mult:3}];
+const RANKS=[{n:'APPRENTICE',gold:200,hp:.6,mult:1},{n:'KEEPER',gold:125,hp:1.15,mult:2},{n:'TYRANT',gold:100,hp:1.4,mult:3}];
 let TAKE=20,STIPEND=15,BOLT=6,GROW=.04,LOOPS=7,MINLEN=14,FEAR=1.2,CALM=.55;
 
 const HV={F:'swings at',K:'strikes',T:'stabs',M:'casts at',P:'smites',C:'cleaves'},MV={rats:'bite',skel:'hits',ogre:'smashes',imp:'burns'};
@@ -349,6 +350,9 @@ function field(target,w){   // cost to reach the target from every square; w giv
   const d=new Array(N).fill(1e9),q=[target];d[target]=0;
   while(q.length){let bi=0;for(let i=1;i<q.length;i++)if(d[q[i]]<d[q[bi]])bi=i;const c=q.splice(bi,1)[0];for(const n of nbrs(c)){const nd=d[c]+(w?w[n]:1);if(nd<d[n]-1e-9){d[n]=nd;if(!q.includes(n))q.push(n)}}}
   return d}
+/* line of sight: a straight run of open squares, no further than r, with no rock and no standing door in between */
+function los(a,b,r){if(a===b)return 0;const ax=a%GW,ay=(a/GW)|0,bx=b%GW,by=(b/GW)|0;if(ax!==bx&&ay!==by)return 0;const n=Math.abs(ax-bx)+Math.abs(ay-by);if(n>r)return 0;const st=ax===bx?(by>ay?GW:-GW):(bx>ax?1:-1);
+  for(let c=a+st;c!==b;c+=st){if(!S.open[c])return 0;const t=S.things[c];if(t&&t.k==='door'&&t.hp>0)return 0}return n}
 function near(pos,r){const d={},q=[pos];d[pos]=0;for(let h=0;h<q.length;h++){const c=q[h];if(d[c]>=r)continue;for(const n of nbrs(c))if(!(n in d)){d[n]=d[c]+1;q.push(n)}}return d}
 /* each hero's own taste in roads, plus a dread of the squares where earlier bands died */
 function taste(){const w=[],f=S.fear;for(let i=0;i<N;i++)w.push(1+Math.random()*.5+(f?Math.min(5,FEAR*f[i]):0));return w}
@@ -382,31 +386,32 @@ function startWave(){if(S.phase!=='build')return;S.phase='wave';S.tick=0;S.queue
   for(const i in S.things)S.things[i].fresh=0;
   say(`Wave ${S.wave+1} of ${WAVES.length}: ${count(waveList(S.wave))}.`,'gold');sfx('wave');after()}
 function spawn(t){const H=HEROES[t],hp=Math.max(1,Math.round(H.hp*RANKS[S.rank].hp*(1+GROW*S.wave))),w=taste();
-  S.heroes.push({t,hp,mhp:hp,pos:ENT,carry:0,back:0,snare:0,sn:{},dH:field(HOARD,w),dE:field(ENT,w),id:S.heroes.length,no:S.heroes.filter(h=>h.t===t).length+1,act:'coming in',dealt:0,gave:0,got:0,fate:''})}
+  S.heroes.push({t,hp,mhp:hp,pos:ENT,carry:0,back:0,snare:0,sn:{},dH:field(HOARD,w),dE:field(ENT,w),id:S.heroes.length,no:S.heroes.filter(h=>h.t===t).length+1,act:'coming in',sp:H.spells||0,dealt:0,gave:0,got:0,fate:''})}
 const liveH=()=>S.heroes.filter(h=>!h.dead&&!h.gone);
 const monAt=i=>{const t=S.things[i];return t&&ITEMS[t.k].mon&&t.hp>0?t:null};
 function hurtHero(h,d,why){if(h.dead||h.gone||d<=0)return;h.hp-=d;pop(h.pos,'\u2212'+d,'hero',h.id);if(h.hp<=0){h.dead=1;if(S.fear){S.fear[h.pos]+=1;S.died=(S.died||0)+1}h.fate=(h.carry?`carrying ${h.carry}, `:'')+`died ${why}`;const H=HEROES[h.t];S.purse+=H.b;S.kills++;if(h.carry){S.hoard+=h.carry;say(`The ${H.n} dies ${why} and drops ${h.carry} gold back on the hoard. +${H.b} bounty.`,'good')}else say(`The ${H.n} dies ${why}. +${H.b} bounty.`,'good');h.carry=0;sfx('kill')}}
 function heroAct(h){const H=HEROES[h.t];
   if(h.pos===HOARD&&!h.back){const take=Math.min(H.take||TAKE,S.hoard);S.hoard-=take;h.carry=take;h.back=1;h.act=take?'filling a sack':'finds the hoard empty';if(take){say(`The ${H.n} fills a sack: ${take} gold. Kill them before they get out.`,'bad');sfx('steal')}else say(`The ${H.n} finds the hoard already empty and turns back.`,'');return}
   if(h.back&&h.pos===ENT){h.gone=1;h.fate=h.carry?`escaped with ${h.carry} gold`:'left empty-handed';if(h.carry){S.lost+=h.carry;S.esc++;S.wv.out++;S.wv.gold+=h.carry;say(`The ${H.n} escapes with ${h.carry} gold. Word will spread: one more fighter next wave.`,'bad');sfx('esc')}else{S.wv.empty++;say(`The ${H.n} leaves empty-handed.`,'')}return}
-  if(H.range){const d=near(h.pos,H.range);let b=-1;for(const i in d)if(monAt(+i)&&(b<0||d[i]<d[b]))b=+i;if(b>=0){note(h,'m'+b,`The MAGE casts at your ${ITEMS[S.things[b].k].n} from ${d[b]} square${d[b]>1?'s':''} away.`);strike(h,b,H.atk,1);return}}
+  if(H.range&&h.sp>0){let b=-1,bd=99;for(const i in S.things){if(!monAt(+i))continue;const d=los(h.pos,+i,H.range);if(d&&d<bd){bd=d;b=+i}}
+    if(b>=0){note(h,'m'+b,`The MAGE casts at your ${ITEMS[S.things[b].k].n} from ${bd} square${bd>1?'s':''} away.`);h.sp--;strike(h,b,H.atk,1);h.act+=h.sp?` (${h.sp} spell${h.sp>1?'s':''} left)`:' (last spell)';if(!h.sp)say(`${lab(h)} is out of spells and must fight with a staff.`,'good');return}}
   const f=h.back?h.dE:h.dH;let nx=-1;for(const n of nbrs(h.pos))if(nx<0||f[n]<f[nx])nx=n;if(nx<0)return;
   const t=S.things[nx];
-  if(t&&((ITEMS[t.k].mon&&t.hp>0)||(t.k==='door'&&t.hp>0&&h.t!=='T'))){if((t.att||0)<2){t.att=(t.att||0)+1;note(h,'a'+nx,t.k==='door'?`The ${H.n} starts breaking down the door.`:`The ${H.n} attacks your ${ITEMS[t.k].n}.`);strike(h,nx,H.atk,0)}else h.act='waiting for room to fight';return}
+  if(t&&((ITEMS[t.k].mon&&t.hp>0)||(t.k==='door'&&t.hp>0&&h.t!=='T'))){if((t.att||0)<2){t.att=(t.att||0)+1;note(h,'a'+nx,t.k==='door'?`The ${H.n} starts breaking down the door.`:`The ${H.n} attacks your ${ITEMS[t.k].n}.`);strike(h,nx,H.range?(H.melee||1):H.atk,0)}else h.act='waiting for room to fight';return}
   h.pos=nx;h.act=h.back?(h.carry?`carrying ${h.carry} gold out`:'walking out'):'walking in';if(t&&t.k==='door'&&t.hp>0&&h.t==='T')note(h,'d'+nx,'The THIEF picks the lock and slips through the door.');
   if(t&&ITEMS[t.k].trap&&!t.off){const I=ITEMS[t.k];
     if(h.t==='T'){note(h,'t'+nx,`The THIEF steps over the ${I.n}.`);return}
     if(t.k==='spike'){fx.push({a:nx,b:nx,c:'trap'});tell(`SPIKES stab ${H.n} (${I.dmg}).`);hurtHero(h,I.dmg,'on the spikes');sfx('trap')}
     else if(t.k==='snare'&&!h.sn[nx]){h.sn[nx]=1;h.snare=I.hold;h.act='caught in a snare';fx.push({a:nx,b:nx,c:'trap'});say(`The ${H.n} is caught in the snare.`,'')}}}
 function note(h,key,text){if(!h.said)h.said={};if(h.said[key])return;h.said[key]=1;say(text,'')}
-function strike(h,i,dmg,ranged){const t=S.things[i],I=ITEMS[t.k];fx.push({a:h.pos,b:i,c:'hero'});tell(`${HEROES[h.t].n} ${I.mon?HV[h.t]:'batters'} ${I.n} (${dmg}).`);t.hp-=dmg;h.dealt+=dmg;h.act=`${I.mon?HV[h.t]:'batters'} ${I.n}`;pop(i,'\u2212'+dmg,I.mon?'mon':'door');sfx('hit');
+function strike(h,i,dmg,ranged){const t=S.things[i],I=ITEMS[t.k];fx.push({a:h.pos,b:i,c:'hero'});tell(`${HEROES[h.t].n} ${I.mon?(h.t==='M'&&!ranged?'pokes':HV[h.t]):'batters'} ${I.n} (${dmg}).`);t.hp-=dmg;h.dealt+=dmg;h.act=`${I.mon?(h.t==='M'&&!ranged?'pokes':HV[h.t]):'batters'} ${I.n}`;pop(i,'\u2212'+dmg,I.mon?'mon':'door');sfx('hit');
   if(t.hp<=0){t.hp=0;if(I.mon){say(`The ${HEROES[h.t].n} kills your ${I.n}.`,'bad');sfx('mdie')}else say('The door is broken down.','bad')}}
 function step(){
   if(!S||S.phase!=='wave')return;S.tick++;fx=[];beat=[];for(const i in S.things)S.things[i].att=0;
   if(S.queue.length&&S.tick%2===1)spawn(S.queue.shift());
   for(const h of S.heroes){if(h.dead||h.gone)continue;if(h.snare>0){h.snare--;h.act='caught in a snare';continue}const n=HEROES[h.t].speed||1;for(let a=0;a<n&&!h.dead&&!h.gone&&h.snare<=0;a++)heroAct(h)}
   /* your monsters answer */
-  for(const i in S.things){const t=S.things[i],I=ITEMS[t.k];if(!I.mon||t.hp<=0)continue;const d=near(+i,I.range||1),c=liveH().filter(h=>h.pos in d).sort((a,b)=>a.hp-b.hp).slice(0,I.hits||1);
+  for(const i in S.things){const t=S.things[i],I=ITEMS[t.k];if(!I.mon||t.hp<=0)continue;const d=I.range?null:near(+i,1),c=liveH().filter(h=>I.range?los(+i,h.pos,I.range)>0:h.pos in d).sort((a,b)=>a.hp-b.hp).slice(0,I.hits||1);
     for(const h of c){const dm=Math.max(0,I.atk-(I.range?0:(HEROES[h.t].armor||0)));fx.push({a:+i,b:h.pos,c:'mon'});tell(`${I.n} ${MV[t.k]} ${HEROES[h.t].n} (${dm}).`);hurtHero(h,dm,`to your ${I.n}`)}}
   /* vents, then the priests */
   if(S.tick%2===0)for(const i in S.things){const t=S.things[i];if(t.k!=='vent'||t.off)continue;const c=liveH().filter(h=>h.pos===+i&&h.t!=='T');if(c.length){fx.push({a:+i,b:+i,c:'trap'});sfx('trap');for(const h of c)if(h.t!=='T'){tell(`FIRE VENT burns ${HEROES[h.t].n} (${ITEMS.vent.dmg}).`);hurtHero(h,ITEMS.vent.dmg,'in the fire')}}}
