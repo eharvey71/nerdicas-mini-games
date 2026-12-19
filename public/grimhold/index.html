@@ -310,7 +310,7 @@ const HEROES={
   C:{n:'CHAMPION',hp:40,atk:4,armor:1,b:40}
 };
 const HD={F:'FIGHTER: a plain sword arm. Hits for 2.',K:'KNIGHT: armored, so every monster blow does 1 less, and rats cannot hurt one. Hits for 2.',T:'THIEF: twice as fast, ignores traps and doors, and carries off 30 gold. Only a monster stops one.',M:'MAGE: frail, but strikes any monster within 3 squares for 3, even an imp in a side passage.',P:'PRIEST: heals the worst-hurt hero within 2 squares for 2 every beat. Kill it first.',C:'CHAMPION: very tough, armored, hits for 4. Comes with the last wave.'};for(const k in HD)HEROES[k].d=HD[k];
-const WAVES=['FF','FFT','FKFT','MFKFT','KKMTF','PKKMTF','PKKMMTF','PKKMMTFC'];
+const WAVES=['FF','FFT','FFK','MFKFT','KKMTF','PKKMTF','PKKMMTF','PKKMMTFC'];
 const RANKS=[{n:'APPRENTICE',gold:200,hp:.6,mult:1},{n:'KEEPER',gold:135,hp:1.05,mult:2},{n:'TYRANT',gold:110,hp:1.3,mult:3}];
 let TAKE=20,STIPEND=15,BOLT=6,GROW=.04,LOOPS=7,MINLEN=14,FEAR=1.2,CALM=.55;
 
@@ -353,7 +353,7 @@ function waveList(w){return S.waves[w]+'F'.repeat(S.extra||0)}
 function newGame(){
   const R=RANKS[rank];S={rank,wave:0,purse:R.gold,hoard:100,open:null,things:{},fear:new Array(N).fill(0),waves:[],extra:0,phase:'build',heroes:[],queue:[],tick:0,bolt:1,kills:0,lost:0,over:null};
   gen();
-  S.waves=WAVES.map((s,w)=>{if(w<2)return s;const pool='FT'+(w>=2?'K':'')+(w>=3?'M':'')+(w>=5?'P':''),a=s.split(''),c=a.map((x,i)=>x==='C'?-1:i).filter(i=>i>=0);a[c[ri(c.length)]]=pool[ri(pool.length)];return a.join('')});
+  S.waves=WAVES.map((s,w)=>{if(w<3)return s;const pool='FT'+(w>=2?'K':'')+(w>=3?'M':'')+(w>=5?'P':''),a=s.split(''),c=a.map((x,i)=>x==='C'?-1:i).filter(i=>i>=0);a[c[ri(c.length)]]=pool[ri(pool.length)];return a.join('')});
   mode='play';lines=[];logN=-1;sel='';paused=false;armed=false;fx=[];roads();
   say('You keep this dungeon, and the hoard at the bottom of it. Word has got out. Eight bands of heroes are coming for the gold.','gold');
   say('Spend your purse on monsters and traps along the passages, then START WAVE. The dots show the roads heroes are likely to take; they change when heroes die.','');
