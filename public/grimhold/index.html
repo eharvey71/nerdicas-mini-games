@@ -112,9 +112,13 @@ canvas{touch-action:manipulation;width:auto}
 #party.rep .pr{grid-template-columns:82px 1fr 44px 58px}#party.rep .pa{white-space:normal}#party .hdr{font-size:10px;letter-spacing:.04em;opacity:.8}
 #party .dead2 .pa{color:var(--fuel)}#party .gone2 .pa{color:var(--hp)}
 #top,#menu,#go:empty{display:none}
-#go{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#go{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 #go button{font:inherit;font-size:13px;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:8px 2px;min-height:42px}
-#go button.hot{background:var(--fg);color:var(--bg)}#go button:disabled{border-style:dotted;opacity:.35}#go .s2{grid-column:span 2}
+#go button.hot{background:var(--fg);color:var(--bg)}#go .logb.alert{border-color:var(--hp);color:var(--hp);animation:lp 1.8s ease-in-out infinite}
+@keyframes lp{0%,100%{background:var(--bg)}50%{background:rgba(255,120,120,.28)}}
+@media (prefers-reduced-motion:reduce){#go .logb.alert{animation:none;background:rgba(255,120,120,.2)}}
+#sheet .sl .fresh{border-left:3px solid var(--hp);padding-left:6px}
+#go button:disabled{border-style:dotted;opacity:.35}#go .s2{grid-column:span 2}
 .rep .pr{display:grid;grid-template-columns:82px 1fr 44px 58px;gap:0 6px;align-items:center}.rep .pn{color:var(--hp)}.rep .hdr{font-size:10px;letter-spacing:.04em;opacity:.8}.rep .dead2 .pa{color:var(--fuel)}.rep .gone2 .pa{color:var(--hp)}
 #sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:auto;padding:14px 14px 40px;font-size:13px;line-height:1.5;font-weight:700}
 #sheet[hidden]{display:none}
@@ -178,7 +182,7 @@ body.ph.wave #hint{height:calc(2.6em + 8px);min-height:0}
     <li>You are the dungeon. Heroes come in at the top (the red arrow) and walk to the hoard (the gold chest). Keep the gold through eight waves.</li>
     <li>Before each wave, pick a monster or trap below and tap a passage to place it. The status line shows who is coming next.</li>
     <li>The dots show the roads heroes are likely to take. Bigger dots mean busier. A small red cross marks a square where a hero died: the next band avoids those, so the dots move.</li>
-    <li>On a phone: the tiles are your eight things to build, with their price. The row of red figures is the next band; tap one to read what it does. MENU holds the log, the last wave report, sound and rules.</li>
+    <li>On a phone: the tiles are your eight things to build, with their price. The row of red figures is the next band; tap one to read what it does. The LOG button turns red and pulses, with a count, when something you should read has happened: gold taken, a monster killed, heroes changing roads. Lines you have not read yet are marked. MENU holds the last wave report, sound and rules.</li>
     <li>Heroes must kill a monster to get past it, and only two can fight it at once.</li>
     <li>Thieves are fast, ignore traps and doors, and take more gold. Only a monster stops one.</li>
     <li>A hero who reaches the hoard takes 20 gold and walks back out. Kill them on the way and the gold returns.</li>
@@ -320,7 +324,9 @@ let beat=[];const tell=s=>beat.push(s);
 let pops=[],repHide=false;const pop=(pos,txt,c,id)=>{if(!FAST)pops.push({pos,txt,c,dx:id===undefined?0:(id%3)-1,t0:Date.now()})};
 const lab=h=>HEROES[h.t].n+((S.cnt&&S.cnt[h.t]>1)?' '+h.no:'');
 let S=null,FAST=false,mode='title',rank=1,lines=[],logN=-1,sel='',paused=false,quick=false,armed=false,fx=[],traffic=null;
-function say(t,c){lines.push([t,c||'']);if(lines.length>200){lines.splice(0,60);logN=-1}}
+let seenN=0;   // how much of the log has been read on a phone, where it sits behind a button
+function say(t,c){lines.push([t,c||'']);if(lines.length>200){lines.splice(0,60);logN=-1;seenN=Math.max(0,seenN-60)}
+  if(S&&S.phase==='build'&&!c&&typeof info!=='undefined')info=t}   // plain replies while building also show under the map
 const isOpen=i=>S.open[i]===1,nbrs=i=>{const x=i%GW,y=(i/GW)|0,o=[];for(const [dx,dy] of DIRS){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<GW&&b<GH&&S.open[ix(a,b)])o.push(ix(a,b))}return o};
 
 /* ---------- a new dungeon ---------- */
@@ -512,7 +518,7 @@ function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textConten
 function pic(kind,isHero,px,col){const c=document.createElement('canvas'),d=Math.min(3,window.devicePixelRatio||1);c.width=c.height=Math.round(px*d);c.style.width=c.style.height=px+'px';const g=c.getContext('2d');if(!g)return c;
   const keep=ctx,kc=C;ctx=g;C=px;g.setTransform(d,0,0,d,0,0);g.lineCap='round';g.lineJoin='round';g.lineWidth=Math.max(1.5,px*.06);g.strokeStyle=col;if(isHero)hero(kind,px/2,px*.52,px*.36);else icon(kind,px/2,px/2,px*.34);ctx=keep;C=kc;return c}
 const kcol=k=>ITEMS[k].mon?COL.mon:k==='door'?COL.door:COL.trap;
-let sheet='',info='',sure=0,speed=1,pads=[];
+let logFrom=-1,sheet='',info='',sure=0,speed=1,pads=[];
 const title=()=>{mode='title';S=null;sheet='';show([['GRIMHOLD','big'],['Eight bands of heroes. One hoard.']]);refresh()};
 function reportRows(el){const head=mk('div','pr hdr');for(const s of ['HERO','WHAT BECAME OF THEM','DEALT','HEALING'])head.appendChild(mk('span','',s));el.appendChild(head);
   for(const r of S.report.rows){const e=mk('div','pr'+(r.dead?' dead2':' gone2'));e.appendChild(mk('span','pn',r.n));e.appendChild(mk('span','pa',r.fate));e.appendChild(mk('span','',r.dealt||'\u2013'));e.appendChild(mk('span','',r.gave?`gave ${r.gave}`:r.got?`got ${r.got}`:'\u2013'));el.appendChild(e)}}
@@ -559,17 +565,19 @@ function drawPad(){const pad=$('pad'),go=$('go');pad.textContent='';go.textConte
     btn(pad,'RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('grimhold.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn(pad,'NEW DUNGEON',newGame,['n','Enter'],true);
     btn(pad,'CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('grimhold.save'));if(!S.fear)S.fear=new Array(N).fill(0);rank=S.rank;mode='play';lines=[];logN=-1;sel='';fx=[];repHide=true;roads();say(`You return to your dungeon before wave ${S.wave+1}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('grimhold.save');refresh()}}:null,['c']);return}
   if(S.phase==='over'){btn(pad,'NEW DUNGEON',title,['n','Enter'],true,3);return}
-  const wavePad=par=>{btn(par,armed?(ph?'PICK A HERO':'BOLT: PICK A HERO'):`BOLT (${S.bolt})`,S.bolt>0?()=>{armed=!armed;sfx('sel');refresh()}:null,['b'],armed);btn(par,(ph?'':'SPEED: ')+['SLOW','NORMAL','FAST'][speed],()=>{speed=(speed+1)%3;try{localStorage.setItem('grimhold.speed',speed)}catch(e){}sfx('sel');refresh()},['f']);btn(par,paused?'RESUME':'PAUSE',()=>{paused=!paused;sfx('sel');refresh()},['p',' '])};
-  if(S.phase==='wave'){wavePad(ph?go:pad);return}
+  const wavePad=par=>{btn(par,armed?(ph?'PICK ONE':'BOLT: PICK A HERO'):`BOLT (${S.bolt})`,S.bolt>0?()=>{armed=!armed;sfx('sel');refresh()}:null,['b'],armed);btn(par,(ph?'':'SPEED: ')+['SLOW','NORMAL','FAST'][speed],()=>{speed=(speed+1)%3;try{localStorage.setItem('grimhold.speed',speed)}catch(e){}sfx('sel');refresh()},['f']);btn(par,paused?'RESUME':'PAUSE',()=>{paused=!paused;sfx('sel');refresh()},['p',' '])};
+  const logBtn=()=>{const n=lines.slice(seenN).filter(l=>l[1]==='bad').length,e=btn(go,n?`LOG ${n}`:'LOG',()=>{sheet='log';refresh()},['l']);e.classList.add('logb');if(n)e.classList.add('alert');e.setAttribute('aria-label',n?`Log, ${n} new things to read`:'Log')};
+  if(S.phase==='wave'){wavePad(ph?go:pad);if(ph)logBtn();return}
   const pick=k=>()=>{sel=sel===k?'':k;info='';sfx('sel');refresh()};
   if(ph){pad.className='tiles';
     KEYS.forEach((k,i)=>{const I=ITEMS[k],e=btn(pad,'',pick(k),[String(i+1)],sel===k);e.classList.add('tile');e.classList.toggle('poor',S.purse<I.c);e.setAttribute('aria-label',`${I.n}, ${I.c} gold`);e.appendChild(pic(k,false,30,kcol(k)));e.appendChild(mk('span','',String(I.c)))});
-    btn(go,`START WAVE ${S.wave+1}`,startWave,['Enter'],!sel,2);btn(go,'REMOVE',pick('remove'),['r'],sel==='remove');return}
+    btn(go,`START WAVE ${S.wave+1}`,startWave,['Enter'],!sel,2);btn(go,'REMOVE',pick('remove'),['r'],sel==='remove');logBtn();return}
   KEYS.forEach((k,i)=>{const I=ITEMS[k];btn(pad,`${I.n} ${I.c}`,pick(k),[String(i+1)],sel===k).classList.toggle('poor',S.purse<I.c)});
   btn(pad,'REMOVE',pick('remove'),['r'],sel==='remove');
   btn(pad,`START WAVE ${S.wave+1}`,startWave,['Enter'],!sel,2);quit(pad)}
 /* phone only: the menu, the log and the wave report open as a sheet over everything */
 function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet||!PH()){el.hidden=true;sheet=PH()?sheet:'';return}el.hidden=false;
+  if(sheet!=='log')logFrom=-1;
   const close=()=>{if(sheet==='report')repHide=true;sheet='';refresh()};
   const hd=mk('div','sh',sheet==='menu'?'MENU':sheet==='log'?'LOG':`WAVE ${S&&S.report?S.report.wave:''} REPORT`);const x=mk('button','mini','CLOSE');x.type='button';x.onclick=close;hd.appendChild(x);el.appendChild(hd);
   const b=(t,f)=>{const e=mk('button','sb',t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e)};
@@ -578,7 +586,7 @@ function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet||!PH()){el.
     b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});
     b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
     if(S&&mode==='play'&&S.phase!=='over')b(Date.now()<sure?'SURE? TAP AGAIN TO QUIT':'QUIT THIS DUNGEON',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
-  else if(sheet==='log'){const box=mk('div','sl');for(const l of lines.slice(-120))box.appendChild(mk('div',l[1],l[0]));el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}
+  else if(sheet==='log'){const box=mk('div','sl'),from=Math.max(0,lines.length-120);if(logFrom<0)logFrom=seenN;seenN=lines.length;for(let k=from;k<lines.length;k++){const l=lines[k];box.appendChild(mk('div',l[1]+(k>=logFrom&&logFrom>0?' fresh':''),l[0]))}el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}
   else if(S&&S.report){const box=mk('div','rep');reportRows(box);el.appendChild(box);el.appendChild(mk('div','sn','Tap CLOSE to go on. The report stays in the MENU until the next wave starts.'))}
   else{sheet='';el.hidden=true}}
 function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('wave',!!S&&mode==='play'&&S.phase==='wave');b.classList.toggle('build',!!S&&mode==='play'&&S.phase==='build')}
