@@ -571,10 +571,10 @@ function drawPad(){const pad=$('pad'),go=$('go');pad.textContent='';go.textConte
   const pick=k=>()=>{sel=sel===k?'':k;info='';sfx('sel');refresh()};
   if(ph){pad.className='tiles';
     KEYS.forEach((k,i)=>{const I=ITEMS[k],e=btn(pad,'',pick(k),[String(i+1)],sel===k);e.classList.add('tile');e.classList.toggle('poor',S.purse<I.c);e.setAttribute('aria-label',`${I.n}, ${I.c} gold`);e.appendChild(pic(k,false,30,kcol(k)));e.appendChild(mk('span','',String(I.c)))});
-    btn(go,`START WAVE ${S.wave+1}`,startWave,['Enter'],!sel,2);btn(go,'REMOVE',pick('remove'),['r'],sel==='remove');logBtn();return}
+    btn(go,`START WAVE ${S.wave+1}`,startWave,['Enter'],true,2);btn(go,'REMOVE',pick('remove'),['r'],sel==='remove');logBtn();return}
   KEYS.forEach((k,i)=>{const I=ITEMS[k];btn(pad,`${I.n} ${I.c}`,pick(k),[String(i+1)],sel===k).classList.toggle('poor',S.purse<I.c)});
   btn(pad,'REMOVE',pick('remove'),['r'],sel==='remove');
-  btn(pad,`START WAVE ${S.wave+1}`,startWave,['Enter'],!sel,2);quit(pad)}
+  btn(pad,`START WAVE ${S.wave+1}`,startWave,['Enter'],true,2);quit(pad)}
 /* phone only: the menu, the log and the wave report open as a sheet over everything */
 function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet||!PH()){el.hidden=true;sheet=PH()?sheet:'';return}el.hidden=false;
   if(sheet!=='log')logFrom=-1;
