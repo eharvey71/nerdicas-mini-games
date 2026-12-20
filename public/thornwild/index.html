@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Thornwild</title>
+<meta name="description" content="Lost on foot in a wild country. Find water, find food, keep your bearings, and get out alive.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0;display:flex;justify-content:center}
+canvas{touch-action:none;width:auto;cursor:grab}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(5.2em + 8px);overflow:hidden;font-weight:700}
+#hint .hb{font-size:11px;letter-spacing:.03em}#hint .good{color:var(--fuel)}#hint .bad{color:var(--hp)}#hint .gold{color:var(--gold)}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}
+#pad.c1{grid-template-columns:1fr}#pad.c2{grid-template-columns:1fr 1fr}#pad.c3{grid-template-columns:repeat(3,1fr)}#pad.c5{grid-template-columns:repeat(5,1fr);gap:4px}
+#pad .logb.alert{border-color:var(--hp);color:var(--hp);animation:lp 1.8s ease-in-out infinite}
+@keyframes lp{0%,100%{background:var(--bg)}50%{background:rgba(255,120,120,.28)}}
+@media (prefers-reduced-motion:reduce){#pad .logb.alert{animation:none;background:rgba(255,120,120,.2)}}
+#log{height:9em}
+#stat{display:block;border:2px solid var(--fg);padding:4px 6px 5px;font-weight:700;font-variant-numeric:tabular-nums}#stat[hidden]{display:none}
+#stat .th{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+#stat .tr{display:flex;align-items:stretch;gap:5px;margin-top:3px}
+#stat .tn{width:44px;font-size:11px;letter-spacing:.04em;align-self:center}
+#stat .tg{display:grid;gap:2px;flex:1;min-width:0}
+#stat .tb{border:1px solid var(--c);color:var(--c);text-align:center;line-height:1.05;padding:2px 0 1px;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:30px}
+#stat .tb b{font-size:13px;font-weight:700}#stat .tb i{font-style:normal;font-size:10px;opacity:.9}
+#stat .tb.past{opacity:.35}#stat .tb.on{background:var(--c);color:#000;opacity:1}
+#stat .life{--c:var(--fuel)}#stat .water{--c:var(--you)}#stat .food{--c:#ffb86b}
+#stat .water .tb i,#stat .food .tb i{color:var(--hp)}#stat .tb.on i{color:#000}
+#stat .met .tn{text-decoration:underline}
+#top,#menu{display:none}
+#top .tl,#stat .tl{font-size:10px;letter-spacing:.05em;margin-right:4px}.tc.gold{color:var(--gold)}.tc.fuel{color:var(--fuel)}.tc.bad{color:var(--hp)}.tc.you{color:var(--you)}#top .tt,#stat .tt{letter-spacing:.3em}
+#sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:auto;padding:14px 14px 40px;font-size:13px;line-height:1.5;font-weight:700}
+#sheet[hidden]{display:none}
+#sheet .sh{display:flex;justify-content:space-between;align-items:center;letter-spacing:.1em;border-bottom:2px solid var(--fg);padding-bottom:8px;margin-bottom:10px;position:sticky;top:-14px;background:#000;padding-top:14px;margin-top:-14px}
+#sheet .sh .mini{font-size:13px;padding:8px 14px}
+#sheet .sb{display:block;width:100%;max-width:520px;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:13px 6px;margin:0 auto 8px}
+#sheet .sl{max-width:720px;margin:0 auto}#sheet .sl div{padding:1px 0}#sheet .sl .gold{color:var(--gold)}#sheet .sl .bad{color:var(--hp)}#sheet .sl .good{color:var(--fuel)}
+#sheet .sl .fresh{border-left:3px solid var(--hp);padding-left:6px}
+#sheet .sn{margin:12px auto 0;opacity:.8;font-size:12px;max-width:900px}
+#sheet canvas.whole{display:block;width:100%;max-width:900px;margin:0 auto;cursor:default}
+body.ph #app{padding:6px 8px 12px;gap:5px}
+body.ph h1,body.ph #tone,body.ph #snd,body.ph #log{display:none}
+body.ph #stat .tn{width:38px;font-size:10px}body.ph #stat .tb{min-height:28px}
+body.ph #menu{display:inline-block;padding:6px 10px}
+body.ph #top{display:flex;flex:1;min-width:0;gap:9px;align-items:baseline;justify-content:flex-start;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+body.ph #top .tl{font-size:9px;margin-right:3px}
+body.ph #hint{height:calc(5.2em + 8px)}
+body.ttl #hint{height:auto}
+#stat .met .tn{text-decoration:none}body.ph #stat .tn{width:46px}
+body.ph #pad button{min-height:42px;font-size:12px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}#stat .tb b{font-size:15px}#stat .tb i{font-size:11px}#stat .tb{min-height:36px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>THORNWILD</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="stat"></div>
+  <div id="hint"></div>
+  <div id="pad"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>You are on foot in the wilderness, on a map of hexes. Drag the map to slide it; pinch or ZOOM to change its size; CENTER finds you.</li>
+    <li>The card under the map is your Life Level Index. LIFE runs from A (strong) to K (nearly finished); the small number is how many moves you get at that level.</li>
+    <li>Every turn you need water and food. Water: walk through a river hex or a catch-basin (blue ring), or stand beside a lake. Food: walk through a hex marked with game (orange antlers).</li>
+    <li>Miss a need and its marker steps one box along the WATER or FOOD row. A red number in the box is the life levels you lose for landing there. Meet the need and the marker goes back to the start.</li>
+    <li>To move, ROLL. The die says how well you can steer: no bearings (a random heading), straight (your heading, no turns), one turn, or free.</li>
+    <li>Lit hexes are where you may walk this turn. Tap one, then END TURN. You never have to use all your moves.</li>
+    <li>STAY skips the roll. Three turns in a row staying on a water or food hex bring you back to life level A.</li>
+    <li>A trail costs half a move a hex, and you may follow it whatever the die says.</li>
+    <li>On a keyboard: R roll, then W E D S A Q to step north, north-east, south-east, south, south-west, north-west. C ends the turn or stays. Space center, Z zoom, arrows slide the map.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ALL THE RULES</summary>
+    <h2>THE SCENARIOS</h2>
+    <ul>
+      <li>LOST: you start near the middle. Walk off any edge. Die: 1 to 3 no bearings, 4 to 6 straight.</li>
+      <li>SURVIVAL: start on the north edge, walk off the south edge. Die: 1 no bearings, 2 and 3 straight, 4 and 5 one turn, 6 free.</li>
+      <li>SEARCH: a hiker is missing somewhere inside the gold ring. You find them by coming next to them, then bring them back to base. Die as for SURVIVAL.</li>
+      <li>RESCUE: reach the marked wreck and bring the survivor back to base. Die: 1 no bearings, 2 straight, 3 and 4 one turn, 5 and 6 free.</li>
+      <li>With someone to bring back you have one fewer move a turn. Base gives both water and food.</li>
+      <li>PURSUE, the fifth scenario of the old game, needs a second party on the map and is not in yet.</li>
+    </ul>
+    <h2>THE TURN</h2>
+    <ul>
+      <li>1. Decide to move or stay. 2. If you move, roll the die and walk. 3. At the end of the turn, the water and food indexes are settled and life levels are lost.</li>
+      <li>NO BEARINGS: the game picks one of the six headings. You may walk that way in a straight line as far as you like, or not at all.</li>
+      <li>STRAIGHT: you pick the heading with your first step and keep to it.</li>
+      <li>ONE TURN: as straight, but you may change heading once.</li>
+      <li>FREE: walk any path your moves allow.</li>
+      <li>You may always take one step, however few moves you have.</li>
+    </ul>
+    <h2>THE LIFE LEVEL INDEX</h2>
+    <ul>
+      <li>Moves by life level: A 6, B 6, C 5, D 4, E 4, F 3, G 3, H 2, I 2, J 1, K 1. Fall past K and it is over.</li>
+      <li>WATER index, life levels lost on each box after the start: 0, 0, 1, 1, 2, 2, 3, 4. The last box repeats.</li>
+      <li>FOOD index: 0, 0, 0, 1, 0, 1, 0, 1, 1, 2, 2, 3. The last box repeats.</li>
+      <li>A need is met if you start on, pass through, or end on a source during the turn.</li>
+      <li>Lost life levels come back only by resting: three turns in a row without moving, on a water or food hex, return you to A. The other need still counts while you rest.</li>
+    </ul>
+    <h2>THE LAND</h2>
+    <ul>
+      <li>Moves to enter: clear 1, desert 1, woods 2, rough 2, river 2, swamp 3, mountain 4. A trail hex costs half a move. Lakes cannot be crossed.</li>
+      <li>The map is 46 hexes by 34 and new every game.</li>
+      <li>FOG ON: you see only the land around you (further from rough ground and mountains) and the map fills in as you go. FOG OFF: the whole map is open from the start, as on a board.</li>
+    </ul>
+    <h2>WILDERNESS ENCOUNTERS (OPTIONAL)</h2>
+    <ul>
+      <li>With ENCOUNTERS ON, one turn in six begins with one: a storm that pins you down, a fall (one life level), a fever (two), a snared rabbit (food met), rain (water met), or a clear day (free movement).</li>
+    </ul>
+    <h2>SCORE</h2>
+    <ul>
+      <li>The fewest turns you have taken to finish each scenario is kept. The journey is saved after every step; CONTINUE picks it up.</li>
+    </ul>
+  </details>
+  <div id="sheet" hidden></div>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ch=p=>Math.random()<p;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG);if(typeof dirty!=='undefined')dirty=true};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={sel:[[700,.03]],step:[[150,.02]],no:[[120,.07]],drink:[[520,.04],[700,.05],[880,.06]],food:[[440,.04],[554,.06]],bad:[['n',.06],[180,.12,90]],lost:[[330,.1,220],[220,.16,160]],day:[[262,.06],[330,.08]],find:[[392,.08],[523,.08],[659,.14]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]],lose:[[440,.25,220],[220,.3,110],[110,.5,50]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('thornwild.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- the land ---------- */
+const MW=46,MH=34,NN=MW*MH;
+const DN=['N','NE','SE','S','SW','NW'],DFULL=['north','north-east','south-east','south','south-west','north-west'];
+const DEV=[[0,-1],[1,-1],[1,0],[0,1],[-1,0],[-1,-1]],DOD=[[0,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]];
+function nb(i,d){const q=i%MW,r=(i/MW)|0,o=(q&1?DOD:DEV)[d],a=q+o[0],b=r+o[1];return a<0||b<0||a>=MW||b>=MH?-1:b*MW+a}
+function hdist(a,b){const aq=a%MW,ar=(a/MW)|0,bq=b%MW,br=(b/MW)|0,az=ar-(aq-(aq&1))/2,bz=br-(bq-(bq&1))/2,dx=aq-bq,dz=az-bz;return Math.max(Math.abs(dx),Math.abs(dz),Math.abs(dx+dz))}
+const hx=i=>1.5*(i%MW),hy=i=>Math.sqrt(3)*(((i/MW)|0)+.5*((i%MW)&1));
+function bearing(a,b){const ang=Math.atan2(-(hy(b)-hy(a)),hx(b)-hx(a))*180/Math.PI,tg=[90,30,-30,-90,-150,150];let best=0,bd=999;for(let d=0;d<6;d++){let x=Math.abs(ang-tg[d]);if(x>180)x=360-x;if(x<bd){bd=x;best=d}}return best}
+const edge=i=>{const q=i%MW,r=(i/MW)|0;return q===0||r===0||q===MW-1||r===MH-1};
+/* c is the cost to enter in half-moves; see is how far you can see from it when the fog is on */
+const T={
+  P:{n:'CLEAR',c:2,see:3,d:'Open ground. One move to enter.'},
+  W:{n:'WOODS',c:4,see:2,d:'Two moves to enter.'},
+  H:{n:'ROUGH',c:4,see:4,d:'Broken, rocky ground. Two moves to enter, and a long view.'},
+  M:{n:'MOUNTAIN',c:8,see:5,d:'Four moves to enter. The longest view there is.'},
+  S:{n:'SWAMP',c:6,see:2,d:'Three moves to enter. The water is not fit to drink.'},
+  D:{n:'DESERT',c:2,see:3,d:'One move to enter. Nothing to eat or drink.'},
+  R:{n:'RIVER',c:4,see:3,water:1,d:'Two moves to wade into. Passing through it gives you your water for the turn.'},
+  L:{n:'LAKE',c:99,see:3,d:'Too deep to cross. A hex beside it gives you your water for the turn.'}
+};
+/* the tableau: the Life Level Index. Life levels run A to K; each shows the moves you get at that level.
+   The water and food indexes step one box right on every turn the need is not met; the number in a box is the life levels lost on landing there. */
+const LL='ABCDEFGHIJK',MV=[6,6,5,4,4,3,3,2,2,1,1];
+const WTR=[0,0,0,1,1,2,2,3,4],FTR=[0,0,0,0,1,0,1,0,1,1,2,2,3];
+/* the Direction Ability chart for each scenario, by die roll 1 to 6.
+   R: no bearings, a random heading, straight line.  S: your choice of heading, straight line.  T: your choice, one turn allowed.  F: free movement. */
+const SCEN=[
+  {n:'LOST',chart:'RRRSSS',d:'You are lost in the middle of the wilderness. Get off any edge of the map before your life level runs out.'},
+  {n:'SURVIVAL',chart:'RSSTTF',d:'Cross the wilderness: you start on the north edge and must walk off the south edge.'},
+  {n:'SEARCH',chart:'RSSTTF',d:'A hiker is missing somewhere inside the ringed area. Set out from base, find them, and bring them back to base.'},
+  {n:'RESCUE',chart:'RSTTFF',d:'A plane is down at the marked site. Set out from base, reach the wreck, and bring the survivor back to base.'}
+];
+const KIND={R:'NO BEARINGS: a random heading, straight line only',S:'STRAIGHT: pick a heading, no turns',T:'ONE TURN: pick a heading, you may turn once',F:'FREE: move as you like'};
+
+let S=null,FAST=false,mode='title',scen=0,fog=1,enc=0,lines=[],logN=-1,vis=null,seenN=0;
+function say(t,c,quiet){lines.push([t,c||'']);if(lines.length>240){lines.splice(0,80);logN=-1;seenN=Math.max(0,seenN-80)}if(S&&!quiet)S.msg=[t,c||'']}
+const ter=i=>T[S.ter[i]],passable=i=>i>=0&&S.ter[i]!=='L';
+const cost=i=>S.trail[i]==='1'?1:ter(i).c;
+const allow=()=>Math.max(2,MV[clamp(S.ll,0,10)]*2-(S.found&&!S.over?2:0));
+const isWater=i=>{if(ter(i).water||S.feat[i]==='basin'||S.feat[i]==='base')return true;for(let d=0;d<6;d++){const n=nb(i,d);if(n>=0&&S.ter[n]==='L')return true}return false};
+const isFood=i=>S.feat[i]==='food'||S.feat[i]==='base';
+
+/* ---------- making a map ---------- */
+function noise(sc){const gw=Math.ceil(MW/sc)+2,gh=Math.ceil(MH/sc)+2,g=[];for(let i=0;i<gw*gh;i++)g.push(Math.random());const sm=t=>t*t*(3-2*t);
+  return (q,r)=>{const x=q/sc,y=r/sc,x0=x|0,y0=y|0,fx=sm(x-x0),fy=sm(y-y0),a=g[y0*gw+x0],b=g[y0*gw+x0+1],c=g[(y0+1)*gw+x0],d=g[(y0+1)*gw+x0+1];return (a+(b-a)*fx)*(1-fy)+(c+(d-c)*fx)*fy}}
+function gen(){
+  const e1=noise(8),e2=noise(4),m1=noise(9),m2=noise(4.5),el=[],t=[];
+  for(let i=0;i<NN;i++){const q=i%MW,r=(i/MW)|0,e=(e1(q,r)*2+e2(q,r))/3,m=(m1(q,r)*2+m2(q,r))/3;el.push(e);
+    t.push(e>.7?'M':e>.6?'H':e<.3&&m>.52?'L':m<.36?'D':m>.64&&e<.47?'S':m>.5?'W':'P')}
+  S.ter=t;
+  /* rivers run downhill from the high ground until they meet a lake or leave the map */
+  const high=[];for(let i=0;i<NN;i++)if((t[i]==='M'||t[i]==='H')&&!edge(i))high.push(i);
+  shuf(high).slice(0,5).forEach(src=>{let c=src,g=0;const done={};while(g++<70){done[c]=1;if(t[c]==='L')break;if(c!==src)t[c]='R';if(edge(c))break;let b=-1,be=9;for(let d=0;d<6;d++){const n=nb(c,d);if(n<0||done[n])continue;const v=el[n]+Math.random()*.03;if(v<be){be=v;b=n}}if(b<0)break;c=b}});
+  S.ter=t.join('');S.feat={};
+  /* catch-basins where the land is dry or high */
+  const dry=[];for(let i=0;i<NN;i++)if((t[i]==='D'||t[i]==='H')&&!edge(i))dry.push(i);shuf(dry).slice(0,10).forEach(i=>S.feat[i]='basin');
+  /* food sources: game country, spread out, in woods, clear ground and along rivers */
+  const game=[];for(let i=0;i<NN;i++)if('WPRH'.includes(t[i])&&!S.feat[i])game.push(i);const fs=[];for(const i of shuf(game)){if(fs.length>=FOODS)break;if(fs.every(f=>hdist(f,i)>=4)){fs.push(i);S.feat[i]='food'}}
+  S.trail=new Array(NN).fill('0')}
+function route(from,goal){   // cheapest walk from one hex to a set of goal hexes, over the true map: used to lay trails
+  const d=new Array(NN).fill(1e9),pv=new Array(NN).fill(-1),q=[from];d[from]=0;
+  while(q.length){let bi=0;for(let i=1;i<q.length;i++)if(d[q[i]]<d[q[bi]])bi=i;const c=q.splice(bi,1)[0];if(goal(c)){const p=[];for(let x=c;x>=0;x=pv[x])p.push(x);return p}
+    for(let k=0;k<6;k++){const n=nb(c,k);if(!passable(n))continue;const nd=d[c]+T[S.ter[n]].c+Math.random()*.5;if(nd<d[n]){d[n]=nd;pv[n]=c;if(!q.includes(n))q.push(n)}}}
+  return []}
+function layTrail(from){const tr=S.trail;for(const i of route(from,edge))tr[i]='1'}
+function layTrail(from){const tr=S.trail;for(const i of route(from,edge))tr[i]='1'}
+function pick(ok){for(let g=0;g<4000;g++){const i=ri(NN);if(ok(i))return i}return -1}
+let FOODS=24;
+function newGame(){
+  const mid=(MH>>1)*MW+(MW>>1);
+  for(let tries=0;tries<30;tries++){
+    S={scen,fog,enc,turn:0,ll:0,wi:0,fi:0,mp:0,used:0,pos:-1,ph:'start',die:0,kind:'',head:-1,turns:0,gotW:0,gotF:0,rest:0,found:0,target:-1,home:-1,mark:-1,trailLog:[],over:null,msg:null};
+    gen();const land=i=>passable(i)&&S.ter[i]!=='S'&&S.ter[i]!=='M'&&S.ter[i]!=='R'&&!S.feat[i];
+    if(scen===0){S.pos=pick(i=>land(i)&&hdist(i,mid)<=4);layTrail(pick(i=>land(i)&&!edge(i)&&hdist(i,mid)>6));layTrail(pick(i=>land(i)&&!edge(i)&&hdist(i,mid)>6))}
+    else if(scen===1){S.pos=pick(i=>land(i)&&((i/MW)|0)===0&&(i%MW)>7&&(i%MW)<MW-8);layTrail(pick(i=>land(i)&&!edge(i)));layTrail(pick(i=>land(i)&&!edge(i)))}
+    else{const base=pick(i=>land(i)&&(i%MW)>7&&(i%MW)<MW-8&&((i/MW)|0)>7&&((i/MW)|0)<MH-8);if(base<0)continue;S.feat[base]='base';layTrail(base);S.pos=base;S.home=base;
+      const far=pick(i=>land(i)&&!edge(i)&&hdist(i,base)>=10&&hdist(i,base)<=14);if(far<0)continue;S.target=far;
+      if(scen===2){S.mark=pick(i=>!edge(i)&&hdist(i,far)<=3);if(S.mark<0)S.mark=far}else{S.mark=far;S.feat[far]='wreck'}}
+    if(S.pos>=0)break}
+  S.trail=S.trail.join('');S.seen=new Array(NN).fill(fog?0:1);
+  mode='play';lines=[];logN=-1;seenN=0;
+  say(SCEN[scen].d,'gold');
+  say('Each turn you need water and food. Walk through a river or a catch-basin for water, and through a hex marked with game for food. Miss one and its marker steps along the index.','',true);
+  look();startTurn(true);show(null);sfx('find');refresh();save()}
+
+/* ---------- seeing ---------- */
+function look(){vis={};if(!S.fog){for(let i=0;i<NN;i++)vis[i]=1}else{const r=ter(S.pos).see;for(let i=0;i<NN;i++){const d=hdist(i,S.pos);if(d<=r||(d<=r+2&&S.ter[i]==='M')){vis[i]=1;S.seen[i]=1}}}
+  if(S.scen===2&&!S.found&&hdist(S.pos,S.target)<=1){S.found=1;S.pos===S.target||0;say('You find the hiker, cold and limping but alive. Now get back to base. With them along you have one fewer move a turn.','gold');sfx('find')}}
+
+/* ---------- a turn ---------- */
+function collect(){if(!S.gotW&&isWater(S.pos)){S.gotW=1;if(S.wi>0||S.ph==='move'){say('Water. Your need for this turn is met.','good',S.ph!=='move');sfx('drink')}}
+  if(!S.gotF&&isFood(S.pos)){S.gotF=1;if(S.fi>0||S.ph==='move'){say('Game here. Your food for this turn is met.','good',S.ph!=='move');sfx('food')}}}
+function startTurn(first){
+  S.turn++;S.ph='start';S.gotW=S.gotF=0;S.used=0;S.die=0;S.kind='';S.head=-1;S.turns=0;S.mp=allow();S.free=0;S.held=0;if(!first)S.msg=null;
+  if(S.enc&&!first&&ri(6)===0){const e=1+ri(6);
+    if(e===1){S.held=1;say('WILDERNESS ENCOUNTER: a storm pins you down. You cannot move this turn.','bad');sfx('bad')}
+    else if(e===2){S.ll++;say('WILDERNESS ENCOUNTER: a fall on loose rock. Down one life level.','bad');sfx('bad')}
+    else if(e===3){S.ll+=2;say('WILDERNESS ENCOUNTER: bad water and a fever. Down two life levels.','bad');sfx('bad')}
+    else if(e===4){S.gotF=1;say('WILDERNESS ENCOUNTER: a snared rabbit. Your food for this turn is met.','good');sfx('food')}
+    else if(e===5){S.gotW=1;say('WILDERNESS ENCOUNTER: rain. Your water for this turn is met.','good');sfx('drink')}
+    else{S.free=1;say('WILDERNESS ENCOUNTER: a clear day and a ridge you know. If you move this turn, you move freely.','good')}
+    if(S.ll>=LL.length)return end('dead')}
+  collect()}
+function rollMove(){if(!S||S.over||S.ph!=='start'||S.held)return;S.die=1+ri(6);S.kind=S.free?'F':SCEN[S.scen].chart[S.die-1];S.ph='move';S.head=S.kind==='R'?ri(6):-1;S.turns=S.kind==='T'?1:0;sfx(S.kind==='R'?'lost':'sel');
+  say(`Turn ${S.turn}, die ${S.die}: ${S.kind==='R'?`no bearings. You must walk ${DFULL[S.head]} in a straight line, as far as you choose.`:S.kind==='S'?'you may pick any heading, but must keep to a straight line.':S.kind==='T'?'you may pick any heading and turn once.':'you may move freely.'}`,S.kind==='R'?'bad':'');after()}
+function legal(d,st){st=st||S;const to=nb(st.pos,d);if(!passable(to))return false;if(cost(to)>st.mp&&st.used>0)return false;
+  if(S.trail[st.pos]==='1'&&S.trail[to]==='1')return true;   // a trail may be followed wherever it leads
+  return st.kind==='F'||st.head<0||d===st.head||(st.kind==='T'&&st.turns>0)}
+function advance(d,st){const to=nb(st.pos,d),onTrail=S.trail[st.pos]==='1'&&S.trail[to]==='1';if(st.head<0){if(!onTrail||st.kind==='F')st.head=d}else if(d!==st.head&&!onTrail&&st.kind!=='F'){st.turns--;st.head=d}
+  const c=cost(to);st.mp=Math.max(0,st.mp-c);st.used+=c;st.pos=to}
+function stepDir(d){if(!S||S.over||S.ph!=='move'||!legal(d))return false;advance(d,S);S.trailLog.push(S.pos);if(S.trailLog.length>400)S.trailLog.shift();sfx('step');look();collect();arrive();return true}
+function arrive(){const f=S.feat[S.pos],q=S.pos%MW;
+  if(S.scen===0&&edge(S.pos))return end('won');
+  if(S.scen===1&&((S.pos/MW)|0)===MH-1)return end('won');
+  if(S.scen===3&&f==='wreck'&&!S.found){S.found=1;delete S.feat[S.pos];say('You reach the wreck. One survivor, hurt but able to walk with help. Now get back to base. With them along you have one fewer move a turn.','gold');sfx('find');S.mp=Math.max(0,S.mp-2)}
+  if(S.scen>=2&&f==='base'&&S.found)return end('won')}
+function endTurn(){if(!S||S.over)return;let loss=0;const was=S.ll,p=[];
+  if(S.gotW)S.wi=0;else{S.wi=Math.min(S.wi+1,WTR.length-1);loss+=WTR[S.wi];p.push(`no water (index ${S.wi}${WTR[S.wi]?', -'+WTR[S.wi]:''})`)}
+  if(S.gotF)S.fi=0;else{S.fi=Math.min(S.fi+1,FTR.length-1);loss+=FTR[S.fi];p.push(`no food (index ${S.fi}${FTR[S.fi]?', -'+FTR[S.fi]:''})`)}
+  if(S.used===0&&(isWater(S.pos)||isFood(S.pos))){S.rest++;if(S.rest>=3&&S.ll>0){S.ll=0;S.rest=0;say('Three turns resting at a source. You are back to life level A.','good')}else if(S.ll>0)say(`Resting at a source: turn ${S.rest} of 3 toward full strength.`,'')}else S.rest=0;
+  S.ll+=loss;
+  if(loss)say(`Turn ${S.turn} ends: ${p.join(' and ')}. Life level ${LL[was]} to ${S.ll>=LL.length?'the end':LL[S.ll]}.`,'bad');else if(p.length)say(`Turn ${S.turn} ends: ${p.join(' and ')}. No loss yet.`,'');
+  if(loss)sfx('bad');
+  if(S.ll>=LL.length)return end('dead');
+  sfx('day');startTurn(false);after()}
+function end(k){S.over=k;const key=`thornwild.best${S.scen}`;let best=0;try{best=+localStorage.getItem(key)||0}catch(e){}
+  if(k==='won'){if(!best||S.turn<best){best=S.turn;try{localStorage.setItem(key,best)}catch(e){}}
+    const how=S.scen===0?'You walk out onto a road at the edge of the wilderness.':S.scen===1?'You come down off the last ridge on the far side.':'You bring them in through the door of the base.';
+    say(`Turn ${S.turn}. ${how}`,'gold');sfx('win');show([['OUT ALIVE','big'],[how],[`${S.turn} turns, at life level ${LL[Math.min(S.ll,10)]}. Fewest turns for ${SCEN[S.scen].n}: ${best}.`]])}
+  else{const why=S.wi>=4?'Thirst ends it.':S.fi>=8?'Hunger ends it.':'Your strength gives out.';say(`Turn ${S.turn}. ${why}`,'bad');sfx('lose');show([['LOST TO THE WILD','big'],[why+` You lasted ${S.turn} turns.`],[best?`Fewest turns for ${SCEN[S.scen].n}: ${best}.`:'']])}
+  try{localStorage.removeItem('thornwild.save')}catch(e){}if(typeof refresh==='function')refresh()}
+function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
+function save(){if(FAST||!S||S.over)return;try{const o=Object.assign({},S,{seen:S.seen.join('')});localStorage.setItem('thornwild.save',JSON.stringify(o))}catch(e){}}
+function load(){const o=JSON.parse(localStorage.getItem('thornwild.save'));if(!('ll' in o)||!('wi' in o))throw new Error('old save');o.seen=o.seen.split('').map(Number);S=o;scen=S.scen;look()}
+
+/* ---------- the map on screen ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=300,DPR=1,R=22,dirty=true,cam={x:0,y:0},reach=null,info='',sheet='',logFrom=-1,sure=0,pads=[];
+const PH=()=>!WIDE.matches,SQ=Math.sqrt(3);
+const TC={P:'#58c46a',W:'#2fe05a',H:'#e0b56a',M:'#f0f0f0',S:'#4fd0b4',D:'#ffd866',R:'#6cb8ff',L:'#6cb8ff'};
+const HOT='#ff9a9a',GOLD='#ffdc6b';
+const cxOf=i=>R*(1.5*(i%MW)+1),cyOf=i=>R*SQ*(((i/MW)|0)+.5*((i%MW)&1)+.5);
+const tone=a=>{const c=HUES[hueI];return `rgba(${c[0]},${c[1]},${c[2]},${a})`};
+function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let w,h;
+  if(WIDE.matches){w=Math.max(300,v.clientWidth-4);h=Math.max(240,v.clientHeight-4)}
+  else{const vh=(window.visualViewport&&visualViewport.height)||window.innerHeight||740;w=Math.max(240,(v.clientWidth||330)-4);h=clamp(Math.round(vh-316),230,680)}
+  if(w===VW_&&h===VH_&&d===DPR&&cv.width)return;VW_=w;VH_=h;DPR=d;cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px';clampCam();dirty=true}
+function clampCam(){const ww=R*(1.5*MW+.5),wh=R*SQ*(MH+.5),m=R*2;cam.x=ww+2*m<VW_?ww/2:clamp(cam.x,VW_/2-m,ww-VW_/2+m);cam.y=wh+2*m<VH_?wh/2:clamp(cam.y,VH_/2-m,wh-VH_/2+m)}
+function centre(){if(!S)return;cam.x=cxOf(S.pos);cam.y=cyOf(S.pos);clampCam();dirty=true}
+function setR(nr,keep){const k=nr/R;R=nr;if(keep){cam.x*=k;cam.y*=k}clampCam();dirty=true}
+const ZOOMS=()=>WIDE.matches?[20,30,42]:[14,22,31];
+function hexAt(px,py){const wx=px-VW_/2+cam.x,wy=py-VH_/2+cam.y,q0=Math.round((wx/R-1)/1.5),r0=Math.round(wy/(R*SQ)-.5-.5*(q0&1));let best=-1,bd=1e9;
+  for(let q=q0-1;q<=q0+1;q++)for(let r=r0-1;r<=r0+1;r++){if(q<0||r<0||q>=MW||r>=MH)continue;const i=r*MW+q,dx=cxOf(i)-wx,dy=cyOf(i)-wy,d=dx*dx+dy*dy;if(d<bd){bd=d;best=i}}
+  return bd<=R*R?best:-1}
+function hexPath(x,y,r){ctx.beginPath();for(let k=0;k<6;k++){const a=k*Math.PI/3,px=x+r*Math.cos(a),py=y+r*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath()}
+function L(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
+function glyph(t,x,y,r,i){const s=(i*7919)%5;   // a little variety from the hex's own number
+  if(t==='P'){for(let k=-1;k<=1;k++){const gx=x+k*r*.42+(s-2)*r*.04,gy=y+((k+s)&1?r*.22:-r*.12);L(gx-r*.1,gy,gx,gy-r*.24);L(gx+r*.1,gy,gx,gy-r*.24)}}
+  else if(t==='W'){const tr=(tx,ty,q)=>{L(tx-q*.55,ty+q*.5,tx,ty-q*.6,tx+q*.55,ty+q*.5,tx-q*.55,ty+q*.5);L(tx,ty+q*.5,tx,ty+q*.8)};tr(x-r*.34,y+r*.05,r*.42);tr(x+r*.3,y-r*.18,r*.48);if(s>1)tr(x+r*.12,y+r*.42,r*.34)}
+  else if(t==='H'){ctx.beginPath();ctx.arc(x-r*.25,y+r*.3,r*.42,Math.PI,0);ctx.stroke();ctx.beginPath();ctx.arc(x+r*.3,y+r*.18,r*.34,Math.PI,0);ctx.stroke()}
+  else if(t==='M'){L(x-r*.72,y+r*.5,x-r*.15,y-r*.6,x+r*.18,y-r*.05,x+r*.38,y-r*.36,x+r*.76,y+r*.5);L(x-r*.32,y-r*.26,x-r*.15,y-r*.12,x-r*.02,y-r*.3)}
+  else if(t==='S'){L(x-r*.6,y+r*.3,x-r*.15,y+r*.3);L(x+r*.1,y+r*.42,x+r*.6,y+r*.42);L(x-r*.3,y-r*.05,x+r*.2,y-r*.05);L(x-r*.42,y+r*.3,x-r*.42,y-r*.3);L(x-r*.3,y+r*.3,x-r*.22,y-r*.22);L(x+r*.35,y+r*.42,x+r*.35,y-r*.12)}
+  else if(t==='D'){for(const [dx,dy] of [[-.45,-.2],[.1,-.38],[.48,.05],[-.15,.2],[.25,.45],[-.5,.42]])ctx.fillRect(x+dx*r-1,y+dy*r-1,2,2)}
+  else if(t==='R'||t==='L'){const n=t==='L'?3:2;for(let k=0;k<n;k++){const yy=y+(k-(n-1)/2)*r*.42;ctx.beginPath();ctx.moveTo(x-r*.6,yy);ctx.quadraticCurveTo(x-r*.3,yy-r*.2,x,yy);ctx.quadraticCurveTo(x+r*.3,yy+r*.2,x+r*.6,yy);ctx.stroke()}}}
+function man(x,y,r,col){ctx.strokeStyle=col;ctx.fillStyle='#000';ctx.beginPath();ctx.arc(x,y,r*.62,0,6.3);ctx.fill();ctx.beginPath();ctx.arc(x,y-r*.3,r*.16,0,6.3);ctx.stroke();L(x,y-r*.14,x,y+r*.16);L(x-r*.22,y-r*.02,x+r*.22,y-r*.02);L(x,y+r*.16,x-r*.18,y+r*.42);L(x,y+r*.16,x+r*.18,y+r*.42)}
+function reaches(){   // every hex you may walk to now, with the steps that get you there
+  reach=null;if(!S||S.over||S.ph!=='move')return;const d={},how={};
+  if(S.kind==='F'){const pv={},q=[S.pos],c={};c[S.pos]=0;
+    while(q.length){let bi=0;for(let i=1;i<q.length;i++)if(c[q[i]]<c[q[bi]])bi=i;const x=q.splice(bi,1)[0];
+      for(let k=0;k<6;k++){const n=nb(x,k);if(n<0||!passable(n)||!S.seen[n])continue;const nc=c[x]+cost(n);if(nc>S.mp&&!(x===S.pos&&S.used===0))continue;if(!(n in c)||nc<c[n]){c[n]=nc;pv[n]=[x,k];if(nc<S.mp&&!q.includes(n))q.push(n)}}}
+    for(const k in c){const i=+k;if(i===S.pos)continue;const p=[];for(let x=i;x!==S.pos;x=pv[x][0])p.push(pv[x][1]);d[i]=1;how[i]=p.reverse()}}
+  else for(let k=0;k<6;k++){   // straight runs: one for each heading you may take
+    const st={pos:S.pos,mp:S.mp,used:S.used,kind:S.kind,head:S.head,turns:S.turns},p=[];let g=0;
+    while(g++<12&&legal(k,st)){const to=nb(st.pos,k),tr=S.trail[st.pos]==='1'&&S.trail[to]==='1';if(p.length&&st.head!==k&&!tr)break;advance(k,st);p.push(k);if(!(st.pos in d)){d[st.pos]=1;how[st.pos]=p.slice()}if(st.mp<=0)break;if(st.head!==k)break}}
+  reach={d,how}}
+function walkTo(i){if(!reach||!(i in reach.d))return false;for(const k of reach.how[i]){if(!stepDir(k)||S.over)break}
+  info='';if(S&&!S.over){const sx=cxOf(S.pos)-cam.x+VW_/2,sy=cyOf(S.pos)-cam.y+VH_/2;if(sx<R*2||sy<R*2||sx>VW_-R*2||sy>VH_-R*2)centre()}after();return true}
+function draw(){if(!dirty)return;dirty=false;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,VW_,VH_);if(!S)return;
+  const ox=VW_/2-cam.x,oy=VH_/2-cam.y,q0=Math.max(0,Math.floor((cam.x-VW_/2)/(1.5*R))-1),q1=Math.min(MW-1,Math.ceil((cam.x+VW_/2)/(1.5*R))+1),r0=Math.max(0,Math.floor((cam.y-VH_/2)/(R*SQ))-1),r1=Math.min(MH-1,Math.ceil((cam.y+VH_/2)/(R*SQ))+1);
+  ctx.lineCap='round';ctx.lineJoin='round';const lw=Math.max(1,R*.055);
+  for(let r=r0;r<=r1;r++)for(let q=q0;q<=q1;q++){const i=r*MW+q;if(!S.seen[i])continue;const x=cxOf(i)+ox,y=cyOf(i)+oy,t=S.ter[i],now=vis&&vis[i];
+    ctx.globalAlpha=now?1:.42;ctx.lineWidth=1;ctx.strokeStyle=tone(.28);hexPath(x,y,R-.5);if(t==='L'){ctx.fillStyle='rgba(108,184,255,.16)';ctx.fill()}ctx.stroke();
+    ctx.lineWidth=lw;ctx.strokeStyle=ctx.fillStyle=TC[t];glyph(t,x,y,R*.78,i);
+    const f=S.feat[i];
+    if(f==='basin'){ctx.strokeStyle=TC.R;ctx.lineWidth=lw*1.3;ctx.beginPath();ctx.arc(x,y,R*.28,0,6.3);ctx.stroke();ctx.fillStyle=TC.R;ctx.beginPath();ctx.arc(x,y,R*.1,0,6.3);ctx.fill()}
+    else if(f==='food'){ctx.strokeStyle='#ffb86b';ctx.lineWidth=lw*1.3;L(x-R*.28,y+R*.3,x-R*.28,y-R*.05,x-R*.5,y-R*.32);L(x-R*.28,y-R*.05,x-R*.1,y-R*.3);L(x+R*.28,y+R*.3,x+R*.28,y-R*.05,x+R*.5,y-R*.32);L(x+R*.28,y-R*.05,x+R*.1,y-R*.3);L(x-R*.28,y+R*.3,x+R*.28,y+R*.3)}
+    else if(f==='base'){ctx.strokeStyle=GOLD;ctx.fillStyle='#000';ctx.lineWidth=lw*1.4;ctx.beginPath();ctx.rect(x-R*.4,y-R*.1,R*.8,R*.5);ctx.fill();ctx.stroke();L(x-R*.52,y-R*.1,x,y-R*.55,x+R*.52,y-R*.1);L(x+R*.22,y-R*.38,x+R*.22,y-R*.62)}
+    else if(f==='wreck'){ctx.strokeStyle=HOT;ctx.lineWidth=lw*1.5;L(x-R*.4,y-R*.4,x+R*.4,y+R*.4);L(x+R*.4,y-R*.4,x-R*.4,y+R*.4);ctx.beginPath();ctx.arc(x,y,R*.55,0,6.3);ctx.stroke()}
+    if((S.scen===0&&edge(i))||(S.scen===1&&r===MH-1)){ctx.strokeStyle=GOLD;ctx.lineWidth=lw*1.2;hexPath(x,y,R-2);ctx.stroke()}}
+  ctx.globalAlpha=1;
+  /* trails: a dashed line between trail hexes you have seen */
+  ctx.strokeStyle='#d8a070';ctx.lineWidth=Math.max(1.5,R*.09);ctx.setLineDash([R*.22,R*.2]);
+  for(let r=r0;r<=r1;r++)for(let q=q0;q<=q1;q++){const i=r*MW+q;if(!S.seen[i]||S.trail[i]!=='1')continue;for(let k=1;k<=3;k++){const n=nb(i,k);if(n>=0&&S.seen[n]&&S.trail[n]==='1')L(cxOf(i)+ox,cyOf(i)+oy,cxOf(n)+ox,cyOf(n)+oy)}}
+  ctx.setLineDash([]);
+  /* where you can get to today */
+  if(reach&&!S.over){ctx.lineWidth=Math.max(1.5,R*.08);for(const k in reach.d){const i=+k,x=cxOf(i)+ox,y=cyOf(i)+oy;if(x<-R||y<-R||x>VW_+R||y>VH_+R)continue;ctx.strokeStyle=tone(.95);hexPath(x,y,R-2.5);ctx.stroke()}}
+  /* the way you have come */
+  const tl=S.trailLog;if(tl.length>1){ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();const a=Math.max(0,tl.length-80);for(let k=a;k<tl.length;k++){const x=cxOf(tl[k])+ox,y=cyOf(tl[k])+oy;k===a?ctx.moveTo(x,y):ctx.lineTo(x,y)}ctx.stroke();ctx.setLineDash([])}
+  /* you */
+  const px=cxOf(S.pos)+ox,py=cyOf(S.pos)+oy;ctx.lineWidth=Math.max(1.5,R*.08);
+  if(S.found&&!S.over)man(px+R*.36,py+R*.12,R*.5,HOT);man(S.found?px-R*.2:px,py,R*.66,'#fff');
+  if(S.ph==='move'&&S.head>=0&&S.kind!=='F'&&!S.over){const a=[-90,-30,30,90,150,-150][S.head]*Math.PI/180,ex=px+Math.cos(a)*R*1.5,ey=py+Math.sin(a)*R*1.5;ctx.strokeStyle=S.kind==='R'?HOT:'#fff';ctx.lineWidth=Math.max(2,R*.12);L(px+Math.cos(a)*R*.7,py+Math.sin(a)*R*.7,ex,ey);L(ex,ey,ex+Math.cos(a+2.6)*R*.4,ey+Math.sin(a+2.6)*R*.4);L(ex,ey,ex+Math.cos(a-2.6)*R*.4,ey+Math.sin(a-2.6)*R*.4)}
+  if(S.scen===2&&!S.found&&S.mark>=0){ctx.strokeStyle=GOLD;ctx.lineWidth=Math.max(1.5,R*.08);ctx.setLineDash([R*.3,R*.25]);ctx.beginPath();ctx.arc(cxOf(S.mark)+ox,cyOf(S.mark)+oy,R*SQ*3.6,0,6.3);ctx.stroke();ctx.setLineDash([])}}
+function drawWhole(c){   // everything you have seen, small, for the MAP sheet
+  const w=c.clientWidth||340,r=w/(1.5*MW+.5),h=Math.ceil(r*SQ*(MH+.5)),d=Math.min(3,window.devicePixelRatio||1);c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.height=h+'px';const g=c.getContext('2d');if(!g)return;g.setTransform(d,0,0,d,0,0);g.fillStyle='#000';g.fillRect(0,0,w,h);
+  for(let i=0;i<NN;i++){if(!S.seen[i])continue;const x=r*(1.5*(i%MW)+1),y=r*SQ*(((i/MW)|0)+.5*((i%MW)&1)+.5);g.fillStyle=S.trail[i]==='1'?'#d8a070':TC[S.ter[i]];g.globalAlpha=S.ter[i]==='P'?.45:.8;g.fillRect(x-r*.7,y-r*.7,r*1.4,r*1.4);const f=S.feat[i];if(f==='food'){g.globalAlpha=1;g.fillStyle='#ffb86b';g.fillRect(x-r*.5,y-r*.5,r,r)}if(f==='base'||f==='wreck'){g.globalAlpha=1;g.fillStyle=f==='base'?GOLD:HOT;g.fillRect(x-r*1.4,y-r*1.4,r*2.8,r*2.8)}}
+  g.globalAlpha=1;g.strokeStyle=tone(.6);g.strokeRect(.5,.5,w-1,h-1);const x=r*(1.5*(S.pos%MW)+1),y=r*SQ*(((S.pos/MW)|0)+.5*((S.pos%MW)&1)+.5);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,r*2.4,0,6.3);g.stroke();g.fillStyle='#fff';g.fillRect(x-r*.8,y-r*.8,r*1.6,r*1.6)}
+
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+const half=n=>(n>>1)+(n&1?'\u00bd':'');
+/* the tableau: the Life Level Index card, with a marker on each of its three rows */
+function tableau(){const el=$('stat');el.textContent='';if(mode!=='play'||!S){el.hidden=true;return}el.hidden=false;
+  const row=(name,cells,at,cls)=>{const r=mk('div','tr '+cls);r.appendChild(mk('span','tn',name+(cls.includes(' met')?' \u2713':'')));const g=mk('div','tg');g.style.gridTemplateColumns=`repeat(${cells.length},1fr)`;cells.forEach((c,k)=>{const b=mk('span','tb'+(k===at?' on':'')+(k<at?' past':''));b.appendChild(mk('b','',c[0]));if(c[1]!==undefined)b.appendChild(mk('i','',c[1]));g.appendChild(b)});r.appendChild(g);el.appendChild(r)};
+  const hd=mk('div','th');hd.appendChild(mk('span','',`TURN ${S.turn}`));hd.appendChild(mk('span','',S.ph==='move'?`DIE ${S.die||'\u2013'} \u00b7 ${S.kind==='R'?'NO BEARINGS':S.kind==='S'?'STRAIGHT':S.kind==='T'?(S.turns?'ONE TURN':'TURN USED'):'FREE'}`:S.held?'PINNED DOWN':'NOT ROLLED'));hd.appendChild(mk('span','',`MOVES ${half(S.mp)||'0'}`));el.appendChild(hd);
+  row('LIFE',LL.split('').map((c,k)=>[c,String(MV[k])]),Math.min(S.ll,10),'life');
+  row('WATER',WTR.map((v,k)=>[String(k),v?'\u2212'+v:'']),S.wi,'water'+(S.gotW?' met':''));
+  row('FOOD',FTR.map((v,k)=>[String(k),v?'\u2212'+v:'']),S.fi,'food'+(S.gotF?' met':''))}
+function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+function drawHint(){const h=$('hint');h.textContent='';
+  if(mode!=='play'||!S){h.appendChild(mk('div','gold',SCEN[scen].n+': '+SCEN[scen].d));let b=0;try{b=+localStorage.getItem(`thornwild.best${scen}`)||0}catch(e){}
+    h.appendChild(mk('div','',`Die chart: ${SCEN[scen].chart.split('').map((k,i)=>(i+1)+' '+({R:'no bearings',S:'straight',T:'one turn',F:'free'})[k]).join(', ')}.`+(b?` Fewest turns: ${b}.`:'')));return}
+  if(S.over){h.appendChild(mk('div','',S.over==='won'?'You made it out.':'The wild keeps you.'));return}
+  const top=mk('div','hb');top.appendChild(mk('span','',ter(S.pos).n+(S.trail[S.pos]==='1'?' \u00b7 TRAIL':'')));top.appendChild(mk('span',S.gotW?'good':'bad',S.gotW?' \u00b7 WATER MET':' \u00b7 NEED WATER'));top.appendChild(mk('span',S.gotF?'good':'bad',S.gotF?' \u00b7 FOOD MET':' \u00b7 NEED FOOD'));if(S.found)top.appendChild(mk('span','gold',' \u00b7 TWO OF YOU'));h.appendChild(top);
+  if(info)h.appendChild(mk('div','',info));
+  else if(S.msg)h.appendChild(mk('div',S.msg[1],S.msg[0]));
+  else h.appendChild(mk('div','',S.held?'You are pinned down. STAY to end the turn.':S.ph==='start'?'ROLL TO MOVE, or STAY where you are. The die decides how well you can steer this turn.':S.mp<2?'No moves left. END TURN.':'Tap a lit hex to walk there, then END TURN.'))}
+function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
+  const btn=(t,f,keys,hot,span)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
+  const title=()=>{mode='title';S=null;sheet='';dirty=true;show([['THORNWILD','big'],['Lost, on foot, in the wilderness.']]);refresh()};
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('thornwild.save')}catch(e){}pad.className='c2';
+    btn('SCENARIO: '+SCEN[scen].n,()=>{scen=(scen+1)%SCEN.length;try{localStorage.setItem('thornwild.scen',scen)}catch(e){}sfx('sel');refresh()},['g'],false,2);
+    btn(fog?'FOG: ON':'FOG: OFF',()=>{fog=1-fog;try{localStorage.setItem('thornwild.fog',fog)}catch(e){}sfx('sel');refresh()},['o']);btn(enc?'ENCOUNTERS: ON':'ENCOUNTERS: OFF',()=>{enc=1-enc;try{localStorage.setItem('thornwild.enc',enc)}catch(e){}sfx('sel');refresh()},['e']);
+    btn('SET OUT',()=>{newGame();centre()},['n','Enter'],true);btn('CONTINUE',sv?()=>{try{load();mode='play';lines=[];logN=-1;seenN=0;info='';say(`You take it up again on turn ${S.turn}.`,'gold');show(null);centre();refresh()}catch(e){localStorage.removeItem('thornwild.save');refresh()}}:null,['c']);return}
+  if(S.over){pad.className='c1';btn('NEW JOURNEY',title,['n','Enter'],true);return}
+  pad.className=ph?'c5':'c3';
+  if(S.ph==='start'){btn(ph?'ROLL':'ROLL TO MOVE',S.held?null:()=>{info='';rollMove()},['r','Enter'],true);btn('STAY',camp_,['c'],!!S.held)}
+  else{btn('END TURN',camp_,['c','Enter'],true);btn(`DIE ${S.die}`,null)}
+  btn('CENTER',()=>{centre();sfx('sel')},[' ']);
+  btn('ZOOM',()=>{const z=ZOOMS();let k=0;for(let i=0;i<3;i++)if(Math.abs(z[i]-R)<Math.abs(z[k]-R))k=i;setR(z[(k+1)%3],true);centre();sfx('sel')},['z']);
+  if(ph){const n=lines.slice(seenN).filter(l=>l[1]==='bad').length,e=btn(n?`LOG ${n}`:'LOG',()=>{sheet='log';refresh()},['l']);e.classList.add('logb');if(n)e.classList.add('alert')}
+  else{btn('MAP',()=>{sheet='map';refresh()},['m']);btn(Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[])}}
+function camp_(){info='';endTurn();if(S&&!S.over){const sx=cxOf(S.pos)-cam.x+VW_/2,sy=cyOf(S.pos)-cam.y+VH_/2;if(sx<R*3||sy<R*3||sx>VW_-R*3||sy>VH_-R*3)centre()}}
+function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=true;return}el.hidden=false;if(sheet!=='log')logFrom=-1;
+  const close=()=>{sheet='';refresh()},title=()=>{mode='title';S=null;sheet='';dirty=true;show([['THORNWILD','big'],['Lost, on foot, in the wilderness.']]);refresh()};
+  const hd=mk('div','sh',sheet==='menu'?'MENU':sheet==='log'?'LOG':'ALL YOU HAVE SEEN');const x=mk('button','mini','CLOSE');x.type='button';x.onclick=close;hd.appendChild(x);el.appendChild(hd);
+  const b=(t,f)=>{const e=mk('button','sb',t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e)};
+  if(sheet==='menu'){if(S&&mode==='play'){b('WHOLE MAP',()=>{sheet='map';refresh()});b('LOG',()=>{sheet='log';refresh()})}
+    b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO GIVE UP':'GIVE UP THIS JOURNEY',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
+  else if(sheet==='log'){const box=mk('div','sl'),from=Math.max(0,lines.length-150);if(logFrom<0)logFrom=seenN;seenN=lines.length;for(let k=from;k<lines.length;k++){const l=lines[k];box.appendChild(mk('div',l[1]+(k>=logFrom&&logFrom>0?' fresh':''),l[0]))}el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}
+  else if(S){const c=document.createElement('canvas');c.className='whole';el.appendChild(c);el.appendChild(mk('div','sn','The white ring is you. Orange dots are game (food), blue is water, brown is trail, white is mountain, yellow is desert. Black is country you have not seen.'));setTimeout(()=>drawWhole(c),0)}
+  else{sheet='';el.hidden=true}}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S)}
+  if(S&&!S.over&&mode==='play')reaches();else reach=null;
+  $('top').textContent='';$('top').appendChild(mk('span','tt','THORNWILD'));tableau();drawPad();drawHint();drawSheet();drawLog();fit();dirty=true}
+$('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
+
+/* ---------- input ---------- */
+{const pts=new Map();let moved=0,pin=null,last=null;
+  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  cv.addEventListener('pointerdown',e=>{wake();if(cv.setPointerCapture)try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    pts.set(e.pointerId,pos(e));if(pts.size===1){moved=0;last=pos(e)}else if(pts.size===2){const a=[...pts.values()];pin={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1,r:R};moved=99}});
+  cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const p=pos(e);pts.set(e.pointerId,p);
+    if(pts.size===2&&pin){const a=[...pts.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),z=ZOOMS();setR(clamp(pin.r*d/pin.d,z[0]*.8,z[2]*1.15),true);return}
+    if(pts.size===1&&last){const dx=p[0]-last[0],dy=p[1]-last[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>8){cam.x-=dx;cam.y-=dy;clampCam();dirty=true}last=p}});
+  const up=e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);pts.delete(e.pointerId);if(pts.size<2)pin=null;if(pts.size===1)last=[...pts.values()][0];
+    if(pts.size===0&&moved<=8&&mode==='play'&&S&&!S.over&&e.type==='pointerup'){const i=hexAt(p[0],p[1]);if(i<0)return;
+      if(reach&&i in reach.d){walkTo(i);return}
+      const t=ter(i),f=S.feat[i],what=`${f==='base'?'BASE: water and food. ':f==='basin'?'CATCH-BASIN: water. ':f==='food'?'GAME: food. ':f==='wreck'?'THE WRECK. ':''}${t.n}${S.trail[i]==='1'?' with a TRAIL (half a move to enter, and you may follow it whatever the die says)':''}. ${t.d}`;
+      if(i===S.pos)info=`You are here. ${what}`;
+      else if(!S.seen[i])info='Country you have not seen yet.';
+      else info=`${what} ${hdist(i,S.pos)} hex${hdist(i,S.pos)===1?'':'es'} away.${S.ph==='start'?' Roll before you can move.':' Not on a line you can walk this turn.'}`;
+      sfx('sel');refresh()}};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();const z=ZOOMS();setR(clamp(R*(e.deltaY<0?1.12:.89),z[0]*.8,z[2]*1.15),true)},{passive:false})}
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(mode==='play'&&S&&!S.over&&!sheet){const d={w:0,e:1,d:2,s:3,a:4,q:5}[k];if(d!==undefined){e.preventDefault();wake();info='';if(S.ph==='start')rollMove();else stepDir(d);const sx=cxOf(S.pos)-cam.x+VW_/2,sy=cyOf(S.pos)-cam.y+VH_/2;if(sx<R*2||sy<R*2||sx>VW_-R*2||sy>VH_-R*2)centre();after();return}
+    const pan={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];if(pan){e.preventDefault();cam.x+=pan[0]*R*2;cam.y+=pan[1]*R*2;clampCam();dirty=true;return}}
+  if(k==='Escape'&&sheet){sheet='';refresh();return}
+  const b=pads.find(p=>p.keys.includes(k));if(b&&!sheet){e.preventDefault();wake();b.f()}});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(()=>{fit();dirty=true},120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('thornwild.vol');if(v!==null)vol=clamp(+v||0,0,2);const fg=localStorage.getItem('thornwild.fog');if(fg!==null)fog=+fg?1:0;const en=localStorage.getItem('thornwild.enc');if(en!==null)enc=+en?1:0;const sc=localStorage.getItem('thornwild.scen');if(sc!==null)scen=clamp(+sc||0,0,SCEN.length-1)}catch(e){}
+R=ZOOMS()[1];setTone();setSnd();show([['THORNWILD','big'],['Lost, on foot, in the wilderness.']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>

@@ -314,6 +314,31 @@ const GAMES=[
      ring(x+62,y,6,17,0,Math.PI*2);L(x,y-11,x-8,y-11);L(x-8,y-11,x-8,y+11);L(x-8,y+11,x,y+11);
      if(s){g.ink(2);const f=10+Math.round(Math.abs(Math.sin(s*7))*8);L(x-8,y-7,x-8-f,y);L(x-8-f,y,x-8,y+7)}
    }},
+  {slug:'thornwild',title:'THORNWILD',wip:true,
+   blurb:'Lost on foot in a wilderness of hexes. Each turn a die decides how well you can steer, and each turn you need water and food. Watch your life level slide along the index card, and get out before it runs off the end.',
+   tags:'SURVIVAL · 1 PLAYER · TAP OR KEYS',
+   art:(g,s)=>{
+     const L=(a,b,c,d)=>g.line(a,b,c,d),R=17,SQ=Math.sqrt(3);
+     const hex=(x,y)=>{for(let k=0;k<6;k++){const a=k*Math.PI/3,b=(k+1)*Math.PI/3;L(x+R*Math.cos(a),y+R*Math.sin(a),x+R*Math.cos(b),y+R*Math.sin(b))}};
+     const at=(q,r)=>[52+q*R*1.5,40+(r+.5*(q&1))*R*SQ];
+     const land=[[0,0,'w'],[1,0,'w'],[2,0,'h'],[3,0,'m'],[4,0,'m'],[0,1,'p'],[1,1,'w'],[2,1,'p'],[3,1,'h'],[4,1,'p'],[5,1,'r'],[0,2,'r'],[1,2,'p'],[2,2,'p'],[3,2,'p'],[4,2,'r'],[5,0,'p'],[6,1,'d'],[6,0,'d'],[5,2,'p'],[6,2,'d']];
+     for(const [q,r,t] of land){const [x,y]=at(q,r);g.ink(1);hex(x,y);
+       if(t==='w'){g.ink(4);L(x-6,y+5,x,y-6);L(x,y-6,x+6,y+5);L(x-6,y+5,x+6,y+5)}
+       else if(t==='h'){g.ink(2);for(let k=0;k<5;k++){const a=Math.PI+k*Math.PI/5,b=Math.PI+(k+1)*Math.PI/5;L(x+7*Math.cos(a),y+4+7*Math.sin(a),x+7*Math.cos(b),y+4+7*Math.sin(b))}}
+       else if(t==='m'){g.ink(7);L(x-9,y+6,x-2,y-7);L(x-2,y-7,x+2,y-1);L(x+2,y-1,x+5,y-5);L(x+5,y-5,x+10,y+6)}
+       else if(t==='r'){g.ink(6);const w=s?Math.round(Math.sin(s*3+q)*2):0;L(x-8,y-3+w,x-3,y-5+w);L(x-3,y-5+w,x+3,y-1+w);L(x+3,y-1+w,x+8,y-3+w);L(x-8,y+4+w,x-3,y+2+w);L(x-3,y+2+w,x+3,y+6+w);L(x+3,y+6+w,x+8,y+4+w)}
+       else if(t==='d'){g.ink(2);L(x-5,y-3,x-5,y-3);L(x+4,y-5,x+4,y-5);L(x,y+3,x,y+3);L(x+6,y+4,x+6,y+4)}}
+     /* the walker, stepping along a straight line */
+     const k=s?Math.floor((s*1.2)%3):0,[px,py]=at(1+k,2-(k?((1+k)&1?0:1):0)+0);
+     const [ax,ay]=at(1,2),[bx,by]=at(3,2);g.ink(3);if(s)L(ax,ay,bx,by);
+     g.ink(8);const mx=s?ax+(bx-ax)*((s*.5)%1):ax,my=s?ay+(by-ay)*((s*.5)%1):ay;
+     for(let i=0;i<6;i++){const a=i*Math.PI/3,b=(i+1)*Math.PI/3;L(mx+3*Math.cos(a),my-7+3*Math.sin(a),mx+3*Math.cos(b),my-7+3*Math.sin(b))}L(mx,my-4,mx,my+2);L(mx-4,my-2,mx+4,my-2);L(mx,my+2,mx-3,my+7);L(mx,my+2,mx+3,my+7);
+     /* the life level index */
+     g.ink(1);for(let i=0;i<11;i++){const x=40+i*19;L(x,150,x+15,150);L(x+15,150,x+15,164);L(x+15,164,x,164);L(x,164,x,150)}
+     const lv=s?Math.floor((s*.8)%6):1;g.ink(4);{const x=40+lv*19;for(let y=152;y<=162;y+=2)L(x+2,y,x+13,y)}
+     g.ink(6);for(let i=0;i<9;i++){const x=40+i*23;L(x,170,x+19,170);L(x+19,170,x+19,180);L(x+19,180,x,180);L(x,180,x,170)}
+     const wv=s?Math.floor((s*1.6)%4):0;{const x=40+wv*23;for(let y=172;y<=178;y+=2)L(x+2,y,x+17,y)}
+   }},
 ];
 const HUES=[[51,255,102],[255,176,0],[255,255,255]];
 let hue=0;try{const tv=localStorage.getItem('nmg.tone');hue=(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%HUES.length}catch(e){}
