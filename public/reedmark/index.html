@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Reedmark</title>
+<meta name="description" content="Ten years as ruler of a small river kingdom. Trade land, feed your people, sow the fields, and hope for the harvest.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0;display:flex;justify-content:center}
+canvas{touch-action:none;width:auto;cursor:grab}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(5.2em + 8px);overflow:hidden;font-weight:700}
+#hint .hb{font-size:11px;letter-spacing:.03em}#hint .good{color:var(--fuel)}#hint .bad{color:var(--hp)}#hint .gold{color:var(--gold)}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}
+#pad.c1{grid-template-columns:1fr}#pad.c2{grid-template-columns:1fr 1fr}#pad.c3{grid-template-columns:repeat(3,1fr)}#pad.c5{grid-template-columns:repeat(5,1fr);gap:4px}
+#pad .logb.alert{border-color:var(--hp);color:var(--hp);animation:lp 1.8s ease-in-out infinite}
+@keyframes lp{0%,100%{background:var(--bg)}50%{background:rgba(255,120,120,.28)}}
+@media (prefers-reduced-motion:reduce){#pad .logb.alert{animation:none;background:rgba(255,120,120,.2)}}
+#log{height:9em}
+#stat{display:block;border:2px solid var(--fg);padding:4px 6px 5px;font-weight:700;font-variant-numeric:tabular-nums}#stat[hidden]{display:none}
+#stat .th{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+#stat .tr{display:flex;align-items:stretch;gap:5px;margin-top:3px}
+#stat .tn{width:44px;font-size:11px;letter-spacing:.04em;align-self:center}
+#stat .tg{display:grid;gap:2px;flex:1;min-width:0}
+#stat .tb{border:1px solid var(--c);color:var(--c);text-align:center;line-height:1.05;padding:2px 0 1px;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:30px}
+#stat .tb b{font-size:13px;font-weight:700}#stat .tb i{font-style:normal;font-size:10px;opacity:.9}
+#stat .tb.past{opacity:.35}#stat .tb.on{background:var(--c);color:#000;opacity:1}
+#stat .life{--c:var(--fuel)}#stat .water{--c:var(--you)}#stat .food{--c:#ffb86b}
+#stat .water .tb i,#stat .food .tb i{color:var(--hp)}#stat .tb.on i{color:#000}
+#stat .met .tn{text-decoration:underline}
+#top,#menu{display:none}
+#top .tl,#stat .tl{font-size:10px;letter-spacing:.05em;margin-right:4px}.tc.gold{color:var(--gold)}.tc.fuel{color:var(--fuel)}.tc.bad{color:var(--hp)}.tc.you{color:var(--you)}#top .tt,#stat .tt{letter-spacing:.3em}
+#sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:auto;padding:14px 14px 40px;font-size:13px;line-height:1.5;font-weight:700}
+#sheet[hidden]{display:none}
+#sheet .sh{display:flex;justify-content:space-between;align-items:center;letter-spacing:.1em;border-bottom:2px solid var(--fg);padding-bottom:8px;margin-bottom:10px;position:sticky;top:-14px;background:#000;padding-top:14px;margin-top:-14px}
+#sheet .sh .mini{font-size:13px;padding:8px 14px}
+#sheet .sb{display:block;width:100%;max-width:520px;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:13px 6px;margin:0 auto 8px}
+#sheet .sl{max-width:720px;margin:0 auto}#sheet .sl div{padding:1px 0}#sheet .sl .gold{color:var(--gold)}#sheet .sl .bad{color:var(--hp)}#sheet .sl .good{color:var(--fuel)}
+#sheet .sl .fresh{border-left:3px solid var(--hp);padding-left:6px}
+#sheet .sn{margin:12px auto 0;opacity:.8;font-size:12px;max-width:900px}
+#sheet canvas.whole{display:block;width:100%;max-width:900px;margin:0 auto;cursor:default}
+body.ph #app{padding:6px 8px 12px;gap:5px}
+body.ph h1,body.ph #tone,body.ph #snd,body.ph #log{display:none}
+body.ph #stat .tn{width:38px;font-size:10px}body.ph #stat .tb{min-height:28px}
+body.ph #menu{display:inline-block;padding:6px 10px}
+body.ph #top{display:flex;flex:1;min-width:0;gap:9px;align-items:baseline;justify-content:flex-start;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+body.ph #top .tl{font-size:9px;margin-right:3px}
+body.ph #hint{height:calc(5.2em + 8px)}
+body.ttl #hint{height:auto}
+#stat .met .tn{text-decoration:none}body.ph #stat .tn{width:46px}
+body.ph #pad button{min-height:42px;font-size:12px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}#stat .tb b{font-size:15px}#stat .tb i{font-size:11px}#stat .tb{min-height:36px}
+}
+canvas{touch-action:manipulation;cursor:default}
+#pad button.poor{opacity:.5}
+#stat .th .gold{color:var(--gold)}
+#stat .ks{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;align-items:baseline;margin:2px 0 4px}#stat .ks i{font-style:normal;font-size:10px;letter-spacing:.04em;margin-right:4px}#stat .ks .gold{color:var(--gold)}
+#stat .kr{display:flex;align-items:stretch;gap:6px;border-top:1px dotted var(--fg);padding:4px 0}
+#stat .kl{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;line-height:1.2}
+#stat .kl b{font-size:10px;letter-spacing:.06em}#stat .kl .kv{font-size:15px}#stat .kl .kv.bad{color:var(--hp)}#stat .kl i{font-style:normal;font-size:10px;opacity:.9;white-space:nowrap;overflow:hidden}
+#stat .kb{display:grid;grid-template-columns:repeat(4,48px);gap:3px}
+#stat .kb button{font:inherit;font-size:12px;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:0;min-height:40px;cursor:pointer}#stat .kb button:active{background:var(--fg);color:var(--bg)}
+#stat .kf{display:flex;justify-content:space-between;align-items:baseline;border-top:1px dotted var(--fg);padding-top:4px;font-size:10px;letter-spacing:.03em}#stat .kf b{font-size:16px}#stat .kf .gold{color:var(--gold)}#stat .kf .bad{color:var(--hp)}
+body.ph #pad button{min-height:42px;font-size:12px;padding:6px 1px}
+body.ph #hint{height:calc(5.2em + 8px)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>REEDMARK</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="stat"></div>
+  <div id="hint"></div>
+  <div id="pad"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>You rule for ten years. The goal: finish with more than the 100 people you began with, and few of them starved along the way.</li>
+    <li>LAND: buy or sell acres at this year's price. The price changes every year.</li>
+    <li>FEED: each person needs 20 bushels. Anyone unfed starves. If more than 45 in every 100 starve in one year, you are thrown out.</li>
+    <li>SOW: seed costs 1 bushel for every 2 acres. Each person can till 10 acres. The harvest gives 1 to 6 bushels an acre, and you cannot know which.</li>
+    <li>Each year opens with everyone fed and as much sown as the store allows. Change it with the buttons. The last line shows the grain you will have left.</li>
+    <li>GRANARY halves what rats take. WALL turns back raiders. Each is built once.</li>
+    <li>If no one starves, newcomers arrive: more of them when you hold more land and grain per head.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ALL THE RULES</summary>
+    <h2>THE YEAR</h2>
+    <ul>
+      <li>Orders are carried out, then the harvest comes in, then rats, hunger, raiders, plague and newcomers, in that order.</li>
+      <li>Rats, in some years, eat 10 to 30 in every 100 bushels in the store after the harvest; half that with a granary (500 bushels).</li>
+      <li>Raiders, from year 3, take a fifth of the grain and kill about 6 in every 100 people, unless you have a wall (800 bushels).</li>
+      <li>Plague kills half the people. No newcomers arrive in a plague year or a year when anyone starved.</li>
+      <li>Newcomers: a number from 1 to 5, times (20 times your acres plus your grain) divided by 100 times your people, plus 1.</li>
+    </ul>
+    <h2>THE VERDICT</h2>
+    <ul>
+      <li>GOLDEN: 150 people or more, and 3 in 100 or fewer starved a year on average.</li>
+      <li>FAIR: 100 people or more, and 10 in 100 or fewer starved.</li>
+      <li>HARD: you lasted, but with fewer than 100 people or more than 10 in 100 starved.</li>
+      <li>RUINOUS: under 60 people, or more than a third starved.</li>
+    </ul>
+    <h2>RANK AND SCORE</h2>
+    <ul>
+      <li>STEWARD: 3200 bushels, kinder harvests, less trouble. KING: 2800 bushels. TYRANT: 2400 bushels, poorer harvests, more rats, raiders and plague.</li>
+      <li>Score: people, plus a tenth of your acres, plus grain over 200; halved for a HARD reign, one and a half for GOLDEN; times 1, 2 or 3 for the rank. A ruinous reign scores nothing.</li>
+      <li>The reign is saved as you go. CONTINUE picks it up.</li>
+    </ul>
+  </details>
+  <div id="sheet" hidden></div>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ch=p=>Math.random()<p;
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG)};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={sel:[[700,.03]],tick:[[500,.02]],no:[[120,.07]],build:[[262,.05],[330,.05],[392,.08]],good:[[440,.05],[554,.07]],bad:[['n',.06],[180,.12,90]],year:[[262,.06],[330,.06],[392,.1]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]],lose:[[440,.25,220],[220,.3,110],[110,.5,50]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('reedmark.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- the rules, as numbers ---------- */
+let YEARS=10,EAT=20,TILL=10,GRANARY=500,WALL=800;
+/* yield: bushels an acre, picked from this list. plague, rats, raid: chance each year */
+const RANKS=[{n:'STEWARD',grain:3200,yield:[2,3,3,4,4,5,5,6],plague:.08,rats:.3,raid:.12,mult:1},{n:'KING',grain:2800,yield:[1,2,3,3,4,4,5,6],plague:.13,rats:.4,raid:.2,mult:2},{n:'TYRANT',grain:2400,yield:[1,2,2,3,3,4,5,6],plague:.18,rats:.5,raid:.28,mult:3}];
+let S=null,FAST=false,mode='title',rank=1,lines=[],logN=-1,seenN=0;
+function say(t,c,quiet){lines.push([t,c||'']);if(S&&!quiet)S.msg=[t,c||'']}
+function newGame(){const R=RANKS[rank];S={rank,year:1,pop:100,land:1000,grain:R.grain,price:rnd(17,26),buy:0,feed:0,plant:0,granary:0,wall:0,starved:0,pct:0,over:null,msg:null,last:null,hist:[]};
+  mode='play';lines=[];logN=-1;seenN=0;plan0();
+  say(`You rule Reedmark for ten years. 100 people, 1000 acres, ${R.grain} bushels of grain.`,'gold');
+  say('Each year: trade land, feed your people, sow the fields. Then the year happens to you.','',true);
+  if(typeof show==='function')show(null);sfx('year');after()}
+/* what the grain store would be after this year's orders */
+const left=()=>S.grain-S.buy*S.price-S.feed-Math.ceil(S.plant/2);
+const maxPlant=()=>Math.min(S.land+S.buy,S.pop*TILL);
+/* a sensible starting order each year: feed everyone if you can, sow what is left */
+function plan0(){S.buy=0;S.feed=Math.min(S.pop*EAT,Math.floor(S.grain/EAT)*EAT);S.plant=0;S.plant=clamp(Math.min(maxPlant(),left()*2),0,maxPlant())}
+function fix(){S.buy=clamp(S.buy,-S.land,Math.floor(Math.max(0,S.grain)/S.price));S.feed=clamp(S.feed,0,S.pop*EAT);
+  while(left()<0&&S.plant>0)S.plant=Math.max(0,S.plant-Math.min(S.plant,-left()*2));while(left()<0&&S.feed>0)S.feed=Math.max(0,S.feed-EAT);while(left()<0&&S.buy>0)S.buy--;
+  S.plant=clamp(S.plant,0,maxPlant())}
+function setBuy(d){if(!S||S.over)return;const b=S.buy;S.buy+=d;if(d>0&&left()<0)S.buy=b+Math.max(0,Math.floor((left()+d*S.price)/S.price));fix();sfx(S.buy===b?'no':'tick');after()}
+function setFeed(d){if(!S||S.over)return;const b=S.feed;S.feed=clamp(S.feed+d,0,S.pop*EAT);if(left()<0)S.feed=Math.max(0,S.feed-Math.ceil(-left()/EAT)*EAT);sfx(S.feed===b?'no':'tick');after()}
+function setPlant(d){if(!S||S.over)return;const b=S.plant;S.plant=clamp(S.plant+d,0,maxPlant());if(left()<0)S.plant=Math.max(0,S.plant+left()*2);sfx(S.plant===b?'no':'tick');after()}
+function build(k){if(!S||S.over||S[k])return;const c=k==='granary'?GRANARY:WALL;if(left()<c){sfx('no');say(`${k==='granary'?'A granary':'A wall'} costs ${c} bushels, and these orders leave ${left()}.`,'');return after()}
+  S.grain-=c;S[k]=1;sfx('build');say(k==='granary'?'The granary is raised. Rats will take half as much.':'The wall is raised. Raiders will break on it.','good');after()}
+function endYear(){if(!S||S.over)return;fix();const R=RANKS[S.rank],p=[];let bad=false;
+  S.land+=S.buy;S.grain-=S.buy*S.price+S.feed+Math.ceil(S.plant/2);
+  const y=R.yield[ri(R.yield.length)],crop=S.plant*y;S.grain+=crop;p.push(`The harvest gave ${y} bushel${y>1?'s':''} an acre: ${crop} in all.`);
+  if(ch(R.rats)){const lost=Math.floor(S.grain*rnd(10,30)/100/(S.granary?2:1));S.grain-=lost;p.push(`Rats ate ${lost} bushels${S.granary?', even with the granary':''}.`);bad=true}
+  const fed=Math.floor(S.feed/EAT),starve=Math.max(0,S.pop-fed),pc=starve/S.pop;
+  if(starve){S.pop-=starve;S.starved+=starve;p.push(`${starve} ${starve>1?'people':'person'} starved.`);bad=true}
+  S.pct+=pc;
+  if(pc>.45){S.hist.push({y,starve});say(`Year ${S.year}. ${p.join(' ')}`,'bad',true);return end('deposed')}
+  if(S.year>=3&&ch(R.raid)){if(S.wall)p.push('Raiders came down the river and broke on your wall.');else{const g=Math.floor(S.grain*.2),k=Math.max(1,Math.floor(S.pop*.06));S.grain-=g;S.pop-=k;p.push(`Raiders came down the river: ${g} bushels taken, ${k} killed.`);bad=true}}
+  if(ch(R.plague)){const k=Math.floor(S.pop/2);S.pop-=k;p.push(`PLAGUE. ${k} died.`);bad=true}
+  else if(!starve){const imm=Math.floor(rnd(1,5)*(20*S.land+S.grain)/S.pop/100)+1;S.pop+=imm;p.push(`${imm} newcomers settled.`)}
+  S.hist.push({y,starve});S.last={y,starve};say(`Year ${S.year}. ${p.join(' ')}`,bad?'bad':'good');sfx(bad?'bad':'good');
+  if(S.pop<1)return end('empty');
+  if(S.year>=YEARS)return end('done');
+  S.year++;S.price=rnd(17,26);plan0();after()}
+function verdict(){const P=S.pct/YEARS*100;return P>33||S.pop<60?0:P>10||S.pop<100?1:P>3||S.pop<150?2:3}
+const VERD=['A RUINOUS REIGN','A HARD REIGN','A FAIR REIGN','A GOLDEN REIGN'];
+function end(k){S.over=k;const R=RANKS[S.rank],key='reedmark.best'+S.rank;let best=0;try{best=+localStorage.getItem(key)||0}catch(e){}
+  if(k==='done'){const v=verdict(),L=(S.land/S.pop).toFixed(1),P=Math.round(S.pct/YEARS*100);S.v=v;const sc=v<1?0:Math.round((S.pop+S.land/10+S.grain/200)*(v/2)*R.mult);S.score=sc;if(sc>best){best=sc;try{localStorage.setItem(key,best)}catch(e){}}
+    say(`Ten years. ${S.pop} people, ${S.land} acres (${L} each), ${S.grain} bushels. ${S.starved} starved in your reign, ${P}% a year on average. ${VERD[v]}.`,v?'gold':'bad');sfx(v>1?'win':v?'good':'lose');
+    if(typeof show==='function')show([[VERD[v],'big'],[`${S.pop} people (you began with 100), ${P}% starved a year.`],[v?`Score ${sc}. Best as ${R.n}: ${best}.`:'The people will not remember you kindly.']])}
+  else{say(k==='deposed'?`Year ${S.year}. Nearly half your people starved in a single year. They drag you from the palace.`:'No one is left to rule.','bad');sfx('lose');if(typeof show==='function')show([[k==='deposed'?'DEPOSED':'AN EMPTY LAND','big'],[`Year ${S.year} of ${YEARS}.`]])}
+  try{localStorage.removeItem('reedmark.save')}catch(e){}if(typeof refresh==='function')refresh()}
+function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('reedmark.save',JSON.stringify(S))}catch(e){}}
+
+/* ---------- the land, drawn ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=200,DPR=1,sheet='',logFrom=-1,sure=0,pads=[];
+const PH=()=>!WIDE.matches;
+const C={sea:'#6cb8ff',gold:'#ffdc6b',leaf:'#2fe05a',wood:'#e0b56a',grey:'#b3b3b3',dim:'#5a5a5a',red:'#ff9a9a'};
+function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let w,h;
+  if(WIDE.matches){w=Math.max(300,v.clientWidth-4);h=Math.max(220,v.clientHeight-4);if(h>w*.7)h=Math.round(w*.7)}
+  else{const vh=(window.visualViewport&&visualViewport.height)||window.innerHeight||740;w=Math.max(240,(v.clientWidth||330)-4);h=clamp(Math.round(vh-520),120,Math.round(w*.6))}
+  if(w===VW_&&h===VH_&&d===DPR&&cv.width)return;VW_=w;VH_=h;DPR=d;cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px'}
+function P(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
+function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,VW_,VH_);
+  const K=Math.min(VW_/320,VH_/190),ox=(VW_-320*K)/2,oy=(VH_-190*K)/2;ctx.translate(ox,oy);ctx.scale(K,K);ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=1.5;
+  const s=S||{pop:100,land:1000,grain:2800,plant:600,buy:0,granary:0,wall:0,year:1};
+  /* sun, hills, river */
+  ctx.strokeStyle=C.gold;ctx.beginPath();ctx.arc(272,26,11,0,6.3);ctx.stroke();
+  ctx.strokeStyle=C.dim;P(0,62,40,48,84,60,130,44,180,58,236,46,290,60,320,52);
+  ctx.strokeStyle=C.sea;ctx.beginPath();ctx.moveTo(0,84);ctx.bezierCurveTo(80,70,150,96,320,78);ctx.stroke();for(let k=0;k<5;k++){const x=((k*70+t/80)%340)-10;P(x,88+(k%2)*5,x+10,88+(k%2)*5)}
+  /* fields: one strip for each hundred acres, sown ones hatched */
+  const land=Math.max(0,s.land+s.buy),n=Math.min(16,Math.ceil(land/100)),sown=s.plant/100;
+  for(let k=0;k<n;k++){const col=k%8,row=Math.floor(k/8),x=8+col*23,y=104+row*40,w=20,h=34;ctx.strokeStyle=k<sown?C.leaf:C.dim;ctx.strokeRect(x,y,w,h);if(k<sown){const part=Math.min(1,sown-k);for(let q=0;q<5*part;q++)P(x+3+q*3.5,y+h-3,x+3+q*3.5,y+5+Math.sin(t/500+q+k)*1.5)}}
+  /* the town: a hut for each ten people */
+  const huts=Math.min(24,Math.ceil(s.pop/10));ctx.strokeStyle=C.wood;for(let k=0;k<huts;k++){const col=k%8,row=Math.floor(k/8),x=204+col*14,y=118+row*20;P(x,y+10,x,y+4,x+5,y,x+10,y+4,x+10,y+10,x,y+10)}
+  /* the grain store */
+  {const x=204,y=176,w=108,f=Math.min(1,s.grain/6000);ctx.strokeStyle=C.gold;ctx.strokeRect(x,y,w,8);ctx.fillStyle=C.gold;ctx.fillRect(x+1,y+1,(w-2)*f,6)}
+  if(s.granary){ctx.strokeStyle=C.gold;P(186,112,186,96,194,88,202,96,202,112,186,112);P(190,112,190,104,198,104,198,112)}
+  if(s.wall){ctx.strokeStyle=C.grey;P(198,100,316,100);for(let x=200;x<316;x+=10)P(x,100,x,95,x+5,95,x+5,100)}
+  }
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+function tableau(){const el=$('stat');el.textContent='';if(mode!=='play'||!S){el.hidden=true;return}el.hidden=false;
+  const hd=mk('div','th');hd.appendChild(mk('span','',`YEAR ${S.year}/${YEARS}`));hd.appendChild(mk('span','gold',`LAND ${S.price} BUSHELS AN ACRE`));el.appendChild(hd);
+  const st=mk('div','ks');const it=(l,v,cls)=>{const e=mk('span',cls||'');e.appendChild(mk('i','',l));e.appendChild(mk('b','',String(v)));st.appendChild(e)};
+  it('PEOPLE',S.pop);it('ACRES',S.land);it('GRAIN',S.grain,'gold');el.appendChild(st);
+  if(S.over)return;
+  const row=(name,val,note,steps,f,cls)=>{const r=mk('div','kr');const a=mk('div','kl');a.appendChild(mk('b','',name));a.appendChild(mk('span','kv '+(cls||''),val));a.appendChild(mk('i','',note));r.appendChild(a);const g=mk('div','kb');for(const[t,d]of steps){const b=mk('button','',t);b.type='button';b.onclick=()=>{wake();f(d)};g.appendChild(b)}r.appendChild(g);el.appendChild(r)};
+  const fed=Math.floor(S.feed/EAT),hungry=S.pop-fed,mp=maxPlant();
+  row('LAND',S.buy>0?`BUY ${S.buy}`:S.buy<0?`SELL ${-S.buy}`:'HOLD',S.buy?`${S.buy>0?'costs':'brings'} ${Math.abs(S.buy)*S.price}`:'no trade',[['\u221250',-50],['\u221210',-10],['+10',10],['+50',50]],setBuy);
+  row('FEED',`${fed} OF ${S.pop}`,hungry?`${hungry} WILL STARVE${hungry/S.pop>.45?' \u2013 YOU FALL':''}`:`${S.feed} bushels`,[['NONE',-1e6],['\u221210',-10*EAT],['+10',10*EAT],['ALL',1e6]],setFeed,hungry?'bad':'');
+  row('SOW',`${S.plant} ACRES`,S.plant>=mp?(mp<S.land+S.buy?'all your people can till':'every acre'):`seed ${Math.ceil(S.plant/2)}; room for ${mp}`,[['NONE',-1e6],['\u221250',-50],['+50',50],['ALL',1e6]],setPlant);
+  const lf=mk('div','kf');lf.appendChild(mk('span','','GRAIN LEFT IN STORE AFTER THESE ORDERS'));lf.appendChild(mk('b',left()<S.pop*EAT/2?'bad':'gold',String(left())));el.appendChild(lf)}
+function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+function drawHint(){const h=$('hint');h.textContent='';
+  if(mode!=='play'||!S){const R=RANKS[rank];let b=0;try{b=+localStorage.getItem('reedmark.best'+rank)||0}catch(e){}
+    h.appendChild(mk('div','gold','Ten years on the throne. Three orders a year: land, bread, seed. End with more people than you began with.'));h.appendChild(mk('div','',`${R.n}: ${R.grain} bushels to start${rank===0?', kinder harvests':rank===2?', poor harvests, more plague and raiders':''}. Score \u00d7${R.mult}.`+(b?` Best ${b}.`:'')));return}
+  if(S.msg)h.appendChild(mk('div',S.msg[1],S.msg[0]))}
+const title=()=>{mode='title';S=null;sheet='';show([['REEDMARK','big'],['Ten years a ruler']]);refresh()};
+function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
+  const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('reedmark.save')}catch(e){}pad.className='c3';
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('reedmark.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn('TAKE THE THRONE',newGame,['n','Enter'],true);
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('reedmark.save'));if(!S.pop||!S.price)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;say(`Year ${S.year} of your reign.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('reedmark.save');refresh()}}:null,['c']);return}
+  if(S.over){pad.className='c1';btn('NEW REIGN',title,['n','Enter'],true);return}
+  pad.className='c3';
+  btn(S.granary?'GRANARY \u2713':`GRANARY ${GRANARY}`,S.granary?null:()=>build('granary'),['g'],false,0,left()<GRANARY?'poor':'');
+  btn(S.wall?'WALL \u2713':`WALL ${WALL}`,S.wall?null:()=>build('wall'),['w'],false,0,left()<WALL?'poor':'');
+  if(ph){const k=lines.slice(seenN).filter(l=>l[1]==='bad').length,e=btn(k?`LOG ${k}`:'LOG',()=>{sheet='log';refresh()},[]);e.classList.add('logb');if(k)e.classList.add('alert')}else btn(Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[]);
+  btn('END THE YEAR',endYear,['Enter','e'],true,3)}
+function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=true;return}el.hidden=false;if(sheet!=='log')logFrom=-1;
+  const hd=mk('div','sh',sheet==='menu'?'MENU':'THE CHRONICLE');const x=mk('button','mini','CLOSE');x.type='button';x.onclick=()=>{sheet='';refresh()};hd.appendChild(x);el.appendChild(hd);
+  const b=(t,f)=>{const e=mk('button','sb',t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e);return e};
+  if(sheet==='menu'){if(S&&mode==='play')b('THE CHRONICLE',()=>{sheet='log';refresh()});
+    b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO ABDICATE':'ABDICATE',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
+  else{const box=mk('div','sl');if(logFrom<0)logFrom=seenN;seenN=lines.length;lines.forEach((l,k)=>box.appendChild(mk('div',l[1]+(k>=logFrom&&logFrom>0?' fresh':''),l[0])));el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S)}
+  $('top').textContent='';$('top').appendChild(mk('span','tt','REEDMARK'));tableau();drawPad();drawHint();drawSheet();drawLog();fit()}
+$('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(k==='Escape'&&sheet){sheet='';refresh();return}const b=pads.find(p=>p.keys.includes(k));if(b&&!sheet){e.preventDefault();wake();b.f()}});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(fit,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('reedmark.vol');if(v!==null)vol=clamp(+v||0,0,2);const rk=localStorage.getItem('reedmark.rank');if(rk!==null)rank=clamp(+rk||0,0,2)}catch(e){}
+setTone();setSnd();show([['REEDMARK','big'],['Ten years a ruler']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Gravenhall</title>
+<meta name="description" content="A murder at the manor. Search the rooms, question six people, catch the one who lies, and name who, how and where before the constable comes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0;display:flex;justify-content:center}
+canvas{touch-action:none;width:auto;cursor:grab}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(5.2em + 8px);overflow:hidden;font-weight:700}
+#hint .hb{font-size:11px;letter-spacing:.03em}#hint .good{color:var(--fuel)}#hint .bad{color:var(--hp)}#hint .gold{color:var(--gold)}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}
+#pad.c1{grid-template-columns:1fr}#pad.c2{grid-template-columns:1fr 1fr}#pad.c3{grid-template-columns:repeat(3,1fr)}#pad.c5{grid-template-columns:repeat(5,1fr);gap:4px}
+#pad .logb.alert{border-color:var(--hp);color:var(--hp);animation:lp 1.8s ease-in-out infinite}
+@keyframes lp{0%,100%{background:var(--bg)}50%{background:rgba(255,120,120,.28)}}
+@media (prefers-reduced-motion:reduce){#pad .logb.alert{animation:none;background:rgba(255,120,120,.2)}}
+#log{height:9em}
+#stat{display:block;border:2px solid var(--fg);padding:4px 6px 5px;font-weight:700;font-variant-numeric:tabular-nums}#stat[hidden]{display:none}
+#stat .th{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+#stat .tr{display:flex;align-items:stretch;gap:5px;margin-top:3px}
+#stat .tn{width:44px;font-size:11px;letter-spacing:.04em;align-self:center}
+#stat .tg{display:grid;gap:2px;flex:1;min-width:0}
+#stat .tb{border:1px solid var(--c);color:var(--c);text-align:center;line-height:1.05;padding:2px 0 1px;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:30px}
+#stat .tb b{font-size:13px;font-weight:700}#stat .tb i{font-style:normal;font-size:10px;opacity:.9}
+#stat .tb.past{opacity:.35}#stat .tb.on{background:var(--c);color:#000;opacity:1}
+#stat .life{--c:var(--fuel)}#stat .water{--c:var(--you)}#stat .food{--c:#ffb86b}
+#stat .water .tb i,#stat .food .tb i{color:var(--hp)}#stat .tb.on i{color:#000}
+#stat .met .tn{text-decoration:underline}
+#top,#menu{display:none}
+#top .tl,#stat .tl{font-size:10px;letter-spacing:.05em;margin-right:4px}.tc.gold{color:var(--gold)}.tc.fuel{color:var(--fuel)}.tc.bad{color:var(--hp)}.tc.you{color:var(--you)}#top .tt,#stat .tt{letter-spacing:.3em}
+#sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:auto;padding:14px 14px 40px;font-size:13px;line-height:1.5;font-weight:700}
+#sheet[hidden]{display:none}
+#sheet .sh{display:flex;justify-content:space-between;align-items:center;letter-spacing:.1em;border-bottom:2px solid var(--fg);padding-bottom:8px;margin-bottom:10px;position:sticky;top:-14px;background:#000;padding-top:14px;margin-top:-14px}
+#sheet .sh .mini{font-size:13px;padding:8px 14px}
+#sheet .sb{display:block;width:100%;max-width:520px;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:13px 6px;margin:0 auto 8px}
+#sheet .sl{max-width:720px;margin:0 auto}#sheet .sl div{padding:1px 0}#sheet .sl .gold{color:var(--gold)}#sheet .sl .bad{color:var(--hp)}#sheet .sl .good{color:var(--fuel)}
+#sheet .sl .fresh{border-left:3px solid var(--hp);padding-left:6px}
+#sheet .sn{margin:12px auto 0;opacity:.8;font-size:12px;max-width:900px}
+#sheet canvas.whole{display:block;width:100%;max-width:900px;margin:0 auto;cursor:default}
+body.ph #app{padding:6px 8px 12px;gap:5px}
+body.ph h1,body.ph #tone,body.ph #snd,body.ph #log{display:none}
+body.ph #stat .tn{width:38px;font-size:10px}body.ph #stat .tb{min-height:28px}
+body.ph #menu{display:inline-block;padding:6px 10px}
+body.ph #top{display:flex;flex:1;min-width:0;gap:9px;align-items:baseline;justify-content:flex-start;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+body.ph #top .tl{font-size:9px;margin-right:3px}
+body.ph #hint{height:calc(5.2em + 8px)}
+body.ttl #hint{height:auto}
+#stat .met .tn{text-decoration:none}body.ph #stat .tn{width:46px}
+body.ph #pad button{min-height:42px;font-size:12px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}#stat .tb b{font-size:15px}#stat .tb i{font-size:11px}#stat .tb{min-height:36px}
+}
+canvas{touch-action:manipulation;cursor:pointer}
+#stat .th .bad{color:var(--hp)}#stat .th .gold{color:var(--gold)}
+#stat .nb{display:flex;align-items:stretch;gap:5px;margin-top:3px}
+#stat .nn{width:44px;font-size:10px;letter-spacing:.04em;align-self:center}
+#stat .ng{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;flex:1;min-width:0}
+#stat .nb:last-child .ng{grid-template-columns:repeat(5,1fr)}
+.nc{font:inherit;font-size:11px;font-weight:700;color:var(--fg);background:var(--bg);border:1px solid var(--fg);border-radius:0;padding:5px 0;min-width:0;overflow:hidden;white-space:nowrap;cursor:pointer}
+.nc.out{text-decoration:line-through;opacity:.4;border-style:dotted}.nc.hot{background:var(--gold);color:#000;border-color:var(--gold)}
+#sheet .ah{max-width:520px;margin:10px auto 4px;letter-spacing:.1em;color:var(--gold)}
+#sheet .ag{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;max-width:520px;margin:0 auto}#sheet .ag .nc{font-size:13px;padding:11px 2px}
+#sheet .sl .dimmed{opacity:.5}#sheet .sl div{padding:3px 0}
+#sheet .sb:disabled{opacity:.35;border-style:dotted}
+body.ph #pad button{min-height:42px;font-size:12px;padding:6px 1px}
+body.ph #stat .nn{width:36px;font-size:9px}body.ph .nc{font-size:10px;padding:6px 0}
+#hint{height:calc(6.5em + 8px)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>GRAVENHALL</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="stat"></div>
+  <div id="hint"></div>
+  <div id="pad"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>Sir Edmund was killed at eight, in one of the nine rooms, by one of six people, with one of six weapons. Name all three before the constable comes.</li>
+    <li>Tap a room joined by a door to walk there. SEARCH the room you are in. ASK anyone in the room with you. Each of these takes one action; reading again is free.</li>
+    <li>Five people tell the truth. The killer lies about where they were at eight.</li>
+    <li>A search shows how many people were in that room at eight, and any weapon kept there. A weapon you find is not the murder weapon. The murder room shows the signs.</li>
+    <li>The card under the plan is your notebook. Tap a name, weapon or room to strike it out; tap again to flag it; again to clear. Things you have seen for yourself are struck out for you.</li>
+    <li>NOTES lists everything said and found. ACCUSE when you are sure.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ALL THE RULES</summary>
+    <h2>HOW TO REASON</h2>
+    <ul>
+      <li>No honest witness was in the murder room at eight, and none was with the killer.</li>
+      <li>Two people who each say they were with the other are both telling the truth.</li>
+      <li>If someone says they were with a person who denies it, one of the two is the killer. The count of people in that room settles which.</li>
+      <li>Someone who says they were alone is clear only if a search of that room shows exactly one person at eight. If it shows no one, you have your liar.</li>
+      <li>The killer may also claim to have seen the murder weapon in its place. Trust weapon sightings only from people you have cleared, or check the room yourself.</li>
+      <li>The murder weapon is never found: it is the one left when the other five are accounted for.</li>
+    </ul>
+    <h2>THE HOUSE</h2>
+    <ul>
+      <li>The rooms, the doors, the killer, the weapon, and where everyone was are new every case. Every case can be solved for certain from what is there to be found.</li>
+      <li>People drift from room to room as time passes. The plan shows where they are now; grey figures have already been questioned.</li>
+      <li>On a keyboard, the arrow keys walk through doors.</li>
+    </ul>
+    <h2>RANK AND SCORE</h2>
+    <ul>
+      <li>CONSTABLE: 30 actions and one wrong accusation forgiven (it costs 3 actions and tells you how many of the three were right). INSPECTOR: 25 actions. SLEUTH: 21 actions.</li>
+      <li>Score: 10, plus 5 for each action left, times 1, 2 or 3 for the rank.</li>
+      <li>The case is saved after every action. CONTINUE picks it up.</li>
+    </ul>
+  </details>
+  <div id="sheet" hidden></div>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ch=p=>Math.random()<p;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG)};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={sel:[[700,.03]],step:[[150,.03],[130,.03]],no:[[120,.07]],search:[[300,.04],[360,.04],[430,.06]],talk:[[440,.04],[392,.04],[440,.06]],mark:[[600,.03]],find:[[392,.08],[523,.08],[659,.14]],clock:[[880,.03]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]],lose:[[440,.25,220],[220,.3,110],[110,.5,50]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('gravenhall.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- the house and the people in it ---------- */
+const WHO=[{n:'LADY VANE',s:'VANE'},{n:'DR MARSH',s:'MARSH'},{n:'COLONEL PIKE',s:'PIKE'},{n:'MISS THORN',s:'THORN'},{n:'CRANE THE BUTLER',s:'CRANE'},{n:'MRS ASH THE COOK',s:'ASH'}];
+const ARM=['DAGGER','POKER','PISTOL','POISON','CORD','MALLET'];
+const ROOM=[{n:'HALL',s:'HALL'},{n:'LIBRARY',s:'LIBR'},{n:'STUDY',s:'STUDY'},{n:'KITCHEN',s:'KITCH'},{n:'DINING ROOM',s:'DINING'},{n:'PARLOUR',s:'PARL'},{n:'CELLAR',s:'CELLAR'},{n:'GALLERY',s:'GALL'},{n:'CHAPEL',s:'CHAPEL'}];
+const NW=6,NA=6,NR=9;
+const RANKS=[{n:'CONSTABLE',time:30,second:1,mult:1},{n:'INSPECTOR',time:25,second:0,mult:2},{n:'SLEUTH',time:21,second:0,mult:3}];
+let S=null,FAST=false,mode='title',rank=1,lines=[],logN=-1,seenN=0;
+function say(t,c,quiet){lines.push([t,c||'']);if(S&&!quiet)S.msg=[t,c||'']}
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const clock=n=>{const m=21*60+n*10,h=Math.floor(m/60)%24,mm=m%60;return `${((h+11)%12)+1}:${mm<10?'0':''}${mm}${h>=12&&h<24?' PM':' AM'}`};
+/* rooms sit on a 3 by 3 plan; pos[slot]=room, at[room]=slot; door[a][b] true when slots a and b share a door */
+function newGame(){const R=RANKS[rank],pos=shuf([0,1,2,3,4,5,6,7,8]),at=[];pos.forEach((r,s)=>at[r]=s);
+  const edges=[];for(let s=0;s<9;s++){if(s%3<2)edges.push([s,s+1]);if(s<6)edges.push([s,s+3])}
+  let door;for(;;){const cut=shuf(edges.slice()).slice(0,rnd(2,3)).map(e=>e.join());door=edges.filter(e=>!cut.includes(e.join()));const seen=new Set([0]),q=[0];while(q.length){const c=q.pop();for(const[a,b]of door){const n=a===c?b:b===c?a:-1;if(n>=0&&!seen.has(n)){seen.add(n);q.push(n)}}}if(seen.size===9)break}
+  const c=ri(NW),w=ri(NA),m=ri(NR);
+  /* where everyone truly was at the hour. No innocent was in the murder room. */
+  const was=[];for(let i=0;i<NW;i++){if(i===c){was[i]=m;continue}const taken=[...new Set(was.filter((r,j)=>r!==undefined&&j!==c))];let r;if(taken.length&&ch(.42))r=taken[ri(taken.length)];else do r=ri(NR);while(r===m);was[i]=r}
+  /* the five innocent weapons lie about the house */
+  const lies=[];for(let a=0;a<NA;a++)lies[a]=a===w?-1:ri(NR);
+  const inRoom=r=>was.map((x,i)=>x===r&&i!==c?i:-1).filter(i=>i>=0),armsIn=r=>lies.map((x,a)=>x===r?a:-1).filter(a=>a>=0);
+  const stmt=[];for(let i=0;i<NW;i++){if(i!==c){const ws=armsIn(was[i]);stmt[i]={room:was[i],with:inRoom(was[i]).filter(j=>j!==i),arm:ws.length&&ch(.75)?ws[ri(ws.length)]:-1};continue}
+    /* the culprit's lie: an empty room, or a room shared with someone who will deny it */
+    const empty=[];for(let r=0;r<NR;r++)if(r!==m&&!inRoom(r).length)empty.push(r);const occ=[];for(let r=0;r<NR;r++)if(r!==m&&inRoom(r).length)occ.push(r);
+    const L=empty.length&&(ch(.55)||!occ.length)?empty[ri(empty.length)]:occ[ri(occ.length)],ws=armsIn(L);stmt[i]={room:L,with:inRoom(L),arm:ch(.5)?w:ws.length?ws[ri(ws.length)]:-1}}
+  const cnt=[];for(let r=0;r<NR;r++)cnt[r]=inRoom(r).length;
+  const hall=0,now=[];for(let i=0;i<NW;i++)do now[i]=ri(NR);while(now[i]===hall&&ch(.7));
+  S={rank,pos,at,door:door.map(e=>e.join()),sol:{c,w,m},was,lies,stmt,cnt,now,me:hall,t:0,time:R.time,asked:[],searched:[],mark:{w:new Array(NW).fill(0),a:new Array(NA).fill(0),r:new Array(NR).fill(0)},strikes:0,over:null,msg:null,acc:{c:-1,w:-1,m:-1}};
+  mode='play';lines=[];logN=-1;seenN=0;
+  say(`Sir Edmund Hale lies dead at the foot of the stairs. He was killed elsewhere in the house, at the stroke of eight, and carried here.`,'gold');
+  say(`Six people were in the house. One of them did it, and that one will lie to you. The constable comes at ${clock(R.time)}: name the killer, the weapon and the room before then.`,'',true);
+  if(typeof show==='function')show(null);sfx('find');after()}
+const linked=(a,b)=>{const x=S.at[a],y=S.at[b];return S.door.includes(x<y?x+','+y:y+','+x)};
+function dist(a,b){if(a===b)return 0;const d={[a]:0},q=[a];for(let h=0;h<q.length;h++){const c=q[h];for(let n=0;n<NR;n++){if(n in d||!linked(c,n))continue;d[n]=d[c]+1;if(n===b)return d[n];q.push(n)}}return 99}
+/* every action takes ten minutes, and the household drifts about meanwhile */
+function tick(){S.t++;for(let i=0;i<NW;i++)if(ch(.3)){const o=[];for(let n=0;n<NR;n++)if(linked(S.now[i],n))o.push(n);S.now[i]=o[ri(o.length)]}
+  if(S.t>=S.time&&!S.over)end('late')}
+function go(r){if(!S||S.over||r===S.me)return;if(!linked(S.me,r)){sfx('no');say(`No door leads from the ${ROOM[S.me].n} to the ${ROOM[r].n}.`,'');return after()}
+  S.me=r;sfx('step');tick();if(!S.over){const p=S.now.map((x,i)=>x===r?WHO[i].n:'').filter(Boolean);say(`${clock(S.t)}. The ${ROOM[r].n}. ${p.length?list(p)+(p.length>1?' are':' is')+' here.':'No one is here.'}${S.searched.includes(r)?'':' Not yet searched.'}`,'')}after()}
+function found(r){const ws=S.lies.map((x,a)=>x===r?a:-1).filter(a=>a>=0),t=ws.length?` The ${list(ws.map(a=>ARM[a]))} ${ws.length>1?'are':'is'} here, clean and in ${ws.length>1?'their':'its'} place.`:' No weapon is kept here.';
+  if(r===S.sol.m)return `THE ${ROOM[r].n}: a chair overturned, a dark stain scrubbed in haste. THE MURDER WAS DONE HERE.${t}`;
+  const n=S.cnt[r];return `THE ${ROOM[r].n}: ${n===0?'cold hearth, dust undisturbed. NO ONE was in here at eight.':n===1?'one chair drawn up, one glass. ONE person was in here at eight.':`${['','','TWO','THREE','FOUR','FIVE'][n]} people were in here at eight, by the glasses and the chairs.`}${t}`}
+function search(){if(!S||S.over)return;const r=S.me;if(S.searched.includes(r)){say(found(r),'');sfx('sel');return after()}S.searched.push(r);S.lies.forEach((x,a)=>{if(x===r)S.mark.a[a]=1});S.mark.r[r]=r===S.sol.m?2:1;
+  sfx(r===S.sol.m?'find':'search');tick();say(found(r),r===S.sol.m?'gold':'good');after()}
+function told(i){const st=S.stmt[i];return `${WHO[i].n}: "At eight I was in the ${ROOM[st.room].n}, ${st.with.length?'with '+list(st.with.map(j=>WHO[j].n)):'alone'}.${st.arm>=0?` The ${ARM[st.arm]} was there, in its place.`:''}"`}
+function ask(i){if(!S||S.over||S.now[i]!==S.me)return;if(S.asked.includes(i)){say(told(i),'');sfx('sel');return after()}S.asked.push(i);sfx('talk');tick();say(told(i),'good');after()}
+function cycle(k,i){if(!S||S.over)return;if(k==='a'&&S.lies[i]>=0&&S.searched.includes(S.lies[i]))return;if(k==='r'&&S.searched.includes(i))return;S.mark[k][i]=(S.mark[k][i]+1)%3;sfx('mark');after()}
+function accuse(){if(!S||S.over)return;const a=S.acc,s=S.sol;if(a.c<0||a.w<0||a.m<0)return;
+  if(a.c===s.c&&a.w===s.w&&a.m===s.m)return end('win');
+  if(RANKS[S.rank].second&&!S.strikes){S.strikes=1;const n=(a.c===s.c)+(a.w===s.w)+(a.m===s.m);S.t+=3;say(`Wrong. ${n} of your three ${n===1?'is':'are'} right. A CONSTABLE is allowed one mistake; it costs half an hour.`,'bad');sfx('lose');if(S.t>=S.time)return end('late');return after()}
+  end('wrong')}
+function end(k){S.over=k;const R=RANKS[S.rank],s=S.sol,key='gravenhall.best'+S.rank,truth=`It was ${WHO[s.c].n}, with the ${ARM[s.w]}, in the ${ROOM[s.m].n}. ${WHO[s.c].s} claimed to be in the ${ROOM[S.stmt[s.c].room].n}.`;let best=0;try{best=+localStorage.getItem(key)||0}catch(e){}
+  if(k==='win'){const sc=(10+(S.time-S.t)*5)*R.mult;S.score=sc;if(sc>best){best=sc;try{localStorage.setItem(key,best)}catch(e){}}say(`${clock(S.t)}. ${WHO[s.c].n} goes white, and confesses. ${truth}`,'gold');sfx('win');if(typeof show==='function')show([['CASE CLOSED','big'],[`${WHO[s.c].n}, the ${ARM[s.w]}, the ${ROOM[s.m].n}.`],[`Solved at ${clock(S.t)}. Score ${sc}. Best as ${R.n}: ${best}.`]])}
+  else{say(k==='late'?`${clock(S.time)}. The constable arrives to find you still asking questions. ${truth}`:`You are wrong, and the real killer walks out into the night. ${truth}`,'bad');sfx('lose');if(typeof show==='function')show([[k==='late'?'OUT OF TIME':'WRONG','big'],[truth]])}
+  try{localStorage.removeItem('gravenhall.save')}catch(e){}if(typeof refresh==='function')refresh()}
+function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('gravenhall.save',JSON.stringify(S))}catch(e){}}
+/* every answer that still fits what you have seen and heard (used by the scripted testers and the end-of-game note) */
+function worlds(){const out=[],Q=S.asked,st=S.stmt;for(let c=0;c<NW;c++)for(let m=0;m<NR;m++){let ok=true;
+    for(const r of S.searched)if((r===S.sol.m)!==(r===m)){ok=false;break}
+    if(ok)for(const i of Q){if(i===c)continue;const x=st[i];if(x.room===m||x.with.includes(c)){ok=false;break}
+      if(x.arm>=0&&S.searched.includes(x.room)&&S.lies[x.arm]!==x.room){ok=false;break}
+      for(const j of Q){if(j===c||j===i)continue;if(x.with.includes(j)!==(st[j].room===x.room)){ok=false;break}}if(!ok)break}
+    if(ok)for(const r of S.searched){if(r===m)continue;const P=new Set();for(const i of Q)if(i!==c&&st[i].room===r){P.add(i);st[i].with.forEach(j=>P.add(j))}
+      const named=new Set();for(const i of Q)if(i!==c){named.add(i);st[i].with.forEach(j=>named.add(j))}let free=0;for(let i=0;i<NW;i++)if(i!==c&&!named.has(i))free++;
+      if(S.cnt[r]<P.size||S.cnt[r]>P.size+free){ok=false;break}}
+    if(!ok)continue;
+    for(let w=0;w<NA;w++){if(S.lies[w]>=0&&S.searched.includes(S.lies[w]))continue;if(Q.some(i=>i!==c&&st[i].arm===w))continue;out.push([c,w,m])}}return out}
+
+/* ---------- the plan of the house ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let VW_=330,VH_=300,DPR=1,sheet='',logFrom=-1,sure=0,pads=[];
+const PH=()=>!WIDE.matches;
+const C={you:'#7ff',gold:'#ffdc6b',grey:'#b3b3b3',dim:'#5a5a5a',red:'#ff9a9a'};
+function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let w,h;
+  if(WIDE.matches){w=Math.max(300,v.clientWidth-4);h=Math.max(240,v.clientHeight-4);if(h>w*.8)h=Math.round(w*.8)}
+  else{const vh=(window.visualViewport&&visualViewport.height)||window.innerHeight||740;w=Math.max(240,(v.clientWidth||330)-4);h=clamp(Math.round(vh-430),190,Math.round(w*.9))}
+  if(w===VW_&&h===VH_&&d===DPR&&cv.width)return;VW_=w;VH_=h;DPR=d;cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px'}
+function P(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
+const box=s=>{const m=6,cw=(VW_-2*m)/3,chh=(VH_-2*m)/3;return [m+(s%3)*cw,m+Math.floor(s/3)*chh,cw,chh]};
+function figure(x,y,u,col,fill){ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y-9*u,3.5*u,0,6.3);fill?ctx.fill():ctx.stroke();P(x,y-5*u,x,y+3*u);P(x-5*u,y-2*u,x+5*u,y-2*u);P(x,y+3*u,x-4*u,y+10*u);P(x,y+3*u,x+4*u,y+10*u)}
+function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,VW_,VH_);ctx.lineCap='round';ctx.lineJoin='round';if(!S){ctx.strokeStyle=C.dim;for(let s=0;s<9;s++){const[x,y,w,h]=box(s);ctx.strokeRect(x+3,y+3,w-6,h-6)}return}
+  const u=clamp(Math.min(VW_/3/110,VH_/3/100),.7,2.2),fs=Math.round(clamp(10*u,9,20));
+  for(let s=0;s<9;s++){const r=S.pos[s],[x,y,w,h]=box(s),me=r===S.me,adj=!S.over&&linked(S.me,r),g=3;
+    ctx.strokeStyle=me?C.you:adj?FG:C.dim;ctx.lineWidth=me?2.5:1.5;if(adj&&!me){ctx.setLineDash([5,4]);ctx.lineDashOffset=-t/90}ctx.strokeRect(x+g,y+g,w-2*g,h-2*g);ctx.setLineDash([]);ctx.lineDashOffset=0;
+    ctx.font=`bold ${fs}px "Courier New",monospace`;ctx.textAlign='left';ctx.fillStyle=S.mark.r[r]===2?C.gold:me?C.you:adj?'#fff':C.grey;ctx.fillText(ROOM[r].n,x+g+5,y+g+fs+3);
+    const sr=S.searched.includes(r);ctx.font=`bold ${Math.round(fs*.8)}px "Courier New",monospace`;
+    if(sr){const ws=S.lies.map((q,a)=>q===r?ARM[a]:'').filter(Boolean);ctx.fillStyle=r===S.sol.m?C.gold:C.grey;ctx.fillText(r===S.sol.m?'\u2605 DONE HERE':`${S.cnt[r]} AT EIGHT`,x+g+5,y+h-g-5-(ws.length?fs*.9:0));if(ws.length){ctx.fillStyle=C.dim;ctx.fillStyle='#8a8a8a';ctx.fillText(ws.join(' '),x+g+5,y+h-g-5)}}
+    else{ctx.fillStyle=C.dim;ctx.fillText('?',x+w-g-5-fs*.5,y+g+fs+3)}
+    const here=[];for(let i=0;i<NW;i++)if(S.now[i]===r)here.push(i);const n=here.length+(me?1:0),step=Math.min(44*u,(w-2*g-10)/Math.max(1,n)),x0=x+w/2-step*(n-1)/2,fy=y+h/2+2*u;let k=0;
+    if(me)figure(x0+step*k++,fy,u,C.you,true);
+    for(const i of here){const fx=x0+step*k++;figure(fx,fy,u,S.asked.includes(i)?C.grey:C.red,false);ctx.font=`bold ${Math.round(fs*.72)}px "Courier New",monospace`;ctx.textAlign='center';ctx.fillStyle=S.asked.includes(i)?C.grey:C.red;ctx.fillText(WHO[i].s.slice(0,step<38*u?2:5),fx,fy+10*u+fs*.8);ctx.textAlign='left'}}
+  /* doors */
+  ctx.strokeStyle='#000';ctx.lineWidth=7;for(const d of S.door){const[a,b]=d.split(',').map(Number),A=box(a),B=box(b);if(b===a+1){const X=A[0]+A[2],Y=A[1]+A[3]/2;P(X-4,Y-9*u,X-4,Y+9*u);P(X+4,Y-9*u,X+4,Y+9*u);ctx.strokeStyle=FG;ctx.lineWidth=1.5;P(X-3,Y-9*u,X+3,Y-9*u);P(X-3,Y+9*u,X+3,Y+9*u);ctx.strokeStyle='#000';ctx.lineWidth=7}
+    else{const X=A[0]+A[2]/2,Y=A[1]+A[3];P(X-11*u,Y-4,X+11*u,Y-4);P(X-11*u,Y+4,X+11*u,Y+4);ctx.strokeStyle=FG;ctx.lineWidth=1.5;P(X-11*u,Y-3,X-11*u,Y+3);P(X+11*u,Y-3,X+11*u,Y+3);ctx.strokeStyle='#000';ctx.lineWidth=7}}}
+cv.addEventListener('pointerup',e=>{if(!S||mode!=='play'||S.over)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(let s=0;s<9;s++){const b=box(s);if(x>=b[0]&&x<b[0]+b[2]&&y>=b[1]&&y<b[1]+b[3]){wake();const room=S.pos[s];if(room===S.me){say(S.searched.includes(room)?found(room):`You are in the ${ROOM[room].n}. SEARCH it, question anyone here, or tap a room through a door.`,'');refresh()}else go(room);return}}});
+
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+function tableau(){const el=$('stat');el.textContent='';if(mode!=='play'||!S){el.hidden=true;return}el.hidden=false;const left=S.time-S.t;
+  const hd=mk('div','th');hd.appendChild(mk('span','',clock(S.t)));hd.appendChild(mk('span',left<=5?'bad':'gold',`${left} ACTION${left===1?'':'S'} LEFT`));hd.appendChild(mk('span','',`ASKED ${S.asked.length}/6`));el.appendChild(hd);
+  const row=(k,name,items)=>{const r=mk('div','nb');r.appendChild(mk('span','nn',name));const g=mk('div','ng');items.forEach((t,i)=>{const m=S.mark[k][i],b=mk('button','nc'+(m===1?' out':m===2?' hot':''),t);b.type='button';b.onclick=()=>{wake();cycle(k,i)};g.appendChild(b)});r.appendChild(g);el.appendChild(r)};
+  row('w','WHO',WHO.map(x=>x.s));row('a','HOW',ARM);row('r','WHERE',ROOM.map(x=>x.s))}
+function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+function drawHint(){const h=$('hint');h.textContent='';
+  if(mode!=='play'||!S){const R=RANKS[rank];let b=0;try{b=+localStorage.getItem('gravenhall.best'+rank)||0}catch(e){}
+    h.appendChild(mk('div','gold','A body, six people, nine rooms. Search, question, and work out who, how and where before the constable comes.'));h.appendChild(mk('div','',`${R.n}: ${R.time} actions${R.second?', and one wrong accusation forgiven':''}. Score \u00d7${R.mult}.`+(b?` Best ${b}.`:'')));return}
+  if(S.over){h.appendChild(mk('div',S.msg?S.msg[1]:'',S.msg?S.msg[0]:''));return}
+  if(S.msg)h.appendChild(mk('div',S.msg[1],S.msg[0]));else h.appendChild(mk('div','','Tap a room through a door to walk there.'))}
+const title=()=>{mode='title';S=null;sheet='';show([['GRAVENHALL','big'],['A murder at the manor']]);refresh()};
+function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
+  const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('gravenhall.save')}catch(e){}pad.className='c3';
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('gravenhall.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn('TAKE THE CASE',newGame,['n','Enter'],true);
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('gravenhall.save'));if(!S.sol||!S.stmt)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;for(const r of S.searched)say(found(r),'',true);for(const i of S.asked)say(told(i),'',true);say(`${clock(S.t)}. You are in the ${ROOM[S.me].n}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('gravenhall.save');refresh()}}:null,['c']);return}
+  if(S.over){pad.className='c1';btn('NEW CASE',title,['n','Enter'],true);return}
+  pad.className='c3';const here=[];for(let i=0;i<NW;i++)if(S.now[i]===S.me)here.push(i);let n=1;
+  btn(S.searched.includes(S.me)?'SEARCHED':'SEARCH',search,['s'],!S.searched.includes(S.me));
+  for(const i of here){n++;btn((S.asked.includes(i)?'':'ASK ')+WHO[i].s+(S.asked.includes(i)?' \u2713':''),()=>ask(i),[String(n-1)],!S.asked.includes(i))}
+  for(;n%3;n++)btn('',null).style.visibility='hidden';
+  btn('NOTES',()=>{sheet='notes';refresh()},['n']);
+  if(ph)btn('MENU',()=>{sheet='menu';refresh()},[]);else btn(Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[]);
+  btn('ACCUSE',()=>{sheet='accuse';refresh()},['a'])}
+function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=true;return}el.hidden=false;
+  const hd=mk('div','sh',sheet==='menu'?'MENU':sheet==='notes'?'NOTES':'ACCUSE');const x=mk('button','mini','CLOSE');x.type='button';x.onclick=()=>{sheet='';refresh()};hd.appendChild(x);el.appendChild(hd);
+  const b=(t,f,cls)=>{const e=mk('button','sb'+(cls?' '+cls:''),t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e);return e};
+  if(sheet==='menu'){if(S&&mode==='play')b('NOTES',()=>{sheet='notes';refresh()});
+    b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO GIVE UP':'GIVE UP THE CASE',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
+  else if(sheet==='notes'&&S){const box=mk('div','sl');box.appendChild(mk('div','gold','WHAT THEY SAID'));for(let i=0;i<NW;i++)box.appendChild(mk('div',S.asked.includes(i)?'':'dimmed',S.asked.includes(i)?told(i):`${WHO[i].n}: not yet questioned. Now in the ${ROOM[S.now[i]].n}.`));
+    box.appendChild(mk('div','gold','WHAT YOU FOUND'));for(let s=0;s<9;s++){const r=S.pos[s];box.appendChild(mk('div',S.searched.includes(r)?(r===S.sol.m?'gold':''):'dimmed',S.searched.includes(r)?found(r):`THE ${ROOM[r].n}: not yet searched.`))}
+    box.appendChild(mk('div','gold','HOW TO REASON'));box.appendChild(mk('div','','Five tell the truth; the killer lies about where they were. Two people who each name the other are both clear. Someone alone is clear only if the room shows one person at eight. An honest witness was never in the murder room, and never with the killer. Trust a weapon sighting only from someone you have cleared.'));el.appendChild(box)}
+  else if(sheet==='accuse'&&S){const a=S.acc;const grp=(name,k,items)=>{el.appendChild(mk('div','ah',name));const g=mk('div','ag');items.forEach((t,i)=>{const e=mk('button','nc'+(a[k]===i?' hot':'')+(S.mark[k==='c'?'w':k==='w'?'a':'r'][i]===1?' out':''),t);e.type='button';e.onclick=()=>{wake();a[k]=a[k]===i?-1:i;sfx('sel');refresh()};g.appendChild(e)});el.appendChild(g)};
+    grp('WHO',"c",WHO.map(x=>x.n));grp('WITH WHAT','w',ARM);grp('WHERE','m',ROOM.map(x=>x.n));const ok=a.c>=0&&a.w>=0&&a.m>=0;
+    el.appendChild(mk('div','sn',ok?`You will accuse ${WHO[a.c].n}, with the ${ARM[a.w]}, in the ${ROOM[a.m].n}. ${RANKS[S.rank].second&&!S.strikes?'One mistake is forgiven, at a cost of three actions.':'If you are wrong, the case is lost.'}`:'Choose one of each.'));
+    const e=b('MAKE THE ACCUSATION',()=>{if(!ok)return;sheet='';accuse();if(S&&!S.over)refresh()});if(!ok)e.disabled=true}
+  else{sheet='';el.hidden=true}}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S)}
+  $('top').textContent='';$('top').appendChild(mk('span','tt','GRAVENHALL'));tableau();drawPad();drawHint();drawSheet();drawLog();fit()}
+$('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(k==='Escape'&&sheet){sheet='';refresh();return}
+  if(S&&mode==='play'&&!S.over&&!sheet&&k.startsWith('Arrow')){const s=S.at[S.me],d={ArrowLeft:s%3?s-1:-1,ArrowRight:s%3<2?s+1:-1,ArrowUp:s-3,ArrowDown:s+3}[k];if(d>=0&&d<9){e.preventDefault();wake();go(S.pos[d])}return}
+  const b=pads.find(p=>p.keys.includes(k));if(b&&!sheet){e.preventDefault();wake();b.f()}});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(fit,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('gravenhall.vol');if(v!==null)vol=clamp(+v||0,0,2);const rk=localStorage.getItem('gravenhall.rank');if(rk!==null)rank=clamp(+rk||0,0,2)}catch(e){}
+setTone();setSnd();show([['GRAVENHALL','big'],['A murder at the manor']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>

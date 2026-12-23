@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Moon Survival</title>
+<meta name="description" content="Crash-landed on the Moon with 400 minutes, a little oxygen and a little power. A 1981 BASIC text adventure by Stewart Rush, with a picture for every place.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0;display:flex;justify-content:center}
+canvas{touch-action:none;width:auto;cursor:grab}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(5.2em + 8px);overflow:hidden;font-weight:700}
+#hint .hb{font-size:11px;letter-spacing:.03em}#hint .good{color:var(--fuel)}#hint .bad{color:var(--hp)}#hint .gold{color:var(--gold)}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}
+#pad.c1{grid-template-columns:1fr}#pad.c2{grid-template-columns:1fr 1fr}#pad.c3{grid-template-columns:repeat(3,1fr)}#pad.c5{grid-template-columns:repeat(5,1fr);gap:4px}
+#pad .logb.alert{border-color:var(--hp);color:var(--hp);animation:lp 1.8s ease-in-out infinite}
+@keyframes lp{0%,100%{background:var(--bg)}50%{background:rgba(255,120,120,.28)}}
+@media (prefers-reduced-motion:reduce){#pad .logb.alert{animation:none;background:rgba(255,120,120,.2)}}
+#log{height:9em}
+#stat{display:block;border:2px solid var(--fg);padding:4px 6px 5px;font-weight:700;font-variant-numeric:tabular-nums}#stat[hidden]{display:none}
+#stat .th{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+#stat .tr{display:flex;align-items:stretch;gap:5px;margin-top:3px}
+#stat .tn{width:44px;font-size:11px;letter-spacing:.04em;align-self:center}
+#stat .tg{display:grid;gap:2px;flex:1;min-width:0}
+#stat .tb{border:1px solid var(--c);color:var(--c);text-align:center;line-height:1.05;padding:2px 0 1px;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:30px}
+#stat .tb b{font-size:13px;font-weight:700}#stat .tb i{font-style:normal;font-size:10px;opacity:.9}
+#stat .tb.past{opacity:.35}#stat .tb.on{background:var(--c);color:#000;opacity:1}
+#stat .life{--c:var(--fuel)}#stat .water{--c:var(--you)}#stat .food{--c:#ffb86b}
+#stat .water .tb i,#stat .food .tb i{color:var(--hp)}#stat .tb.on i{color:#000}
+#stat .met .tn{text-decoration:underline}
+#top,#menu{display:none}
+#top .tl,#stat .tl{font-size:10px;letter-spacing:.05em;margin-right:4px}.tc.gold{color:var(--gold)}.tc.fuel{color:var(--fuel)}.tc.bad{color:var(--hp)}.tc.you{color:var(--you)}#top .tt,#stat .tt{letter-spacing:.3em}
+#sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:auto;padding:14px 14px 40px;font-size:13px;line-height:1.5;font-weight:700}
+#sheet[hidden]{display:none}
+#sheet .sh{display:flex;justify-content:space-between;align-items:center;letter-spacing:.1em;border-bottom:2px solid var(--fg);padding-bottom:8px;margin-bottom:10px;position:sticky;top:-14px;background:#000;padding-top:14px;margin-top:-14px}
+#sheet .sh .mini{font-size:13px;padding:8px 14px}
+#sheet .sb{display:block;width:100%;max-width:520px;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:13px 6px;margin:0 auto 8px}
+#sheet .sl{max-width:720px;margin:0 auto}#sheet .sl div{padding:1px 0}#sheet .sl .gold{color:var(--gold)}#sheet .sl .bad{color:var(--hp)}#sheet .sl .good{color:var(--fuel)}
+#sheet .sl .fresh{border-left:3px solid var(--hp);padding-left:6px}
+#sheet .sn{margin:12px auto 0;opacity:.8;font-size:12px;max-width:900px}
+#sheet canvas.whole{display:block;width:100%;max-width:900px;margin:0 auto;cursor:default}
+body.ph #app{padding:6px 8px 12px;gap:5px}
+body.ph h1,body.ph #tone,body.ph #snd,body.ph #log{display:none}
+body.ph #stat .tn{width:38px;font-size:10px}body.ph #stat .tb{min-height:28px}
+body.ph #menu{display:inline-block;padding:6px 10px}
+body.ph #top{display:flex;flex:1;min-width:0;gap:9px;align-items:baseline;justify-content:flex-start;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+body.ph #top .tl{font-size:9px;margin-right:3px}
+body.ph #hint{height:calc(5.2em + 8px)}
+body.ttl #hint{height:auto}
+#stat .met .tn{text-decoration:none}body.ph #stat .tn{width:46px}
+body.ph #pad button{min-height:42px;font-size:12px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}#stat .tb b{font-size:15px}#stat .tb i{font-size:11px}#stat .tb{min-height:36px}
+}
+canvas{touch-action:manipulation;cursor:default}
+#log{display:none!important}
+#pad.c6{grid-template-columns:repeat(6,1fr);gap:4px}#pad.c6 .s2{grid-column:span 2}#pad.c6 .s3{grid-column:span 3}#pad.c6 .s6{grid-column:span 6}#pad button.poor{opacity:.4}
+#stat .ms{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;align-items:baseline}#stat .ms i{font-style:normal;font-size:10px;letter-spacing:.04em;margin-right:4px}#stat .ms .bad{color:var(--hp)}#stat .ms .gold{color:var(--gold)}
+#tx{border:2px solid var(--fg);padding:5px 8px;font-size:13px;line-height:1.35;font-weight:700;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;height:160px}
+#tx .you{color:var(--you)}#tx .bad{color:var(--hp)}#tx .good{color:var(--fuel)}#tx .gold{color:var(--gold)}#tx .dim{opacity:.6}#tx .gap{line-height:.5}
+#cmd{display:flex;gap:6px}#cmd[hidden]{display:none}
+#cmd input{flex:1;min-width:0;font:inherit;font-size:16px;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:6px 8px;text-transform:uppercase;outline:none}
+#cmd input::placeholder{color:var(--fg);opacity:.4}
+#cmd button{font:inherit;font-size:12px;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:0 12px;cursor:pointer}
+body.ph #pad button{min-height:42px;font-size:12px;padding:6px 1px}
+body.ph #cmd input{padding:4px 8px}
+#stat .ms .tm{color:#f0dcff}#stat .ms .ox{color:#6cb8ff}#stat .ms .pw{color:var(--gold)}#stat .ms .cy{color:var(--fuel)}
+#tx .tm{color:#f0dcff;opacity:.8}#tx .ox{color:#6cb8ff;opacity:.9}#tx .pw{color:var(--gold);opacity:.9}#tx .loc{color:#fff}
+#cmd input{border-color:var(--you);color:var(--you)}#cmd input::placeholder{color:var(--you)}#cmd button{border-color:var(--you);color:var(--you)}
+#pad button.dir{border-color:var(--you);color:var(--you)}#pad button.dir.ud{border-color:var(--gold);color:var(--gold)}#pad button.dir:active{background:var(--you);color:#000}
+#pad button.get{border-color:var(--fuel);color:var(--fuel)}#pad button.get.on{background:var(--fuel);color:#000}
+#pad button.drop{border-color:var(--gold);color:var(--gold)}#pad button.do{border-color:#f0dcff;color:#f0dcff}#pad button.look{border-color:#fff;color:#fff}
+#pad button.use{border-color:#ff9a3c;color:#ff9a3c}#pad button.quiet{border-color:#b3b3b3;color:#b3b3b3}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>MOON SURVIVAL</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="stat"></div>
+  <div id="tx"></div>
+  <form id="cmd" autocomplete="off"><input id="line" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="TYPE A COMMAND" aria-label="Type a command"><button type="submit">ENTER</button></form>
+  <div id="pad"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>This is the 1981 text game, as written. The picture shows where you are; the words tell you the rest.</li>
+    <li>N S E W U D walk. The small letters at the top right of the picture show which ways lead somewhere. Not every way is safe.</li>
+    <li>Every move, and every LOOK, takes 5 minutes. You have 400. Oxygen and power run down only while you carry them.</li>
+    <li>You can carry four things. GET and DROP cost no time.</li>
+    <li>When something bars your way, the game waits for you to USE something you carry. Choosing wrong can kill you.</li>
+    <li>DO lists the special words the program knows. You may also type any command.</li>
+    <li>Draw a map. The program will not.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ABOUT THIS VERSION</summary>
+    <ul>
+      <li>The places, objects, text and rules are those of MOON SURVIVAL, a BASIC program written by Stewart Rush, dated 3/12/81. Spellings are left as he typed them.</li>
+      <li>Typed commands work as in the original: the first three letters of the verb, and the first three letters of the word after the first space. So GET UNIT takes the power unit, and GET TRANSPORTER the transporter unit.</li>
+      <li>Three small changes. Loading fuel, and losing the illuminator, now free the hand that held them. Walking outside with no power supply at all now freezes you, as dropping one outside always did. The original let that pass.</li>
+      <li>The game is saved after every command. CONTINUE picks it up. Your best escape time is kept.</li>
+    </ul>
+  </details>
+  <div id="sheet" hidden></div>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG)};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={sel:[[700,.03]],step:[[150,.03],[130,.03]],no:[[120,.07]],get:[[440,.04],[554,.06]],use:[[330,.05],[440,.05],[554,.08]],beam:[[300,.08,1400],[1400,.1,500]],warn:[[880,.06],[660,.06],[880,.06]],die:[[440,.25,220],[220,.3,110],[110,.5,50]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('moonsurvival.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- MOON SURVIVAL, after the BASIC program by Stewart Rush, 3/12/81 ----------
+   The data below is the original's: where the 14 objects start, the 60 lines of text, and the
+   movement table (north, south, east, west, up, down, first text line, last text line).
+   99 as an object's place means carried; 99 as a move means a fatal fall. */
+const O0=[0,21,19,99,6,32,0,38,35,0,35,99,33,34,37];
+const NAME=['','AN ELECTRONIC KEY','SEALANT','AN OXYGEN MODULE','AN ILLUMINATOR','A ROBOT','A DEACTIVATOR','A NUCLEAR BOMB','A TRANSPORTER UNIT','DILITHIUM CRYSTALS','A COMPUTER MESSAGE','A POWER UNIT','A MIRROR','A CODED BADGE','A POWER PACK'];
+const WORD=['','KEY','SEALANT','OXYGEN','ILLUMINATOR','ROBOT','DEACTIVATOR','BOMB','TRANSPORTER','DILITHIUM','MESSAGE','UNIT','MIRROR','BADGE','PACK'];
+const TX=['',
+"AT MARE SERENITATUS. LONG EERIE SHADOWS","FROM DISTANT MOUNTAINS AND CRATERS CAST","THEMSELVES ACROSS THE BARREN LANDSCAPE.",
+"ON A PROMONTARY POINT. ON THE RIM OF THE","CRATER POSIDONIUS, ONLY HALF VISIBLE.","THERE IS TOTAL DARKNESS TO THE EAST.",
+"BETWEEN THE CRATERS OF DAWES AND PLINIUS","AT A PASS IN THE MOUNTAINS OF HAEMUS.","AT A STEEP BASE OF THE CRATER MANIIUS.",
+"AT MARE VAPORUM. THE APPENNINES MTNS.","RISE OMINOUSLY TO THE NORTH AND WEST.","AT THE BASE TO THE AWESOME MT. EUDOXUS.",
+"INSIDE THE CRATER OF ARISTOTELES. THE","CRATER FLOOR IS LITTERED WITH ROCKS.","IN LACUS SOMNORIUM, NORTH OF POSIDONIUS","AT THE NORTH EAST OF MARE SERENITATUS.",
+"AT THE BASE OF THE BURG CRATER IN LACUS","MORTIS. THE SURFACE IS VERY SOFT HERE.","AT THE EAST SIDE OF THE VAST MARE OF","IMBRIUM. TO THE NORTH THE LOW ANGLE OF",
+"THE SUN CASTS EERIE SHADOWS ON THE SOFT","SURFACE AND DISTANT MOUNTAINS TO THE","EAST. TO THE WEST, THE MARE STRETCHES","OUT OF SIGHT TO THE HORIZON.",
+"AT THE BASE OF THE CRATER OF PLATO. A","SHINY OBJECT IS SEEN TO THE WEST.","STANDING BEFORE A SMALL METAL SHED. A","SIGN READS; VENTILATOR SHAFT #2.",
+"SOMEWHERE EAST OF MARE SERENITATUS.","THERE IS TOTAL DARKNESS.","AT THE CRASH SITE OF A SPACE CRAFT.","THE SHIP ENTRANCE IS BEFORE YOU.",
+"AT THE CENTER OF MARE IMBRIUM.","IN THE AIR LOCK CHAMBER OF THE SHIP.","AT THE AFT CARGO AND FUEL STORAGE ROOM.","IN THE ENGINE ROOM OF THE SPACECRAFT.",
+"IN THE CONTROL CENTER. THE SHIP'S CONSOLE","IS BEFORE YOU.","INSIDE A DARK SHED. A LADDER LEADS DOWN","INTO A LARGE METAL SHAFT.",
+"IN A VENTILATOR PASSAGE.","AT A VENTILATOR OPENING. THROUGH THE","OPENING A LIT PASSAGEWAY CAN BE SEEN.","IN A LIGHTED SPACE STATION CORRIDOR.",
+"IN THE SPACE STATION INFIRMARY.","IN THE RECREATION ROOM AND LIBRARY.","IN THE MESS HALL. ABANDONED FOOD TRAYS","ARE STILL ON THE TABLES.",
+"IN THE STORAGE ROOM AND SUPPLY AREA.","IN THE SLEEPING QUARTERS.","IN AN ELEVATOR AT SUBSURFACE LEVEL.","IN AN ELEVATOR AT SURFACE LEVEL.",
+"IN THE STATION CONTROL CENTER.","IN THE TRANSPORTER ROOM.","IN THE SPACE STATION LABORATORY.","IN THE HANGER AREA. THE LAUNCHPAD AREA",
+"IS JUST SOUTH OF HERE.","IN AN AIR LOCK CHAMBER BETWEEN THE","CHANGING AREA AND THE HANGER.","IN A SPACE SUIT CHANGING AREA."];
+const M0=[[],
+[7,4,2,15,0,0,1,3],[9,3,14,1,0,0,4,6],[2,5,14,4,0,0,7,7],[1,5,3,0,0,0,8,8],[4,0,3,6,0,0,9,9],[0,0,5,0,0,0,10,11],[8,1,9,11,0,0,12,12],
+[0,7,10,0,0,0,13,14],[10,2,14,7,0,0,15,16],[0,9,14,8,0,0,17,18],[12,15,7,16,0,0,19,24],[0,11,0,13,0,0,25,26],[0,16,12,22,0,0,27,28],[99,99,99,99,0,0,29,30],
+[11,18,1,0,0,0,31,32],[17,16,7,16,0,0,33,33],[16,17,11,17,0,0,33,33],[15,19,0,0,0,0,34,34],[18,0,20,0,0,0,35,35],[0,0,0,19,21,0,36,36],[0,0,0,0,0,20,37,38],
+[0,0,13,0,0,23,39,40],[24,0,0,0,22,0,41,41],[25,23,0,0,0,0,42,43],[27,26,33,32,24,0,44,44],[25,0,30,31,0,0,44,44],[34,25,41,0,0,0,44,44],[0,29,42,36,0,0,44,44],
+[28,38,40,37,0,0,44,44],[0,0,0,26,0,0,45,45],[0,0,26,0,0,0,46,46],[0,0,25,0,0,0,47,48],[0,0,0,25,0,0,50,50],[0,27,0,0,0,0,49,49],[0,28,0,0,24,0,53,53],
+[0,0,28,0,0,0,54,54],[0,0,29,0,0,0,55,55],[29,0,39,0,0,0,56,57],[40,0,0,38,0,0,58,59],[0,39,0,29,0,0,60,60],[0,0,0,27,42,0,51,51],[0,0,0,28,0,41,52,52]];
+let S=null,FAST=false,mode='title',tx=[];
+function out(t,c){tx.push([t,c||'']);if(tx.length>400)tx.splice(0,100)}
+function newGame(){S={P:1,R:1,C:2,T1:0,T2:185,P1:230,P2:50,V:0,F0:1,F1:0,F2:0,F3:0,F4:0,F5:0,F7:0,F9:0,O:O0.slice(),M:M0.map(r=>r.slice()),ask:null,over:null,moves:0};
+  mode='play';tx=[];if(typeof show==='function')show(null);pass();after()}
+const has=i=>S.O[i]===99;
+function ended(lines,how){for(const l of lines)out(l,how==='won'?'gold':'bad');S.over=how;S.ask=null;sfx(how==='won'?'win':'die');
+  if(how==='won'){let b=0;try{b=+localStorage.getItem('moonsurvival.best')||0}catch(e){}if(!b||S.T1<b){try{localStorage.setItem('moonsurvival.best',S.T1)}catch(e){}}}
+  out('DO YOU WISH TO TRY AGAIN?','');try{localStorage.removeItem('moonsurvival.save')}catch(e){}}
+const fail=(...l)=>ended(l.concat('YOU HAVE FAILED TO SURVIVE.'),'dead');
+const frozen=()=>ended(['YOU HAVE NO POWER OR POWER PACK.','YOU HAVE FROZEN TO DEATH.'],'dead');
+const fell=()=>fail('YOU HAVE FALLEN TO YOUR DEATH.');
+const noAir=()=>fail('OXYGEN REQUIRED HERE. NONE AVAILABLE.');
+/* line 650 onward: time passes, then the place is described */
+function pass(){const s=S;out('');out(`ELAPSED TIME: ${s.T1} MINUTES`,'tm');if(has(11))out(`POWER UNIT: ${s.P1} UNITS`,'pw');if(has(14))out(`POWER PACK: ${s.P2} UNITS`,'pw');
+  s.T1+=5;s.moves++;if(has(11)&&s.P1>0)s.P1-=5;if(has(14)&&s.P2>0)s.P2-=5;
+  /* no working power: the cold kills outside, in the ship, or anywhere once the station's seal is blown.
+     (The original only checked a carried supply that ran out; carrying none at all is treated the same here.) */
+  if(((has(11)&&s.P1===0)||(has(14)&&s.P2===0)||(!has(11)&&!has(14)))&&(s.P<22||s.F9))return frozen();
+  if(s.T1>400)return fail('THE MOON BASE HAS JUST BEEN DESTROYED','BY A LARGE ASTEROID.');
+  if(s.T1>200&&!s.F5){s.O[6]=14;s.M[2][7]=s.M[2][6]+1;s.M[14][7]=s.M[14][6];s.M[14][3]=2;s.F5=1}
+  if(s.F0)s.T2=Math.max(0,s.T2-5);
+  if(!s.F0||s.T2<=0){if(s.F9&&s.P>21)return noAir();if(s.P<18)return noAir();if(s.P===38&&s.R>39)return noAir()}
+  if(s.P===38&&s.R===29&&!s.F9){s.F9=1;out('YOU HAVE JUST BLOWN THE AIR SEAL IN','bad');out('THE SPACE STATION.','bad');sfx('warn')}
+  if(s.F0)out(`OXYGEN REMAINING: ${s.T2} MINUTES`,'ox');
+  out('PRESENT LOCATION STATUS; YOU ARE');for(let i=s.M[s.P][6];i<=s.M[s.P][7];i++)out(TX[i],'loc');out('##','dim');things()}
+/* line 940: what lies here, then the robot */
+function things(){const s=S;if(s.P===2&&has(4)){s.O[4]=100;s.C--;out('YOU DROPPED YOUR ILLUMINATOR! YOU','bad');out('CANNOT RETRIEVE IT.','bad')}
+  for(let i=1;i<=14;i++)if(s.O[i]===s.P)out(`THERE IS ${NAME[i]} HERE.`,'good');
+  const o=s.O;if(o[5]===28)o[5]=35;if(o[5]===42)o[5]=28;if(o[5]===41)o[5]=42;if(o[5]===27)o[5]=41;if(o[5]===25)o[5]=27;
+  if(o[5]===35){if(s.P===28)s.M[28][0]=35;return}
+  if(o[5]===32&&s.P===32){o[5]=25;if(!has(13))fail('ROBOT FAILS TO RECOGNIZE YOU. IT','FIRES A PHASOR WEAPON AT YOU!')}}
+/* line 4590: the object named after the first space, by its first three letters */
+function item(b){const j=b.indexOf(' ');if(j<0)return {i:-1,w:''};const w=b.slice(j+1),c=w.slice(0,3);
+  const i={ELE:1,KEY:1,SEA:2,OXY:3,MOD:3,ILL:4,ROB:5,DEA:6,NUC:7,BOM:7,TRA:8,DIL:9,CRY:9,COM:10,MES:10,UNI:11,MIR:12,BAD:13,PAC:14}[c]||0;return {i,w}}
+/* line 4890: the answer to a hazard must be TRY or USE something you carry */
+function attempt(b){const c=b.slice(0,3);if(c!=='TRY'&&c!=='USE')return -1;const it=item(b);if(it.i<1){out('YOUR ATTEMPT FAILS!');return -1}if(has(it.i))return it.i;out(`YOU DON'T HAVE ${it.w}!`);return -1}
+function arrive(q){S.R=S.P;S.P=q;sfx('step');pass()}
+function move(I){const s=S,q=s.M[s.P][I];if(q===0){out("YOU CAN'T GO IN THAT DIRECTION!");sfx('no');return}if(q===99)return fell();
+  if(s.P===12&&q===13&&!s.F2){out('THERE IS A METEOR SHOWER. YOUR SPACE','bad');out('SUIT HAS DEVELOPED A LEAK!','bad');sfx('warn');s.ask={k:'meteor',q};return}
+  if(s.P===13&&q===22&&!s.F1){out('THE SHED IS LOCKED!');sfx('warn');s.ask={k:'shed',q};return}
+  if(s.P===22&&q===23&&!s.F4){out('IT IS TOO DANGEROUS TO PROCEED IN THE DARK!');sfx('warn');s.ask={k:'dark',q};return}
+  if(s.P===23&&!has(4))return fell();
+  if(s.P===29&&q===37&&!s.F3){out('THERE IS A LASER BEAM HERE. PASSAGE NOT','bad');out('POSSIBLE WITH BEAM PRESENT.','bad');sfx('warn');s.ask={k:'laser',q};return}
+  arrive(q)}
+function answer(b){const s=S,a=s.ask,i=attempt(b);s.ask=null;
+  if(a.k==='meteor'){if(i!==2)return fail();out('YOUR SUIT IS NOW SEALED.','good');s.F2=1}
+  else if(a.k==='shed'){if(i!==1){out('YOUR ATTEMPT FAILS');return}out('YOU ARE IN THE SHED AIR LOCK.','good');s.F1=1}
+  else if(a.k==='dark'){if(i!==4)return fell();out('THE SHAFT IS NOW ILLUMINATED.','good');s.F4=1}
+  else if(a.k==='laser'){if(i!==12)return fail('YOU HAVE BEEN ZAPPED BY THE LASER.');out('THE BEAM IS NOW DEFLECTED.','good');s.F3=1}
+  sfx('use');arrive(a.q)}
+function command(raw){if(!S||S.over)return;const b=String(raw).toUpperCase().trim();if(!b)return;out('> '+b,'you');const s=S;
+  if(s.ask){answer(b);return after()}
+  if(b.length===1){const I='NSEWUD'.indexOf(b);if(I>=0)move(I);else out('INVALID COMMAND!');return after()}
+  const c=b.slice(0,3);
+  if(c==='LOO'||c==='DES')pass();
+  else if(c==='GET'||c==='TAK'||c==='KEE'){const it=item(b),i=it.i;if(i<0)out('WHAT ITEM?');else if(!i)out(`I DON'T RECOGNIZE ${it.w}.`);else if(s.O[i]!==s.P)out(`THERE IS NO ${it.w} HERE!`);else if(s.C>3)out("YOU CAN'T CARRY ANY MORE!");
+    else if(i===5)out("YOU CAN'T CARRY A ROBOT!");else if(i===10){out("YOU CAN'T GET THE MESSAGE. IT'S");out('ON THE TERMINAL SCREEN.')}
+    else if((i===11&&has(14))||(i===14&&has(11))){out("YOU CAN'T HAVE MORE THAN ONE");out('POWER SUPPLY.')}
+    else{s.C++;s.O[i]=99;if(i===3)s.F0=1;out('O.K.');sfx('get')}}
+  else if(c==='DRO'||c==='LEA'||c==='PUT'){const it=item(b),i=it.i;if(i<0)out('WHAT ITEM?');else if(!i)out(`I DON'T RECOGNIZE ${it.w}.`);else if(!has(i))out(`YOU DON'T HAVE ${it.w}!`);
+    else{s.C--;s.O[i]=s.P;if(i===3)s.F0=0;if((i===11||i===14)&&(s.P<22||s.P===38||s.F9))frozen();else{out('O.K.');sfx('get')}}}
+  else if(c==='INV'){let n=0;for(let i=1;i<=14;i++)if(has(i)){out(`YOU HAVE ${NAME[i]}.`);n++}if(!n)out('YOU HAVE NOTHING.')}
+  else if(c==='QUI'||c==='END')out('USE THE MENU TO GIVE UP.');
+  else if(c==='TRA'){if(s.P!==36){if(s.P!==s.O[8])out("I CAN'T PROCESS YOUR REQUEST!");else{s.P=36;out('BEAMING IN PROGRESS.','good');sfx('beam');pass()}}else if(has(8))out("I CAN'T PROCESS YOUR REQUEST!");else{s.P=s.O[8];out('BEAMING IN PROGRESS.','good');sfx('beam');pass()}}
+  else if(c==='DIG'){if(s.P!==10)out("I CAN'T PROCESS YOUR REQUEST!");else{s.O[9]=10;sfx('use');things()}}
+  else if(c==='FUE'){if(s.P!==19)out("YOU CAN'T DO IT FROM HERE!");else if(!has(9))out('YOU HAVE NOTHING TO DO IT WITH!');else{s.O[9]=98;s.C--;out('FUEL IS NOW LOADED.','good');sfx('use')}}
+  else if(c==='REA'){if(s.P!==35)out("YOU CAN'T DO IT FROM HERE!");else if(item(b).i!==10)out('THERE IS NOTHING TO DO IT TO!');
+    else{if(s.V===0){out('BOMB DEACTIVATOR LOCATED SOMEWHERE EAST','gold');out("OF SPACE STATION, ON MOON'S SURFACE.",'gold')}else if(s.V===1)out('LOCAL FUEL SOURCE; DILITHIUM CRYSTAL.','gold');else out('DILITHIUM FOUND IN SOFT SURFACES.','gold');if(s.F7)out('SPACECRAFT REPAIRS COMPLETED.','gold');s.V++}}
+  else if(c==='DEA'){if(!has(6))out('YOU HAVE NOTHING TO DO IT WITH!');else if(!has(7))out("YOU CAN'T DO IT FROM HERE!");else{s.F7=1;out('BOMB IS NOW DEACTIVATED.','good');sfx('use')}}
+  else if(c==='BLA'){if(s.P!==21)out("YOU CAN'T DO IT FROM HERE!");else if(s.O[9]!==98)out('YOUR SPACE CRAFT HAS NO FUEL!');else if(!s.F7)out('REPAIRS NOT YET COMPLETE.');
+    else ended(['CONGRATULATIONS. YOU HAVE JUST BLASTED','OFF AND COMPLETED YOUR TRIP TO EARTH.',`YOUR ESCAPE TIME: ${s.T1} MINUTES.`],'won')}
+  else if(b==='UP'||c==='DOW'||c==='NOR'||c==='SOU'||c==='EAS'||c==='WES')move('NSEWUD'.indexOf(b[0]));
+  else out('INVALID COMMAND!');
+  after()}
+function after(){if(typeof refresh==='function')refresh();save()}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('moonsurvival.save',JSON.stringify({S,tx:tx.slice(-80)}))}catch(e){}}
+
+/* ---------- a picture for every place ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=180,DPR=1,sheet='',sure=0,txN=0;
+const PH=()=>!WIDE.matches;
+const C={earth:'#6cb8ff',sun:'#ffdc6b',red:'#ff5a5a',grey:'#b3b3b3',dim:'#5a5a5a',you:'#7ff',gold:'#ffdc6b',hot:'#ff9a3c'};
+function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let w,h;const vh=(window.visualViewport&&visualViewport.height)||window.innerHeight||740;
+  if(WIDE.matches){w=Math.max(300,v.clientWidth-4);h=Math.max(200,v.clientHeight-4);if(h>w*.5625)h=Math.round(w*.5625);$('tx').style.height=clamp(vh-470,150,640)+'px'}
+  else{w=Math.max(240,(v.clientWidth||330)-4);h=Math.round(w*.5);$('tx').style.height=clamp(Math.round(vh-h-(mode==='play'?318:210)),92,420)+'px'}
+  if(w===VW_&&h===VH_&&d===DPR&&cv.width)return;VW_=w;VH_=h;DPR=d;cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px'}
+function L(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
+function Q(x0,y0,cx,cy,x1,y1){ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(cx,cy,x1,y1);ctx.stroke()}
+function O(x,y,r,ry){ctx.beginPath();ctx.ellipse(x,y,r,ry===undefined?r:ry,0,0,6.3);ctx.stroke()}
+function R(x,y,w,h){ctx.strokeRect(x,y,w,h)}
+const ink=c=>{ctx.strokeStyle=c;ctx.fillStyle=c};
+const T=(s,x,y,sz,al)=>{ctx.font=`bold ${sz||7}px "Courier New",monospace`;ctx.textAlign=al||'center';ctx.fillText(s,x,y)};
+const rng=seed=>{let a=seed*7919+13;return()=>{a=(a*1103515245+12345)&0x7fffffff;return a/0x7fffffff}};
+/* the fourteen things, as small drawings */
+function icon(i,x,y,t){ctx.lineWidth=1.3;
+  if(i===1){ink(C.gold);O(x-5,y,3);L(x-2,y,x+7,y);L(x+4,y,x+4,y+3);L(x+7,y,x+7,y+3)}
+  else if(i===2){ink(FG);R(x-4,y-5,8,11);L(x-2,y-5,x-2,y-8,x+3,y-8)}
+  else if(i===3){ink(C.earth);R(x-4,y-7,8,13);L(x-2,y-7,x-2,y-9,x+2,y-9,x+2,y-7);T('O',x,y+2,6)}
+  else if(i===4){ink(C.sun);R(x-6,y-2,8,4);L(x+2,y-3,x+5,y-5,x+5,y+5,x+2,y+3);const f=Math.sin(t/200);L(x+7,y,x+10+f,y);L(x+7,y-3,x+9+f,y-5);L(x+7,y+3,x+9+f,y+5)}
+  else if(i===6){ink(C.hot);R(x-6,y-3,12,8);O(x-2,y+1,2);L(x+3,y-3,x+5,y-9);O(x+5,y-10,1)}
+  else if(i===7){ink(C.red);O(x,y,6);L(x,y,x,y-6);L(x,y,x-5,y+3);L(x,y,x+5,y+3);if(Math.floor(t/500)%2)O(x,y,1.5)}
+  else if(i===8){ink(C.you);R(x-6,y-4,12,9);O(x,y,2+((t/300)%3))}
+  else if(i===9){ink(C.you);L(x-6,y+4,x-3,y-4,x,y+4,x-6,y+4);L(x-1,y+4,x+2,y-7,x+5,y+4,x-1,y+4)}
+  else if(i===10){ink(FG);R(x-6,y-6,12,9);L(x-4,y-3,x+3,y-3);L(x-4,y,x+1,y);L(x-2,y+3,x+2,y+3,x+3,y+5,x-3,y+5,x-2,y+3)}
+  else if(i===11){ink(C.sun);R(x-6,y-4,12,9);L(x+6,y-1,x+8,y-1,x+8,y+2,x+6,y+2);L(x+1,y-3,x-2,y+1,x+1,y+1,x-1,y+4)}
+  else if(i===12){ink(C.grey);O(x,y-2,5,6);L(x,y+4,x,y+8);L(x-2,y-4,x+1,y-1)}
+  else if(i===13){ink(C.gold);R(x-6,y-4,12,8);L(x-6,y-1,x+6,y-1);R(x-4,y,3,3)}
+  else if(i===14){ink(C.sun);R(x-4,y-3,8,7);L(x+4,y-1,x+6,y-1,x+6,y+2,x+4,y+2);L(x-2,y+.5,x+2,y+.5)}}
+function robot(x,y,t){ink(C.grey);ctx.lineWidth=1.5;R(x-9,y-34,18,13);R(x-12,y-20,24,22);L(x,y-34,x,y-40);O(x,y-41,1.5);L(x-12,y-14,x-18,y-6);L(x+12,y-14,x+18,y-6);L(x-6,y+2,x-6,y+10);L(x+6,y+2,x+6,y+10);
+  ink(C.red);const e=Math.floor(t/400)%2?1.5:1;O(x-4,y-28,e);O(x+4,y-28,e)}
+/* the surface: stars, the earth, a horizon, craters, and the long shadows of a low sun */
+function surface(P,t,o){const r=rng(P);o=o||{};const hz=o.hz||98,dark=o.dark;
+  ink('#fff');for(let k=0;k<34;k++){const x=r()*320,y=r()*(hz-12);ctx.globalAlpha=.35+.5*r();ctx.fillRect(x,y,1.2,1.2)}ctx.globalAlpha=1;
+  if(dark)return;
+  const ex=40+r()*230,ey=18+r()*22;ink(C.earth);ctx.lineWidth=1.4;O(ex,ey,9);Q(ex-7,ey-4,ex,ey-1,ex+8,ey-5);Q(ex-8,ey+3,ex-1,ey+6,ex+6,ey+6);
+  ink(C.sun);ctx.beginPath();ctx.arc(14,hz,9,Math.PI,0);ctx.stroke();for(let k=0;k<5;k++){const a=Math.PI+.3+k*.6;L(14+Math.cos(a)*12,hz+Math.sin(a)*12,14+Math.cos(a)*16,hz+Math.sin(a)*16)}
+  /* the skyline */
+  ink(FG);ctx.lineWidth=1.5;const pk=o.peaks||[];ctx.beginPath();ctx.moveTo(0,hz);let x=0;const pts=[[0,hz]];
+  if(pk.length){for(const[px,ph,pw]of pk){pts.push([px-pw,hz]);pts.push([px-pw*.3,hz-ph*.75]);pts.push([px,hz-ph]);pts.push([px+pw*.35,hz-ph*.6]);pts.push([px+pw,hz])}}
+  else while(x<320){x+=14+r()*26;pts.push([x,hz-r()*(o.low?3:9)])}
+  pts.push([320,hz]);pts.sort((a,b)=>a[0]-b[0]);for(const p of pts)ctx.lineTo(p[0],p[1]);ctx.stroke();
+  if(o.flat){ink(C.dim);Q(0,hz,160,hz-4,320,hz)}
+  /* craters and rocks, with shadows running east */
+  const n=o.craters===undefined?3:o.craters;ctx.lineWidth=1.2;for(let k=0;k<n;k++){const cx=30+r()*260,cy=hz+16+r()*52,w=8+r()*16*(cy-hz)/50;ink(FG);O(cx,cy,w,w*.32);ink(C.dim);Q(cx-w*.8,cy,cx-w*.2,cy+w*.24,cx+w*.5,cy+w*.1)}
+  const m=o.rocks===undefined?4:o.rocks;for(let k=0;k<m;k++){const rx=20+r()*280,ry=hz+10+r()*62,s=2+r()*4*(ry-hz)/40;ink(FG);L(rx-s,ry,rx-s*.4,ry-s,rx+s*.5,ry-s*.8,rx+s,ry,rx-s,ry);ink(C.dim);L(rx+s,ry,rx+s+14+s*5,ry+1.5)}}
+/* an inside room: a box seen from the south end, with a door for every way out */
+function room(P,t,o){o=o||{};const m=S?S.M[P]:M0[P],bx=o.deep?120:84,by=o.deep?52:34,bw=320-2*bx,bh=o.deep?64:100,col=o.dark?C.dim:FG;ink(col);ctx.lineWidth=1.5;
+  R(bx,by,bw,bh);L(0,0,bx,by);L(320,0,bx+bw,by);L(0,180,bx,by+bh);L(320,180,bx+bw,by+bh);
+  if(o.lights){ink(C.sun);for(const f of [.25,.5,.75]){const w=26*(1-f*.6);L(160-w,by*f+3,160+w,by*f+3)}ink(col)}
+  const yb=by+bh;
+  if(m[0]){const w=o.deep?16:30,h=o.deep?34:62;ink(o.dark?col:C.you);R(160-w/2,yb-h,w,h);ink(C.dim);L(160,yb-h,160,yb)}
+  const side=left=>{const top=x=>by*x/bx,bot=x=>180-(180-yb)*x/bx,X=x=>left?x:320-x,a=bx*.3,b=bx*.72,d=x=>top(x)+(bot(x)-top(x))*.3;ink(o.dark?col:C.you);L(X(a),bot(a),X(a),d(a),X(b),d(b),X(b),bot(b));ink(C.dim);L(X((a+b)/2),bot((a+b)/2),X((a+b)/2),d((a+b)/2))};
+  if(m[3])side(true);if(m[2])side(false);
+  if(m[4]){ink(o.dark?col:C.sun);const lx=bx+bw-18;L(lx,yb,lx,by);L(lx+10,yb,lx+10,by);for(let y=yb-8;y>by;y-=10)L(lx,y,lx+10,y);R(lx-4,by-1,18,4)}
+  if(m[5]){ink(o.dark?col:C.sun);O(160,yb+22,26,8);L(150,yb+18,150,yb+30);L(170,yb+18,170,yb+30);for(let k=0;k<2;k++)L(150,yb+21+k*5,170,yb+21+k*5)}
+  if(m[1]){ink(C.dim);L(150,172,160,177,170,172)}
+  return {bx,by,bw,bh,yb}}
+const SCENE={
+ 1(P,t){surface(P,t,{low:1,craters:4,rocks:6,peaks:[[250,10,40],[300,7,24]]})},
+ 2(P,t){surface(P,t,{craters:1,rocks:2,peaks:[[70,8,40]]});ink(FG);ctx.lineWidth=1.6;Q(0,150,120,118,210,132);L(210,132,196,180);Q(60,170,150,150,200,160);
+   if(!S||!S.F5){ctx.fillStyle='#000';ctx.fillRect(214,0,106,180);ink(C.dim);for(let y=10;y<180;y+=12)L(220,y,316,y+6);ink(C.red);T('DARKNESS',266,92,8)}},
+ 3(P,t){surface(P,t,{craters:0,rocks:3});ink(FG);ctx.lineWidth=1.5;O(62,128,56,16);Q(20,128,62,138,104,126);O(262,132,60,17);Q(214,132,262,144,306,130);ink(C.dim);L(150,178,158,120,166,178)},
+ 4(P,t){surface(P,t,{craters:1,rocks:3,peaks:[[70,78,80],[252,84,86]]});ink(C.dim);L(140,180,156,104,172,180)},
+ 5(P,t){surface(P,t,{craters:1,rocks:5});ink(FG);ctx.lineWidth=1.6;L(180,180,236,20,320,6);L(204,120,240,36);L(236,150,280,22);ink(C.dim);L(214,96,300,60);L(226,60,310,34)},
+ 6(P,t){surface(P,t,{craters:3,rocks:3,peaks:[[40,48,44],[96,62,50],[160,44,46],[216,30,40]]})},
+ 7(P,t){surface(P,t,{craters:2,rocks:4,peaks:[[170,92,120]]});ink(C.dim);L(170,6,150,60,176,98);L(170,6,200,70)},
+ 8(P,t){surface(P,t,{craters:0,rocks:12,hz:86});ink(FG);ctx.lineWidth=1.6;Q(0,30,30,84,110,86);Q(320,24,290,82,210,86);ink(C.dim);Q(0,60,40,96,120,100);Q(320,56,280,96,200,100)},
+ 9(P,t){surface(P,t,{low:1,craters:5,rocks:2});ink(FG);Q(40,98,160,84,280,98)},
+ 10(P,t){surface(P,t,{craters:1,rocks:2,peaks:[[236,54,70]]});ink(C.dim);for(let k=0;k<60;k++){const x=(k*53)%320,y=106+(k*37)%70;ctx.fillRect(x,y,1.3,1.3)}
+   if(S&&S.O[9]!==0){ink(FG);O(120,150,20,6);L(104,146,98,138);L(136,146,144,138);ink(C.dim);Q(102,152,120,158,138,152)}},
+ 11(P,t){surface(P,t,{low:1,flat:1,craters:2,rocks:7,peaks:[[280,22,36],[236,14,30]]})},
+ 12(P,t){surface(P,t,{craters:1,rocks:3,peaks:[[200,70,150]]});ink(FG);L(120,98,200,40,300,98);const g=2+Math.abs(Math.sin(t/350))*5;ink('#fff');L(26-g,112,26+g,112);L(26,112-g,26,112+g);L(26-g*.6,112-g*.6,26+g*.6,112+g*.6)},
+ 13(P,t){surface(P,t,{craters:1,rocks:2});ink(FG);ctx.lineWidth=1.7;R(110,74,100,66);L(110,74,124,60,224,60,210,74);L(224,60,224,126,210,140);const op=S&&S.F1;ink(op?C.you:FG);R(142,96,30,44);if(op){ctx.fillStyle='#000';ctx.fillRect(143,97,28,42);L(142,96,134,104,134,144,142,140)}else O(166,120,2);
+   ink(C.gold);R(118,80,84,12);T('VENTILATOR SHAFT #2',160,89,6)},
+ 14(P,t){if(!S||!S.F5){surface(P,t,{dark:1});ink(C.dim);for(let y=20;y<180;y+=14)L(10,y,310,y+8);ink(C.red);T('TOTAL DARKNESS',160,96,10)}else surface(P,t,{low:1,craters:3,rocks:5})},
+ 15(P,t){surface(P,t,{craters:1,rocks:5});ink(FG);ctx.lineWidth=1.7;ctx.save();ctx.translate(170,118);ctx.rotate(-.22);R(-70,-22,120,44);L(50,-22,84,0,50,22);L(-70,-22,-88,-34,-88,34,-70,22);R(-18,-8,20,30);ink(C.dim);O(18,-6,6);O(38,-6,5);L(-60,0,-30,0);ctx.restore();ink(C.dim);L(60,150,120,146);L(90,160,150,154);ink(C.hot);const f=Math.sin(t/300)*2;L(96,150,92,140+f);L(104,152,104,142-f)},
+ 16(P,t){surface(P,t,{low:1,flat:1,craters:1,rocks:1});ink(C.dim);for(let k=0;k<6;k++){O(120+k*14,170-k*10,2,1);O(128+k*14,166-k*10,2,1)}},
+ 18(P,t){const b=room(P,t);ink(FG);O(160,84,26);O(160,84,20);for(let k=0;k<6;k++){const a=k*Math.PI/3+t/4000;L(160+Math.cos(a)*6,84+Math.sin(a)*6,160+Math.cos(a)*18,84+Math.sin(a)*18)}O(160,84,5)},
+ 19(P,t){const b=room(P,t);ink(FG);R(92,108,26,24);R(120,114,20,18);R(98,92,18,16);ink(C.you);R(196,60,26,72);const f=S&&S.O[9]===98?1:0;ctx.fillStyle=C.you;if(f)ctx.fillRect(198,64,22,66);T(f?'FULL':'EMPTY',209,56,6);ink(C.dim);L(196,96,222,96)},
+ 20(P,t){const b=room(P,t);ink(FG);for(const x of [110,160,210]){L(x-14,60,x+14,60,x+20,100,x-20,100,x-14,60);O(x,104,20,5)}ink(C.dim);L(96,44,96,60);L(224,44,224,60);L(96,50,224,50)},
+ 21(P,t){const b=room(P,t);ink(FG);R(104,44,112,40);ink('#fff');for(let k=0;k<12;k++)ctx.fillRect(110+(k*37)%100,48+(k*23)%32,1.2,1.2);ink(FG);L(92,134,104,104,216,104,228,134);for(let k=0;k<8;k++){ink(Math.floor(t/400+k)%3?C.dim:C.sun);R(112+k*12,110,7,5)}
+   const ok=S&&S.O[9]===98&&S.F7;ink(ok?C.you:C.red);T(ok?'READY':S&&S.O[9]===98?'REPAIRS':'NO FUEL',160,128,7)},
+ 22(P,t){const lit=S&&S.F4,b=room(P,t,{dark:!lit});ink(lit?C.sun:C.dim);if(lit)for(let k=0;k<5;k++)L(160,b.yb+22,130+k*15,b.yb-10)},
+ 23(P,t){ink(S&&S.O[4]===99?FG:C.dim);ctx.lineWidth=1.5;for(let k=0;k<6;k++){const s=1-k*.16;R(160-150*s,90-84*s,300*s,168*s)}L(10,6,136,76);L(310,6,184,76);L(10,174,136,104);L(310,174,184,104);ink(C.dim);L(152,104,152,76);L(168,104,168,76)},
+ 24(P,t){ink(FG);ctx.lineWidth=1.5;R(40,20,240,140);for(let x=70;x<280;x+=30)L(x,20,x,160);for(let y=48;y<160;y+=28)L(40,y,280,y);ink(C.sun);R(110,62,100,70);L(110,132,140,104,180,104,210,132);L(140,104,140,76,180,76,180,104)},
+ 25(P,t){room(P,t,{deep:1,lights:1})},
+ 30(P,t){const b=room(P,t);ink(FG);for(const x of [100,180]){R(x,104,44,10);L(x,104,x,96);L(x+2,114,x+2,124);L(x+42,114,x+42,124)}ink(C.red);L(160,48,160,68);L(150,58,170,58)},
+ 31(P,t){const b=room(P,t);ink(FG);R(96,44,128,60);for(let y=59;y<104;y+=15)L(96,y,224,y);ink(C.dim);for(let k=0;k<26;k++){const x=100+k*4.7,r=Math.floor(k/1)%4;L(x,59+r*15-(r===3?0:0),x,48+((k*7)%4)+r*15-14+10)}ink(FG);O(160,128,22,5);L(160,133,160,146)},
+ 32(P,t){const b=room(P,t);ink(FG);for(const[x,y]of[[112,118],[204,122]]){O(x,y,26,7);L(x,y+7,x,y+22);ink(C.dim);R(x-14,y-4,10,5);R(x+4,y-3,10,5);ink(FG)}},
+ 33(P,t){const b=room(P,t);ink(FG);for(const x of [94,186]){R(x,58,40,74);L(x,84,x+40,84);L(x,108,x+40,108);ink(C.dim);R(x+4,76,10,5);R(x+4,100,10,5);ink(FG)}},
+ 34(P,t){const b=room(P,t);ink(FG);R(92,44,56,88);L(92,72,148,72);L(92,102,148,102);for(const[x,y]of[[98,52],[120,56],[100,82],[124,80],[104,110]])R(x,y,16,16);R(176,104,30,28);R(190,84,22,20)},
+ 35(P,t){const b=room(P,t);ink(FG);R(100,42,120,46);ink(C.you);for(let k=0;k<4;k++)L(108,52+k*9,108+((k*29+Math.floor(t/600)*13)%80)+20,52+k*9);ink(FG);L(92,132,104,104,216,104,228,132);for(let k=0;k<8;k++){ink(Math.floor(t/500+k)%2?C.dim:C.you);R(112+k*12,112,7,5)}},
+ 36(P,t){const b=room(P,t);for(const x of [120,160,200]){ink(C.you);O(x,126,14,5);ctx.globalAlpha=.3+.3*Math.sin(t/300+x);L(x-10,124,x-10,52);L(x+10,124,x+10,52);ctx.globalAlpha=1;O(x,50,14,4)}},
+ 37(P,t){const b=room(P,t);ink(FG);R(96,108,128,8);L(102,116,102,134);L(218,116,218,134);ink(C.you);L(116,108,112,96,116,88,120,88,124,96,120,108);O(150,100,7);L(150,93,150,86);ink(C.hot);L(180,108,180,92,190,92,190,108);const f=Math.sin(t/200);L(185,90,185,84+f)},
+ 38(P,t){ink(FG);ctx.lineWidth=1.5;L(0,40,320,40);L(0,40,40,10,280,10,320,40);for(let x=40;x<320;x+=48)L(x,40,x,150);L(0,150,320,150);ink(C.you);L(150,150,150,70,160,50,170,70,170,150);L(150,120,138,150);L(170,120,182,150);ink(C.dim);L(120,150,120,60,140,60);L(120,90,150,90);ink(FG);T('LAUNCH PAD',160,168,7);const m=S?S.M[P]:M0[P];ink(C.dim);if(m[0])L(150,176,160,171,170,176);if(m[2]){ink(FG);R(292,96,22,54)}},
+ 39(P,t){const b=room(P,t);ink(FG);O(120,90,20);O(120,90,5);O(204,90,20);O(204,90,5);ink(C.red);R(152,50,16,8)},
+ 40(P,t){const b=room(P,t);ink(FG);L(96,50,224,50);for(const x of [112,144,176,208]){L(x,50,x,58);O(x,64,6);L(x-9,72,x+9,72,x+11,104,x-11,104,x-9,72);L(x-5,104,x-5,124);L(x+5,104,x+5,124)}},
+ 41(P,t){const b=room(P,t);ink(FG);for(let x=100;x<224;x+=14)L(x,34,x,134);ink(C.you);const up=P===41;L(160,up?60:108,160,up?108:60);L(150,up?72:96,160,up?60:108,170,up?72:96);T(up?'SUBSURFACE':'SURFACE',160,128,7)}
+};
+SCENE[17]=SCENE[16];SCENE[26]=SCENE[27]=SCENE[28]=SCENE[29]=SCENE[25];SCENE[42]=SCENE[41];
+function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,VW_,VH_);
+  const K=Math.min(VW_/320,VH_/180),ox=(VW_-320*K)/2,oy=(VH_-180*K)/2;ctx.translate(ox,oy);ctx.scale(K,K);ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=1.5;
+  ctx.save();ctx.beginPath();ctx.rect(0,0,320,180);ctx.clip();
+  const P=S?S.P:1;(SCENE[P]||SCENE[1])(P,t);
+  if(S){
+    if(P===29&&!S.F3){ink(C.red);ctx.lineWidth=1.4;for(let k=0;k<4;k++){ctx.globalAlpha=.5+.5*Math.sin(t/90+k);L(46,70+k*16,104,84+k*10)}ctx.globalAlpha=1;T('LASER',60,60,7)}
+    if(P===38&&S.F9){ink(C.red);T('AIR SEAL BLOWN',160,30,8)}
+    /* what lies here */
+    const here=[];for(let i=1;i<=14;i++)if(S.O[i]===P&&i!==5)here.push(i);const n=here.length,step=Math.min(44,300/Math.max(1,n)),x0=160-step*(n-1)/2;
+    here.forEach((i,k)=>{const x=x0+k*step,y=156;ctx.fillStyle='#000';ctx.fillRect(x-step/2+1,y-13,step-2,33);icon(i,x,y,t);ink('#fff');T(WORD[i].slice(0,step<40?6:11),x,y+17,6)});
+    if(S.O[5]===P)robot(P===32?262:60,128,t);
+    /* which ways lead on */
+    const m=S.M[P],cx=296,cy=22;ctx.fillStyle='#000';ctx.fillRect(cx-22,cy-20,44,40);[['N',0,-12,0],['S',0,13,1],['E',13,1,2],['W',-13,1,3],['U',-13,-12,4],['D',13,-12,5]].forEach(([c,dx,dy,k])=>{ink(m[k]?(k>3?C.you:FG):'#333');T(c,cx+dx,cy+dy+3,8)});ink(C.dim);O(cx,cy,2)}
+  ctx.restore()}
+
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+const INTRO=['YOU HAVE CRASH LANDED ON THE EARTH\'S MOON. YOU HAVE LIMITED SUPPLIES AND TIME IN WHICH TO SURVIVE.','TO TRAVEL, USE THE N S E W U D BUTTONS, OR TYPE DIRECTIVES SUCH AS NORTH OR N.','YOU WILL ENCOUNTER VARIOUS ITEMS AND SITUATIONS DURING YOUR TRAVELS. TO COMMUNICATE, ENTER COMMANDS (VERBS) FOLLOWED BY OBJECT NAMES (IF APPLICABLE). FOR EXAMPLE, GET KEY, LEAVE, USE, AND INVENTORY.','ONCE YOU HAVE SURVIVED, THE OBJECT THEN IS TO ACHIEVE THE OPTIMUM SURVIVAL TIME.','*** GOOD LUCK ***'];
+function tableau(){const el=$('stat');el.textContent='';if(mode!=='play'||!S){el.hidden=true;return}el.hidden=false;const s=S,st=mk('div','ms');
+  const it=(l,v,cls)=>{const e=mk('span',cls||'');e.appendChild(mk('i','',l));e.appendChild(mk('b','',String(v)));st.appendChild(e)};
+  it('TIME',`${s.T1}/400`,s.T1>=350?'bad':'tm');it('OXYGEN',s.F0?s.T2:'OFF',!s.F0||s.T2<=30?'bad':'ox');it('POWER',s.O[11]===99?s.P1:s.O[14]===99?s.P2:'NONE',(s.O[11]===99?s.P1:s.O[14]===99?s.P2:0)<=30?'bad':'pw');it('CARRY',`${s.C}/4`,s.C>=4?'bad':'cy');el.appendChild(st)}
+function drawTx(){const el=$('tx');if(mode!=='play'||!S){el.textContent='';txN=-1;for(const l of INTRO)el.appendChild(mk('div','',l));let b=0;try{b=+localStorage.getItem('moonsurvival.best')||0}catch(e){}if(b)el.appendChild(mk('div','gold',`YOUR BEST ESCAPE TIME: ${b} MINUTES.`));el.appendChild(mk('div','dim','AFTER THE BASIC PROGRAM "MOON SURVIVAL" BY STEWART RUSH, 3/12/81. THE WORDS, THE MAP AND THE PUZZLES ARE HIS.'));return}
+  if(txN<0||txN>tx.length){el.textContent='';txN=0}for(;txN<tx.length;txN++){const l=tx[txN];el.appendChild(mk('div',l[1]+(l[0]?'':' gap'),l[0]||'\u00a0'))}el.scrollTop=el.scrollHeight}
+const title=()=>{mode='title';S=null;sheet='';show([['MOON SURVIVAL','big'],['A text adventure from 1981, with pictures']]);refresh()};
+function run(c){wake();command(c);const i=$('line');if(i&&WIDE.matches)i.focus()}
+function drawPad(){const pad=$('pad');pad.textContent='';pad.className='c6';
+  const btn=(t,f,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)for(const c of cls.split(' '))e.classList.add(c);if(!f)e.disabled=true;else e.onclick=()=>{wake();e.blur();f()};pad.appendChild(e);return e};
+  $('cmd').hidden=mode!=='play'||!S||!!S.over;
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('moonsurvival.save')}catch(e){}
+    btn('START',newGame,true,3);btn('CONTINUE',sv?()=>{try{const d=JSON.parse(localStorage.getItem('moonsurvival.save'));if(!d.S||!d.S.M)throw 0;S=d.S;tx=d.tx||[];mode='play';txN=-1;show(null);refresh()}catch(e){localStorage.removeItem('moonsurvival.save');refresh()}}:null,false,3);return}
+  if(S.over){btn('TRY AGAIN',newGame,true,3);btn('TITLE',title,false,3);return}
+  if(S.ask){const have=[];for(let i=1;i<=14;i++)if(S.O[i]===99)have.push(i);for(const i of have)btn('USE '+WORD[i],()=>run('USE '+WORD[i]),false,3,'use');if(have.length%2)btn('',null,false,3).style.visibility='hidden';btn('DO NOTHING',()=>run('WAIT'),false,6,'quiet');return}
+  const m=S.M[S.P];'NSEWUD'.split('').forEach((c,k)=>btn(c,()=>run(c),false,0,m[k]?(k>3?'dir ud':'dir'):'dir poor'));
+  const here=[];for(let i=1;i<=14;i++)if(S.O[i]===S.P&&i!==5&&i!==10)here.push(i);
+  btn('LOOK',()=>run('LOOK'),false,2,'look');btn(here.length===1?'GET '+WORD[here[0]].slice(0,7):'GET',()=>{if(here.length===1)run('GET '+WORD[here[0]]);else if(!here.length)run('GET');else{sheet='get';refresh()}},false,2,here.length?'get on':'get');btn('DROP',()=>{sheet='drop';refresh()},false,2,'drop');
+  btn('INVENTORY',()=>run('INVENTORY'),false,2,'drop');btn('DO \u2026',()=>{sheet='do';refresh()},false,2,'do');btn('MENU',()=>{sheet='menu';refresh()},false,2,'quiet')}
+function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet||(sheet!=='menu'&&!S)){sheet='';el.hidden=true;return}el.hidden=false;
+  const hd=mk('div','sh',{menu:'MENU',get:'GET WHAT?',drop:'DROP WHAT?',do:'DO WHAT?'}[sheet]);const x=mk('button','mini','CLOSE');x.type='button';x.onclick=()=>{sheet='';refresh()};hd.appendChild(x);el.appendChild(hd);
+  const b=(t,f)=>{const e=mk('button','sb',t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e);return e},go=c=>()=>{sheet='';run(c)};
+  if(sheet==='menu'){b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO GIVE UP':'GIVE UP',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
+  else if(sheet==='get'){for(let i=1;i<=14;i++)if(S.O[i]===S.P&&i!==5&&i!==10)b(NAME[i],go('GET '+WORD[i]))}
+  else if(sheet==='drop'){let n=0;for(let i=1;i<=14;i++)if(S.O[i]===99){n++;b(NAME[i],go('DROP '+WORD[i]))}if(!n)el.appendChild(mk('div','sn','You are carrying nothing.'))}
+  else{for(const c of ['DIG','FUEL','READ MESSAGE','DEACTIVATE','TRANSPORT','BLASTOFF'])b(c,go(c));el.appendChild(mk('div','sn','These are all the special words the program knows. Each works only in the right place, with the right things. It also knows GET, DROP, INVENTORY, LOOK, and USE or TRY when something bars your way.'))}}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S)}
+  $('top').textContent='';$('top').appendChild(mk('span','tt','MOON SURVIVAL'));tableau();drawPad();fit();drawTx();drawSheet()}
+$('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
+$('cmd').addEventListener('submit',e=>{e.preventDefault();const i=$('line'),v=i.value;i.value='';if(v.trim())run(v)});
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='Escape'&&sheet){sheet='';refresh();return}if(!S||mode!=='play'||S.over||sheet)return;const i=$('line');
+  if(e.key.startsWith('Arrow')&&!i.value&&!S.ask){e.preventDefault();run({ArrowUp:'N',ArrowDown:'S',ArrowLeft:'W',ArrowRight:'E'}[e.key])}else if(document.activeElement!==i&&e.key.length===1)i.focus()});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(fit,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('moonsurvival.vol');if(v!==null)vol=clamp(+v||0,0,2)}catch(e){}
+setTone();setSnd();show([['MOON SURVIVAL','big'],['A text adventure from 1981, with pictures']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>
