@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Castaway</title>
+<meta name="description" content="Alone on an island of seven places. Stay alive, and get off by signal fire or by raft before the season turns.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0;display:flex;justify-content:center}
+canvas{touch-action:none;width:auto;cursor:grab}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(5.2em + 8px);overflow:hidden;font-weight:700}
+#hint .hb{font-size:11px;letter-spacing:.03em}#hint .good{color:var(--fuel)}#hint .bad{color:var(--hp)}#hint .gold{color:var(--gold)}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}
+#pad.c1{grid-template-columns:1fr}#pad.c2{grid-template-columns:1fr 1fr}#pad.c3{grid-template-columns:repeat(3,1fr)}#pad.c5{grid-template-columns:repeat(5,1fr);gap:4px}
+#pad .logb.alert{border-color:var(--hp);color:var(--hp);animation:lp 1.8s ease-in-out infinite}
+@keyframes lp{0%,100%{background:var(--bg)}50%{background:rgba(255,120,120,.28)}}
+@media (prefers-reduced-motion:reduce){#pad .logb.alert{animation:none;background:rgba(255,120,120,.2)}}
+#log{height:9em}
+#stat{display:block;border:2px solid var(--fg);padding:4px 6px 5px;font-weight:700;font-variant-numeric:tabular-nums}#stat[hidden]{display:none}
+#stat .th{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+#stat .tr{display:flex;align-items:stretch;gap:5px;margin-top:3px}
+#stat .tn{width:44px;font-size:11px;letter-spacing:.04em;align-self:center}
+#stat .tg{display:grid;gap:2px;flex:1;min-width:0}
+#stat .tb{border:1px solid var(--c);color:var(--c);text-align:center;line-height:1.05;padding:2px 0 1px;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:30px}
+#stat .tb b{font-size:13px;font-weight:700}#stat .tb i{font-style:normal;font-size:10px;opacity:.9}
+#stat .tb.past{opacity:.35}#stat .tb.on{background:var(--c);color:#000;opacity:1}
+#stat .life{--c:var(--fuel)}#stat .water{--c:var(--you)}#stat .food{--c:#ffb86b}
+#stat .water .tb i,#stat .food .tb i{color:var(--hp)}#stat .tb.on i{color:#000}
+#stat .met .tn{text-decoration:underline}
+#top,#menu{display:none}
+#top .tl,#stat .tl{font-size:10px;letter-spacing:.05em;margin-right:4px}.tc.gold{color:var(--gold)}.tc.fuel{color:var(--fuel)}.tc.bad{color:var(--hp)}.tc.you{color:var(--you)}#top .tt,#stat .tt{letter-spacing:.3em}
+#sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:auto;padding:14px 14px 40px;font-size:13px;line-height:1.5;font-weight:700}
+#sheet[hidden]{display:none}
+#sheet .sh{display:flex;justify-content:space-between;align-items:center;letter-spacing:.1em;border-bottom:2px solid var(--fg);padding-bottom:8px;margin-bottom:10px;position:sticky;top:-14px;background:#000;padding-top:14px;margin-top:-14px}
+#sheet .sh .mini{font-size:13px;padding:8px 14px}
+#sheet .sb{display:block;width:100%;max-width:520px;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:13px 6px;margin:0 auto 8px}
+#sheet .sl{max-width:720px;margin:0 auto}#sheet .sl div{padding:1px 0}#sheet .sl .gold{color:var(--gold)}#sheet .sl .bad{color:var(--hp)}#sheet .sl .good{color:var(--fuel)}
+#sheet .sl .fresh{border-left:3px solid var(--hp);padding-left:6px}
+#sheet .sn{margin:12px auto 0;opacity:.8;font-size:12px;max-width:900px}
+#sheet canvas.whole{display:block;width:100%;max-width:900px;margin:0 auto;cursor:default}
+body.ph #app{padding:6px 8px 12px;gap:5px}
+body.ph h1,body.ph #tone,body.ph #snd,body.ph #log{display:none}
+body.ph #stat .tn{width:38px;font-size:10px}body.ph #stat .tb{min-height:28px}
+body.ph #menu{display:inline-block;padding:6px 10px}
+body.ph #top{display:flex;flex:1;min-width:0;gap:9px;align-items:baseline;justify-content:flex-start;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+body.ph #top .tl{font-size:9px;margin-right:3px}
+body.ph #hint{height:calc(5.2em + 8px)}
+body.ttl #hint{height:auto}
+#stat .met .tn{text-decoration:none}body.ph #stat .tn{width:46px}
+body.ph #pad button{min-height:42px;font-size:12px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}#stat .tb b{font-size:15px}#stat .tb i{font-size:11px}#stat .tb{min-height:36px}
+}
+canvas{touch-action:manipulation;cursor:default}
+#pad.c4{grid-template-columns:repeat(4,1fr);gap:4px}#pad.c4 .s2{grid-column:span 2}#pad.c4 .s4{grid-column:span 4}#pad button.poor{opacity:.5}
+#stat .fire{--c:var(--hp)}
+#stat .tt2{align-self:center;font-size:11px;color:var(--gold);white-space:nowrap;margin-left:4px}
+#stat .th .bad{color:var(--hp)}#stat .th .gold{color:var(--gold)}
+#stat .ts{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:13px;align-items:baseline}#stat .ts i{font-style:normal;font-size:10px;letter-spacing:.04em;margin-right:3px;opacity:.9}#stat .ts .bad{color:var(--hp)}#stat .ts .gold{color:var(--gold);font-size:11px}
+#stat .tb{min-height:24px;padding:1px 0}
+body.ph #stat .tn{width:48px;font-size:10px}body.ph #stat .tb{min-height:23px}
+body.ph #pad button{min-height:40px;font-size:12px;padding:6px 1px}
+#sheet canvas.whole{max-width:520px;cursor:pointer;touch-action:manipulation}
+#sheet .sb.poor{opacity:.5}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>CASTAWAY</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="stat"></div>
+  <div id="hint"></div>
+  <div id="pad"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>You are alone on an island. Get off it within 26 days, by signal fire or by raft.</li>
+    <li>The island is several places. You stand in one at a time, and the buttons show what can be done there.</li>
+    <li>MAP shows the places you have found. Tap one to walk there. Each step between neighbouring places costs one action.</li>
+    <li>EXPLORE, where a dashed path leads on, finds the next place and takes you to it.</li>
+    <li>Each night you need 1 food and 1 water. Miss one and its marker steps along HUNGER or THIRST on the card; a red number is the health you lose for landing there.</li>
+    <li>Be back at camp by night, or in the cave. A night anywhere else costs 1 health.</li>
+    <li>FIRE is at camp. Feed it wood (no action). It burns down one size every night. When a SAIL appears, get to camp, feed the fire and SIGNAL: the card shows your chance.</li>
+    <li>RAFT: BUILD it at camp in five stages, then LAUNCH. Food and water aboard improve the odds on the button.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ALL THE RULES</summary>
+    <h2>THE ISLAND</h2>
+    <ul>
+      <li>Seven places: the beach camp, palm grove, jungle, stream, tide rocks, cave and hilltop. Three lie next to the camp; the others lie beyond one of those. The hilltop is always far. The layout is new every game.</li>
+      <li>BEACH CAMP: wood (2), fishing in the surf (3 in 10), a chance of rainwater (5 in 10), fire, building, rest, signal, launch.</li>
+      <li>PALM GROVE: forage (8 in 10 for 1 to 3 food, often 1 water as well), a little wood.</li>
+      <li>JUNGLE: wood (3, often with a vine), forage (half the time food, more often a vine), a chance of rainwater.</li>
+      <li>STREAM: water fills everything you carry (2, or 5 with the pot).</li>
+      <li>TIDE ROCKS: fish (65 in 100 for 2 food), and SALVAGE the wreck: four hauls, not in a storm.</li>
+      <li>HILLTOP: LOOK OUT tells you whether a ship passes tomorrow. Build the BEACON PILE here (4 wood) for +1 on every signal roll.</li>
+      <li>CAVE: rest, and a safe night in any weather.</li>
+      <li>The knife adds 1 to wood and 15 in 100 to fishing.</li>
+    </ul>
+    <h2>THE CARD</h2>
+    <ul>
+      <li>HEALTH runs from 10 down. At 0 it is over.</li>
+      <li>HUNGER, health lost on each box after the first: 0, 1, 0, 1, 1, 2, 2, 3. THIRST: 1, 1, 2, 2, 3, 4. The last box repeats.</li>
+      <li>Eating away from a lit fire: 3 chances in 10 the raw food costs 1 health.</li>
+      <li>More than 3 food spoils overnight unless you have a drying rack.</li>
+      <li>REST gives 1 health, or 2 in a finished shelter at camp. It does nothing while hungry or thirsty.</li>
+    </ul>
+    <h2>FIRE AND BUILDING</h2>
+    <ul>
+      <li>MAKE FIRE: 1 wood. Half the time it catches; after your first fire, 85 in 100; with a flint, always. FEED FIRE: 1 wood for 1 size, up to 5, no action.</li>
+      <li>SHELTER: 3 stages of 2 wood and 1 vine; the last needs the tarp, or 2 more wood.</li>
+      <li>RAFT: 5 stages of 3 wood and 1 vine; the last needs the tarp for a sail, or 2 more vines.</li>
+      <li>DRYING RACK: 2 wood, 1 vine. WATER STILL: 1 wood and the pot; 1 water every morning.</li>
+    </ul>
+    <h2>WEATHER</h2>
+    <ul>
+      <li>RAIN: the fire loses an extra size. With the tarp, your water is filled.</li>
+      <li>STORM: the fire is put out; a raft below stage 3 and an unfinished shelter each lose a stage; you lose 1 health unless you slept in the cave or in a finished shelter at camp. No salvage, no launch.</li>
+      <li>HOT: you need 2 water that night.</li>
+    </ul>
+    <h2>GETTING OFF</h2>
+    <ul>
+      <li>SHIPS: from day 3 a sail may appear in the morning and is gone by night. SIGNAL, at camp, rolls one die: you are seen on your fire size less 1, or lower, plus 1 with the beacon pile.</li>
+      <li>RAFT: LAUNCH succeeds 25 in 100, plus 10 for each food and each water aboard, up to 3 of each. If it fails you are thrown back: 2 health lost, the raft down to stage 3.</li>
+      <li>After day 26 the season turns and it is over.</li>
+    </ul>
+    <h2>RANK AND SCORE</h2>
+    <ul>
+      <li>BEACHCOMBER: 7 actions a day, 3 food, 2 water and a flint; more ships, fewer storms. CASTAWAY: 6 actions, 1 food, 1 water. WRETCH: 6 actions, nothing; few ships, many storms.</li>
+      <li>Score: 3 for each day to spare, 2 for each health, 10 more for leaving by raft, times 1, 2 or 3 for the rank.</li>
+      <li>The game is saved after every action. CONTINUE picks it up.</li>
+    </ul>
+  </details>
+  <div id="sheet" hidden></div>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ch=p=>Math.random()<p;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG)};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={sel:[[700,.03]],work:[[180,.03],[150,.03]],walk:[[140,.03],[170,.03],[140,.03]],no:[[120,.07]],get:[[440,.04],[554,.06]],build:[[262,.05],[330,.05],[392,.08]],fire:[['n',.08],[300,.06,500]],bad:[['n',.06],[180,.12,90]],day:[[262,.06],[330,.08]],ship:[[523,.1],[659,.1],[523,.1],[659,.16]],find:[[392,.08],[523,.08],[659,.14]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]],lose:[[440,.25,220],[220,.3,110],[110,.5,50]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('castaway.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- the rules, as numbers ---------- */
+let DAYS=26;
+/* the card: hunger and thirst step one box right on each night the need is not met; the number is the health lost on landing there */
+const HTR=[0,0,1,0,1,1,2,2,3],WTR=[0,1,1,2,2,3,4];
+const RANKS=[{n:'BEACHCOMBER',acts:7,food:3,water:2,flint:1,ship:.2,storm:.1,mult:1},{n:'CASTAWAY',acts:6,food:1,water:1,flint:0,ship:.12,storm:.15,mult:2},{n:'WRETCH',acts:6,food:0,water:0,flint:0,ship:.08,storm:.2,mult:3}];
+const PLACES={
+  camp:{n:'BEACH CAMP',d:'Where you came ashore. Your fire and everything you build are here. Driftwood for the taking.'},
+  palms:{n:'PALM GROVE',d:'Coconuts: the best foraging on the island, and often a drink as well.'},
+  jungle:{n:'JUNGLE',d:'The best place for wood and vines. Some food if you look.'},
+  stream:{n:'STREAM',d:'Fresh water that never fails. Fill everything you carry.'},
+  rocks:{n:'TIDE ROCKS',d:'Pools full of fish, and the nearest point to the wreck on the reef.'},
+  hill:{n:'HILLTOP',d:'You can see the whole horizon. LOOK OUT tells you whether a ship will pass tomorrow. A beacon pile built here makes your fire easier to see.'},
+  cave:{n:'CAVE',d:'Dry and out of the wind. A night here costs nothing, even in a storm.'}
+};
+const BUILDS={
+  shelter:{n:'SHELTER',at:'camp',max:3,wood:2,vine:1,d:'Three stages. Finished, a night at camp is safe in storm and cold, and REST heals 2.'},
+  raft:{n:'RAFT',at:'camp',max:5,wood:3,vine:1,d:'Five stages. Finished, you can LAUNCH. Storms can knock a stage off it until stage 3 is lashed down.'},
+  rack:{n:'DRYING RACK',at:'camp',max:1,wood:2,vine:1,d:'Food no longer spoils, however much you keep.'},
+  still:{n:'WATER STILL',at:'camp',max:1,wood:1,vine:0,need:'pot',d:'Needs the pot from the wreck. Gives 1 water every morning.'},
+  beacon:{n:'BEACON PILE',at:'hill',max:1,wood:4,vine:0,d:'A stack of green wood on the hilltop. Adds 1 to every signal roll.'}
+};
+const HAUL={knife:'a KNIFE: WOOD brings 1 more, and FISH succeeds more often',tarp:'a TARP: rain fills your water, and it will make a sail',pot:'a tin POT: you can carry 5 water and build a STILL',rope:'a coil of ROPE: worth 3 vines'};
+
+let S=null,FAST=false,mode='title',rank=1,lines=[],logN=-1,seenN=0;
+function say(t,c,quiet){lines.push([t,c||'']);if(lines.length>240){lines.splice(0,80);logN=-1;seenN=Math.max(0,seenN-80)}if(S&&!quiet)S.msg=[t,c||'']}
+const sig=()=>S.fire<1?0:Math.max(0,S.fire-1)+(S.b.beacon?1:0);   // the ship sees you on this or less, on one die
+const cap=()=>S.has.pot?5:2,spear=()=>S.has.knife?.15:0;
+/* the island: three places lie next to the camp, the rest lie beyond one of those. The hilltop is always far. */
+const kids=p=>Object.keys(S.par).filter(k=>S.par[k]===p);
+const nbrs=p=>(S.par[p]?[S.par[p]]:[]).concat(kids(p));
+function dist(a,b){if(a===b)return 0;const d={},q=[a];d[a]=0;for(let h=0;h<q.length;h++){const c=q[h];for(const n of nbrs(c)){if(!S.found[n]||n in d)continue;d[n]=d[c]+1;if(n===b)return d[n];q.push(n)}}return 99}
+function newGame(){const R=RANKS[rank],o=shuf(['palms','jungle','stream','rocks','cave']),near=o.slice(0,3),far=o.slice(3).concat('hill'),par={};
+  near.forEach(k=>par[k]='camp');far.forEach(k=>par[k]=near[ri(3)]);
+  S={rank,day:1,acts:R.acts,hp:10,hi:0,wi:0,fire:0,wood:0,food:R.food,water:R.water,vine:0,at:'camp',par,found:{camp:1},b:{shelter:0,raft:0,rack:0,still:0,beacon:0},has:{flint:R.flint},haul:shuf(['knife','tarp','pot','rope']),wx:'clear',ship:0,tom:-1,over:null,msg:null,pose:'stand',stat:{ships:0,walked:0}};
+  mode='play';lines=[];logN=-1;seenN=0;
+  say('The sea puts you ashore on a small island with what is in your pockets. Two ways off: a signal fire big enough for a passing ship to see, or a raft.','gold');
+  say(`${R.acts===7?'Seven':'Six'} actions a day. Walking to the next place costs one. Each night you need 1 food and 1 water. EXPLORE to find the rest of the island.`,'',true);
+  show(null);sfx('find');refresh();save()}
+
+/* ---------- getting about ---------- */
+function go(p){if(!S||S.over||p===S.at||!S.found[p])return;const c=dist(S.at,p);if(c>S.acts){sfx('no');say(`The ${PLACES[p].n} is ${c} action${c>1?'s':''} away and you have ${S.acts} left today.`,'');return after()}
+  S.acts-=c;S.at=p;S.pose='stand';S.stat.walked+=c;say(`You walk to the ${PLACES[p].n}. ${PLACES[p].d}`,'',false);sfx('walk');after()}
+const unknown=()=>kids(S.at).filter(k=>!S.found[k]);
+function explore(){const u=unknown();if(!u.length){sfx('no');say('No way leads on from here that you have not already walked.','');return after()}if(!use())return;const k=u[0];S.found[k]=1;S.at=k;S.pose='stand';
+  say(`You push on and find the ${PLACES[k].n}. ${PLACES[k].d}`,'gold');if(k==='rocks')say('From the rocks you can see a wreck on the reef, close enough to swim to.','gold',true);sfx('find');after()}
+
+/* ---------- the day's actions ---------- */
+function use(){if(S.over||S.acts<1){sfx('no');say('The day is spent. END THE DAY.','');return false}S.acts--;return true}
+const here=p=>S.at===p;
+function wood(){if(!here('camp')&&!here('jungle')&&!here('palms'))return;if(!use())return;const n=(here('jungle')?3:here('camp')?2:1)+(S.has.knife?1:0);S.wood+=n;let x='';if(ch(here('jungle')?.6:.15)){S.vine++;x=' and a length of vine'}S.pose='wood';
+  say(`${here('jungle')?'You cut dead wood out of the undergrowth':here('camp')?'You drag driftwood up the beach':'You gather fallen fronds and husks'}: +${n} wood${x}.`,'');sfx('work');after()}
+function forage(){if(!here('palms')&&!here('jungle'))return;if(!use())return;S.pose='forage';const got=[];
+  if(here('palms')){if(ch(.8)){const n=rnd(1,2)+(ch(.4)?1:0);S.food+=n;got.push(`+${n} food`)}if(ch(.45)&&S.water<cap()){S.water++;got.push('+1 water from green coconuts')}}
+  else{if(ch(.5)){const n=rnd(1,2);S.food+=n;got.push(`+${n} food`)}if(ch(.65)){S.vine++;got.push('+1 vine')}}
+  say(got.length?`Foraging: ${got.join(', ')}.`:'You search for hours and come back with nothing.',got.length?'good':'');sfx(got.length?'get':'work');after()}
+function fish(){if(!here('rocks')&&!here('camp'))return;if(!use())return;S.pose='fish';const p=(here('rocks')?.65:.3)+spear();if(ch(p)){S.food+=2;say(`A good catch: +2 food.${S.fire?'':' With no fire you will eat it raw, and it may turn your stomach.'}`,'good');sfx('get')}else{say(here('rocks')?'Nothing bites.':'Nothing bites in the surf. The rocks would be better, if you can find them.','');sfx('work')}after()}
+function water(){if(!here('stream')&&!here('camp')&&!here('jungle'))return;if(S.water>=cap()){say(`You can carry no more water (${cap()}).`,'');sfx('no');return after()}if(!use())return;S.pose='water';
+  if(here('stream')){S.water=cap();say(`You drink and fill everything you carry: water ${cap()}.`,'good');sfx('get')}
+  else if(ch(.5)){S.water=Math.min(cap(),S.water+1);say('You find rainwater in a hollow: +1 water. A stream would be surer.','good');sfx('get')}
+  else{say('You find no water worth drinking. Explore for a stream.','');sfx('work')}after()}
+function makeFire(){if(!here('camp'))return;if(S.fire>0)return feed();if(S.wood<1){sfx('no');say('You need wood to make a fire.','');return after()}if(!use())return;S.pose='fire';
+  if(S.has.flint||ch(S.lit?.85:.5)){S.wood--;S.fire=1;S.lit=1;say(S.has.flint?'Flint and tinder: you have a fire.':'An hour with a stick and a bow, and the tinder catches. You have a fire. It will come easier next time.','good');sfx('fire')}else{say('You rub sticks until your hands blister. No fire. Try again.','bad');sfx('work')}after()}
+function feed(){if(S.over||S.fire<1||!here('camp'))return;if(S.wood<1){sfx('no');say('No wood to feed the fire.','');return after()}if(S.fire>=5){sfx('no');say('The fire is as big as it can get.','');return after()}
+  S.wood--;S.fire++;S.pose='fire';say(`You feed the fire: size ${S.fire} of 5. Feeding it takes no action, only wood.`,'');sfx('fire');after()}
+function rest(){if(!here('camp')&&!here('cave'))return;if(!use())return;S.pose='rest';if(S.hi||S.wi){say('Rest does no good while you are hungry or thirsty.','');sfx('work');return after()}const n=here('camp')&&S.b.shelter>=3?2:1,b=S.hp;S.hp=Math.min(10,S.hp+n);say(S.hp>b?`You rest: +${S.hp-b} health.`:'You rest. You are as well as you can be.','good');sfx('get');after()}
+function salvage(){if(!here('rocks')||!S.haul.length)return;if(S.wx==='storm'){sfx('no');say('The reef is white water today. No one could reach the wreck.','');return after()}if(!use())return;S.pose='fish';
+  const k=S.haul.shift();if(k==='rope'){S.vine+=3;S.food++}else S.has[k]=1;say(`You swim out and bring back ${HAUL[k]}.${k==='rope'?' And a tin of beef: +1 food.':''}`,'gold');sfx('find');after()}
+function lookout(){if(!here('hill'))return;if(S.tom>=0){sfx('no');say(S.tom?'You have already seen it: a sail will pass tomorrow.':'You have already looked. Nothing is coming tomorrow.','');return after()}if(!use())return;S.pose='stand';S.tom=S.day+1>=3&&ch(RANKS[S.rank].ship)?1:0;
+  if(S.tom){say('Far out, hull down: a SAIL. It will pass the island TOMORROW. Be at camp with a big fire.','gold');sfx('ship')}else{say('You watch the whole horizon until your eyes ache. Nothing will pass tomorrow.','');sfx('work')}after()}
+function cost(k){const B=BUILDS[k],st=S.b[k];let w=B.wood,v=B.vine,extra='';
+  if(k==='shelter'&&st===2){if(S.has.tarp)extra='the tarp';else w+=2}
+  if(k==='raft'&&st===4){if(S.has.tarp)extra='the tarp for a sail';else v+=2}
+  return {w,v,extra}}
+function canBuild(k){const B=BUILDS[k];if(S.b[k]>=B.max)return 'done';if(S.at!==B.at)return `is built at the ${PLACES[B.at].n}`;if(B.need&&!S.has[B.need])return `needs the ${B.need}`;const c=cost(k);if(S.wood<c.w)return `needs ${c.w} wood`;if(S.vine<c.v)return `needs ${c.v} vine${c.v>1?'s':''}`;return ''}
+function build(k){const why=canBuild(k),B=BUILDS[k];if(why){sfx('no');say(`${B.n}: ${why==='done'?'already finished':why}. ${B.d}`,'');return after()}if(!use())return;const c=cost(k);S.wood-=c.w;S.vine-=c.v;S.b[k]++;S.pose='build';
+  say(S.b[k]>=B.max?`${B.n} finished. ${B.d}`:`${B.n}: stage ${S.b[k]} of ${B.max} done.`,S.b[k]>=B.max?'gold':'good');sfx('build');after()}
+const seaOdds=()=>clamp(25+10*Math.min(3,S.food)+10*Math.min(3,S.water),0,95);
+function launch(){if(S.b.raft<5||S.over||!here('camp'))return;if(S.wx==='storm'){sfx('no');say('No raft would live in this sea. Wait for the storm to pass.','');return after()}if(!use())return;
+  if(Math.random()*100<seaOdds())return end('raft');
+  S.b.raft=3;S.hp-=2;S.food=Math.max(0,S.food-2);S.water=Math.max(0,S.water-2);S.acts=0;say('The current turns you back and the surf breaks the raft on the reef. You crawl ashore: -2 health, the raft is down to stage 3.','bad');sfx('bad');if(S.hp<=0)return end('dead');after()}
+function signal(){if(!S.ship||S.over||!here('camp'))return;const n=sig();S.ship=0;S.stat.ships++;
+  if(n>0&&1+ri(6)<=n)return end('ship');
+  say(n?`You pile on green leaves and wave until your arms fail. The sail holds its course and is gone. (Needed ${n} or less on a die.)`:'With no fire there is nothing for them to see. The sail is gone.','bad');sfx('bad');after()}
+
+/* ---------- night and morning ---------- */
+function endDay(){if(!S||S.over)return;const R=RANKS[S.rank];let loss=0;const p=[];
+  if(S.ship){S.ship=0;say('The sail passes and is gone.','bad')}
+  const wn=S.wx==='hot'?2:1;
+  if(S.water>=wn){S.water-=wn;S.wi=0}else{S.water=0;S.wi=Math.min(S.wi+1,WTR.length-1);loss+=WTR[S.wi];p.push(`no water${WTR[S.wi]?' (-'+WTR[S.wi]+')':''}`)}
+  if(S.food>=1){S.food--;S.hi=0;if(!(S.fire&&here('camp'))&&ch(.3)){loss++;p.push('raw food turns your stomach (-1)')}}else{S.hi=Math.min(S.hi+1,HTR.length-1);loss+=HTR[S.hi];p.push(`no food${HTR[S.hi]?' (-'+HTR[S.hi]+')':''}`)}
+  if(S.food>3&&!S.b.rack){const n=S.food-3;S.food=3;p.push(`${n} food spoils (a drying rack would save it)`)}
+  if(!here('camp')&&!here('cave')){loss++;p.push('a night in the open, away from camp (-1)')}
+  if(S.fire>0){S.fire--;if(S.fire===0)p.push('the fire burns out')}
+  S.hp-=loss;if(p.length)say(`Night ${S.day}: ${p.join(', ')}.`,loss?'bad':'');if(loss)sfx('bad');
+  if(S.hp<=0)return end('dead');
+  if(S.day>=DAYS)return end('late');
+  S.day++;S.acts=R.acts;S.pose='stand';S.msg=null;
+  /* the weather */
+  const r=Math.random();S.wx=r<R.storm?'storm':r<R.storm+.22?'rain':r<R.storm+.3?'hot':'clear';
+  if(S.wx==='storm'){const q=[];if(S.fire){S.fire=0;q.push('the fire is drowned')}if(S.b.raft>0&&S.b.raft<3){S.b.raft--;q.push('the surf takes a stage off the raft')}if(S.b.shelter>0&&S.b.shelter<3){S.b.shelter--;q.push('the half-built shelter is flattened')}
+    if(!here('cave')&&!(here('camp')&&S.b.shelter>=3)){S.hp--;q.push('with no roof over you it costs 1 health')}if(S.has.tarp||S.has.pot)S.water=cap();
+    say(`Day ${S.day}: a STORM. ${q.length?q.join(', ')+'.':'You sit it out dry.'}`,'bad');sfx('bad');if(S.hp<=0)return end('dead')}
+  else if(S.wx==='rain'){if(S.fire>0)S.fire--;if(S.has.tarp){S.water=cap();say(`Day ${S.day}: rain. The tarp fills everything you have with water. The fire suffers.`,'')}else say(`Day ${S.day}: rain. The fire suffers.`,'')}
+  else if(S.wx==='hot')say(`Day ${S.day}: a blazing day. You will need 2 water tonight.`,'');
+  else say(`Day ${S.day}: clear.`,'',true);
+  if(S.b.still&&S.water<cap())S.water++;
+  /* ships: if you looked out yesterday you already know */
+  S.ship=S.tom>=0?S.tom:(S.day>=3&&ch(R.ship)?1:0);S.tom=-1;
+  if(S.ship){const n=sig();say(`A SAIL on the horizon. ${here('camp')?'Feed the fire if you can, then SIGNAL':'Get back to camp, feed the fire, and SIGNAL'}: the ship sees you on a roll of ${n||'\u2013'} or less on one die${n?'':' (you have no fire)'}. It will be gone by nightfall.`,'gold');sfx('ship')}
+  sfx('day');after()}
+function end(k){S.over=k;const R=RANKS[S.rank],key='castaway.best'+S.rank;let best=0;try{best=+localStorage.getItem(key)||0}catch(e){}
+  if(k==='ship'||k==='raft'){const sc=((DAYS+1-S.day)*3+S.hp*2+(k==='raft'?10:0))*R.mult;S.score=sc;if(sc>best){best=sc;try{localStorage.setItem(key,best)}catch(e){}}S.at='camp';
+    const how=k==='ship'?'The ship puts her helm over. A boat is lowered.':'The island sinks behind you. On the third day a fishing boat picks you up.';
+    say(`Day ${S.day}. ${how}`,'gold');sfx('win');show([[k==='ship'?'SEEN':'AWAY','big'],[how],[`Day ${S.day}, health ${S.hp}. Score ${sc}. Best as ${R.n}: ${best}.`]])}
+  else{const why=k==='late'?'The season turns. No more ships will pass until spring, and the storms have come.':S.wi>=3?'Thirst ends it.':S.hi>=5?'Hunger ends it.':'Your strength gives out.';
+    say(`Day ${S.day}. ${why}`,'bad');sfx('lose');show([['MAROONED','big'],[why],[`You lasted ${S.day} days.`+(best?` Best as ${R.n}: ${best}.`:'')]])}
+  try{localStorage.removeItem('castaway.save')}catch(e){}if(typeof refresh==='function')refresh()}
+function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('castaway.save',JSON.stringify(S))}catch(e){}}
+
+/* ---------- the island, drawn one place at a time ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=230,DPR=1,info='',sheet='',logFrom=-1,sure=0,pads=[],sub='';
+const PH=()=>!WIDE.matches;
+const C={sea:'#6cb8ff',sand:'#ffd866',leaf:'#2fe05a',wood:'#e0b56a',fire:'#ff9a9a',gold:'#ffdc6b',white:'#fff',grey:'#b3b3b3',dim:'#6a6a6a'};
+function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let w,h;
+  if(WIDE.matches){w=Math.max(300,v.clientWidth-4);h=Math.max(220,v.clientHeight-4);if(h>w*.8)h=Math.round(w*.8)}
+  else{const vh=(window.visualViewport&&visualViewport.height)||window.innerHeight||740;w=Math.max(240,(v.clientWidth||330)-4);h=clamp(Math.round(vh-452),150,Math.round(w*.72))}
+  if(w===VW_&&h===VH_&&d===DPR&&cv.width)return;VW_=w;VH_=h;DPR=d;cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px'}
+function P(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
+function Q(x0,y0,cx,cy,x1,y1){ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(cx,cy,x1,y1);ctx.stroke()}
+function O(x,y,r,ry){ctx.beginPath();ctx.ellipse(x,y,r,ry===undefined?r:ry,0,0,6.3);ctx.stroke()}
+const ink=c=>{ctx.strokeStyle=c};
+function palm(x,y,h,nuts){ink(C.wood);Q(x,y,x+6,y-h*.5,x,y-h);ink(C.leaf);const ty=y-h;Q(x,ty,x-14,ty-12,x-24,ty+4);Q(x,ty,x-10,ty-20,x-4,ty-26);Q(x,ty,x+12,ty-18,x+24,ty-6);Q(x,ty,x+16,ty-4,x+22,ty+10);if(nuts){ink(C.wood);O(x-3,ty+3,2.5);O(x+4,ty+4,2.5)}}
+function man(x,y,pose,t){ink(C.white);O(x,y-16,4);
+  if(pose==='rest'){P(x-18,y,x+10,y);O(x+15,y-2,4);return}
+  P(x,y-12,x,y);P(x,y,x-5,y+10);P(x,y,x+5,y+10);const w=Math.sin(t/300)*2;
+  if(pose==='fish'){P(x,y-8,x+9,y-12);ink(C.wood);P(x+9,y-12,x+26,y-26);ink(C.grey);P(x+26,y-26,x+28,y-4+w)}
+  else if(pose==='wood'){P(x-6,y-8,x+6,y-8);ink(C.wood);P(x-12,y-14,x+12,y-11);P(x-11,y-11,x+13,y-8)}
+  else if(pose==='build'){P(x,y-8,x+9,y-14+w);ink(C.grey);P(x+9,y-14+w,x+14,y-18+w)}
+  else if(pose==='fire'){P(x,y-8,x+9,y-4);P(x,y-8,x-6,y-3)}
+  else if(pose==='forage'){P(x,y-8,x+7,y-16+w);P(x,y-8,x-7,y-4)}
+  else P(x-7,y-6+w*.3,x+7,y-6-w*.3)}
+function sky(wx,t,sx,sy){   // sun, or cloud and rain
+  if(wx==='clear'||wx==='hot'){ink(C.gold);O(sx,sy,wx==='hot'?15:12);if(wx==='hot')for(let k=0;k<8;k++){const a=k*Math.PI/4+t/4000;P(sx+Math.cos(a)*19,sy+Math.sin(a)*19,sx+Math.cos(a)*25,sy+Math.sin(a)*25)}return}
+  ink(C.grey);for(const [x,y] of [[70,26],[160,18],[250,30]]){Q(x-26,y+8,x-20,y-10,x,y-2);Q(x,y-2,x+8,y-14,x+24,y+2);P(x-26,y+8,x+26,y+8);Q(x+24,y+2,x+32,y+4,x+26,y+8)}
+  ink(C.sea);const n=wx==='storm'?26:12,sl=wx==='storm'?8:3;for(let k=0;k<n;k++){const x=(k*37+Math.floor(t/60)*5)%330-5,y=(k*53+Math.floor(t/60)*9)%150+36;P(x,y,x-sl,y+10)}
+  if(wx==='storm'&&Math.floor(t/900)%4===0){ink(C.white);P(150,26,142,46,152,46,140,70)}}
+function sea(y,t,n){ink(C.sea);P(0,y,320,y);for(let k=0;k<(n||7);k++){const x=((k*53+t/90)%360)-20,yy=y+10+(k%3)*9;Q(x,yy,x+7,yy-5,x+14,yy)}}
+function sail(x,y,q){ink(C.white);P(x-8*q,y,x+8*q,y);P(x,y,x,y-16*q);P(x,y-16*q,x+10*q,y-4*q,x,y-4*q)}
+const SCENE={
+  camp(s,t){sky(s.wx,t,268,34);sea(96,t);ink(C.dim);P(226,94,234,86,246,89,254,82,262,94);
+    if(s.ship)sail(60+((t/200)%120),94,1);
+    ink(C.sand);ctx.beginPath();ctx.moveTo(0,140);ctx.bezierCurveTo(80,120,170,128,220,134);ctx.bezierCurveTo(260,138,290,128,320,124);ctx.stroke();
+    palm(46,206,62);palm(76,214,50);
+    const sh=s.b.shelter;if(sh>0){ink(C.wood);ctx.setLineDash(sh<3?[4,3]:[]);P(112,214,146,166,180,214);P(146,166,146,214);if(sh>1){P(126,196,166,196);P(119,205,173,205)}if(sh>2)P(133,186,159,186);ctx.setLineDash([])}
+    if(s.b.rack){ink(C.wood);P(88,222,88,200,108,200,108,222);P(88,206,108,206);ink(C.fire);P(93,206,93,212);P(98,206,98,213);P(103,206,103,211)}
+    if(s.b.still){ink(C.grey);P(190,224,192,214,204,214,206,224);ink(C.sea);P(194,218,202,218)}
+    const rf=s.b.raft;if(rf>0){ink(C.wood);ctx.setLineDash(rf<5?[4,3]:[]);for(let k=0;k<Math.min(rf,3)+1;k++)P(250,196+k*7,306,196+k*7);P(256,192,256,222);P(300,192,300,222);if(rf>=4)P(278,196,278,160);if(rf>=5){ink(C.white);P(278,162,298,186,278,186)}ctx.setLineDash([])}
+    ink(C.wood);P(206,216,230,216);P(210,216,218,209);P(226,216,218,209);
+    if(s.fire>0){const f=s.fire;ink(C.fire);for(let k=0;k<Math.min(3,f);k++){const fx=218+(k-1)*5,h=8+f*4+Math.sin(t/110+k*2)*3;Q(fx-4,210,fx-6+Math.sin(t/170+k)*2,210-h*.6,fx,210-h);Q(fx+4,210,fx+6,210-h*.5,fx,210-h)}
+      ink(C.grey);ctx.globalAlpha=.6;for(let k=0;k<f;k++){const y=186-k*16-((t/60)%16),x=218+Math.sin((t/500)+k)*5;Q(x-4,y,x+4,y-6,x-2,y-12)}ctx.globalAlpha=1}
+    const pos={stand:[190,206],wood:[64,214],fish:[262,146],water:[30,170],fire:[196,208],rest:[146,212],build:[236,204]}[s.pose]||[190,206];man(pos[0],pos[1],s.pose,t);
+    ctx.font='bold 9px "Courier New",monospace';ctx.fillStyle=FG;ctx.textAlign='left';if(sh>0&&sh<3)ctx.fillText(`SHELTER ${sh}/3`,112,226);ctx.textAlign='right';if(rf>0&&rf<5)ctx.fillText(`RAFT ${rf}/5`,312,228)},
+  palms(s,t){sky(s.wx,t,60,34);sea(74,t,4);ink(C.sand);Q(0,100,160,86,320,104);
+    palm(40,196,96,1);palm(96,214,120,1);palm(150,190,84,1);palm(212,216,128,1);palm(268,198,100,1);palm(304,222,70,1);
+    ink(C.wood);for(const [x,y] of [[70,216],[128,208],[182,220],[240,214]]){O(x,y,5,4)}
+    man(170,208,s.pose,t)},
+  jungle(s,t){ink(C.wood);for(const x of [22,70,112,176,230,286]){P(x,0,x+(x%3)*2-2,230)}
+    ink(C.leaf);for(const [x,y,l] of [[22,60,90],[112,30,120],[176,80,70],[286,40,110],[70,110,60]]){ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+18,y+l*.3,x-14,y+l*.7,x+10,y+l);ctx.stroke()}
+    for(const [x,y,w] of [[0,20,60],[130,8,70],[250,24,70],[60,0,50],[200,0,56]]){Q(x,y,x+w/2,y+26+Math.sin(t/900+x)*2,x+w,y);Q(x,y,x+w/2,y-10,x+w,y)}
+    for(const [x,y] of [[40,214],[150,222],[262,212],[96,226],[206,228]]){Q(x-20,y,x-8,y-28,x,y);Q(x,y,x+8,y-30,x+22,y);Q(x-10,y,x,y-18,x+10,y)}
+    ink(C.wood);P(118,196,196,188);P(118,204,196,196);O(118,200,3,4);O(196,192,3,4);
+    man(220,206,s.pose,t)},
+  stream(s,t){sky(s.wx,t,268,30);ink(C.grey);P(0,70,60,54,110,74,150,50,210,70,260,46,320,66);
+    ink(C.leaf);for(const [x,y] of [[30,120],[286,110],[20,196],[300,190]]){Q(x-20,y,x-8,y-26,x,y);Q(x,y,x+8,y-28,x+22,y)}
+    ink(C.grey);P(110,74,118,104,96,112,104,150);P(210,70,198,104,222,114,212,150);
+    ink(C.sea);for(let k=0;k<4;k++){const x=128+k*18,o=(t/40+k*9)%30;ctx.setLineDash([8,7]);ctx.lineDashOffset=-o;P(x,60,x+(k-1.5)*3,148);ctx.setLineDash([])}ctx.lineDashOffset=0;
+    O(160,176,74,22);const rp=(t/700)%1;ctx.globalAlpha=1-rp;O(160,176,20+rp*40,6+rp*12);ctx.globalAlpha=1;
+    ctx.beginPath();ctx.moveTo(120,196);ctx.bezierCurveTo(100,210,130,220,96,230);ctx.stroke();ctx.beginPath();ctx.moveTo(196,196);ctx.bezierCurveTo(176,212,210,220,180,230);ctx.stroke();
+    man(252,196,s.pose,t)},
+  rocks(s,t){sky(s.wx,t,56,32);sea(84,t,6);
+    const n=s.haul.length;ink(n?C.wood:C.dim);P(170,82,186,62,250,62,270,82);P(186,62,196,74,244,74,250,62);if(n>0)P(206,62,206,30);if(n>1)P(230,62,224,38);if(n>2){P(206,34,222,42,206,50)}if(n>3)P(186,62,176,50);
+    ink(C.grey);P(150,86,164,80,178,86);P(262,86,276,78,290,86);
+    ink(C.grey);ctx.beginPath();ctx.moveTo(0,150);ctx.lineTo(30,128);ctx.lineTo(70,140);ctx.lineTo(96,118);ctx.lineTo(140,136);ctx.lineTo(176,122);ctx.lineTo(214,142);ctx.lineTo(250,126);ctx.lineTo(290,144);ctx.lineTo(320,130);ctx.stroke();
+    P(0,196,40,178,90,190,130,172,190,188,240,174,320,192);
+    ink(C.sea);O(64,164,22,6);O(160,158,26,7);O(262,160,20,6);O(110,208,30,8);O(230,210,34,8);
+    for(let k=0;k<3;k++){const x=((t/70+k*110)%340)-10;Q(x,116,x+10,108,x+20,116)}
+    ink(C.fire);P(150,156,156,160);P(166,160,172,156);P(104,206,112,210);
+    man(196,186,s.pose,t)},
+  hill(s,t){sky(s.wx,t,250,36);sea(112,t,9);if(s.ship)sail(40+((t/260)%200),110,1.3);else if(s.tom===1)sail(26,110,.6);
+    ink(C.sand);ctx.beginPath();ctx.moveTo(0,150);ctx.bezierCurveTo(60,128,110,150,160,136);ctx.bezierCurveTo(210,124,270,150,320,134);ctx.stroke();
+    ink(C.leaf);for(const x of [30,70,250,292])Q(x-12,150,x,134,x+12,150);
+    ink(C.wood);Q(0,230,160,150,320,230);
+    ink(C.white);P(120,190,120,160,136,165,120,170);
+    if(s.b.beacon){ink(C.wood);for(let k=0;k<4;k++)P(176+k*2,204-k*8,224-k*2,204-k*8);P(184,206,200,170,216,206);if(s.fire>0){ink(C.fire);Q(196,170,192,158+Math.sin(t/120)*2,200,150);Q(204,170,208,160,200,150)}}
+    man(156,206,s.pose,t)},
+  cave(s,t){ink(C.grey);
+    ctx.beginPath();ctx.moveTo(70,230);ctx.bezierCurveTo(60,110,110,50,170,50);ctx.bezierCurveTo(240,50,268,120,258,230);ctx.stroke();
+    for(const [x,l] of [[30,26],[58,40],[282,34],[300,20],[16,14]])P(x-6,0,x,l,x+6,0);
+    ctx.save();ctx.beginPath();ctx.moveTo(72,230);ctx.bezierCurveTo(62,112,110,52,170,52);ctx.bezierCurveTo(238,52,266,120,256,230);ctx.clip();sky(s.wx,t,190,96);ink(C.sea);P(60,150,270,150);ink(C.leaf);Q(90,150,110,128,130,150);Q(200,150,222,126,244,150);ctx.restore();
+    ink(C.wood);P(26,214,60,214);P(26,208,60,208);ink(C.dim);for(let k=0;k<3;k++){const x=40+k*86+Math.sin(t/400+k)*8,y=24+k*7+Math.cos(t/300+k)*4;P(x-6,y-3,x,y,x+6,y-3)}
+    man(s.pose==='rest'?44:160,s.pose==='rest'?206:208,s.pose,t)}
+};
+function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,VW_,VH_);
+  const K=Math.min(VW_/320,VH_/230),ox=(VW_-320*K)/2,oy=(VH_-230*K)/2;ctx.translate(ox,oy);ctx.scale(K,K);ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=1.6;
+  const s=S||{at:'camp',wx:'clear',fire:0,b:{shelter:0,raft:0,rack:0,still:0,beacon:0},has:{},pose:'stand',haul:[1,1,1,1],tom:-1};
+  ctx.save();ctx.beginPath();ctx.rect(0,0,320,230);ctx.clip();(SCENE[s.at]||SCENE.camp)(s,t);ctx.restore();
+  if(S){ctx.font='bold 10px "Courier New",monospace';ctx.textAlign='left';ctx.fillStyle='#000';ctx.fillRect(4,4,ctx.measureText(PLACES[s.at].n).width+10,15);ctx.fillStyle=C.gold;ctx.fillText(PLACES[s.at].n,9,15)}}
+/* the island map: where each place lies, and what it costs to walk there */
+function spots(){const pos={camp:[160,206]},near=kids('camp'),slot=[[66,150],[160,128],[254,150]];near.forEach((k,i)=>pos[k]=slot[i]);
+  for(const p of near){const c=kids(p);c.forEach((k,i)=>{const b=pos[p],dx=c.length===1?0:(i-(c.length-1)/2)*64;pos[k]=[clamp(b[0]+dx,34,286),b[1]-66-(i%2)*8]})}return pos}
+function drawMap(c){const w=Math.min(520,c.clientWidth||340),d=Math.min(3,window.devicePixelRatio||1),K=w/320,h=Math.round(240*K);c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.height=h+'px';const g=c.getContext('2d');if(!g)return;
+  g.setTransform(d*K,0,0,d*K,0,0);g.fillStyle='#000';g.fillRect(0,0,320,240);g.lineCap='round';g.lineJoin='round';
+  g.strokeStyle=C.sand;g.lineWidth=1.5;g.beginPath();g.moveTo(40,214);g.bezierCurveTo(-20,150,10,40,110,26);g.bezierCurveTo(190,6,320,30,300,130);g.bezierCurveTo(296,190,250,232,160,230);g.bezierCurveTo(110,232,70,232,40,214);g.stroke();
+  const pos=spots();g.font='bold 9px "Courier New",monospace';g.textAlign='center';
+  for(const k in S.par){const a=pos[S.par[k]],b=pos[k];if(!S.found[S.par[k]])continue;g.strokeStyle=S.found[k]?FG:C.dim;g.lineWidth=1.3;g.setLineDash(S.found[k]?[]:[3,4]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.setLineDash([])}
+  for(const k in pos){const [x,y]=pos[k],known=S.found[k],seen=known||S.found[S.par[k]];if(!seen)continue;const me=k===S.at;
+    g.fillStyle=me?C.gold:'#000';g.strokeStyle=known?(me?C.gold:FG):C.dim;g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,6.3);g.fill();g.stroke();
+    g.fillStyle=me?'#000':known?FG:C.dim;g.font='bold 12px "Courier New",monospace';g.fillText(known?(me?'YOU':String(dist(S.at,k))):'?',x,y+4);
+    g.font='bold 9px "Courier New",monospace';g.fillStyle=known?(me?C.gold:'#fff'):C.dim;g.fillText(known?PLACES[k].n:'UNKNOWN',x,y+26)}
+  c._pos=pos;c._k=K}
+
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+function tableau(){const el=$('stat');el.textContent='';if(mode!=='play'||!S){el.hidden=true;return}el.hidden=false;
+  const row=(name,cells,at,cls,tail)=>{const r=mk('div','tr '+cls);r.appendChild(mk('span','tn',name));const g=mk('div','tg');g.style.gridTemplateColumns=`repeat(${cells.length},1fr)`;cells.forEach((c,k)=>{const b=mk('span','tb'+(k===at?' on':''));b.appendChild(mk('b','',c[0]));if(c[1])b.appendChild(mk('i','',c[1]));g.appendChild(b)});r.appendChild(g);if(tail)r.appendChild(mk('span','tt2',tail));el.appendChild(r)};
+  const hd=mk('div','th');hd.appendChild(mk('span','',`DAY ${S.day}/${DAYS}`));hd.appendChild(mk('span',S.wx==='storm'?'bad':S.wx==='clear'?'':'gold',S.wx.toUpperCase()));hd.appendChild(mk('span',S.acts?'gold':'',`${S.acts} ACTION${S.acts===1?'':'S'}`));el.appendChild(hd);
+  row('HEALTH',Array.from({length:10},(_,k)=>[String(10-k)]),10-clamp(S.hp,1,10),'life');
+  row('HUNGER',HTR.map((v,k)=>[String(k),v?'\u2212'+v:'']),S.hi,'food');
+  row('THIRST',WTR.map((v,k)=>[String(k),v?'\u2212'+v:'']),S.wi,'water');
+  row('FIRE',[0,1,2,3,4,5].map(k=>[String(k)]),S.fire,'fire',`SHIP ${sig()} IN 6`);
+  const st=mk('div','ts');const it=(l,v,cls)=>{const e=mk('span',cls||'');e.appendChild(mk('i','',l));e.appendChild(mk('b','',String(v)));st.appendChild(e)};
+  it('WOOD',S.wood);it('VINES',S.vine);it('FOOD',S.food,S.food?'':'bad');it('WATER',`${S.water}/${cap()}`,S.water?'':'bad');
+  const have=['flint','knife','tarp','pot'].filter(k=>S.has[k]).map(k=>k.toUpperCase());if(have.length)st.appendChild(mk('span','gold',have.join(' ')));el.appendChild(st)}
+function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+function drawHint(){const h=$('hint');h.textContent='';
+  if(mode!=='play'||!S){const R=RANKS[rank];let b=0;try{b=+localStorage.getItem('castaway.best'+rank)||0}catch(e){}
+    h.appendChild(mk('div','gold','Washed ashore. Keep yourself alive, and get off the island by signal fire or by raft before the season turns.'));h.appendChild(mk('div','',`${R.n}: ${R.acts} actions a day; start with ${R.food} food and ${R.water} water${R.flint?', and a flint':''}. Score \u00d7${R.mult}.`+(b?` Best ${b}.`:'')));return}
+  if(S.over){h.appendChild(mk('div','',S.over==='ship'||S.over==='raft'?'You are off the island.':'The island keeps you.'));return}
+  if(info)h.appendChild(mk('div','',info));else if(S.msg)h.appendChild(mk('div',S.msg[1],S.msg[0]));
+  else h.appendChild(mk('div','',S.acts?`You are at the ${PLACES[S.at].n}. Choose what to do, or open the MAP to walk somewhere.`:'The day is spent. END THE DAY.'))}
+const title=()=>{mode='title';S=null;sheet='';sub='';show([['CASTAWAY','big'],['One island. Two ways off.']]);refresh()};
+function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
+  const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();info='';f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('castaway.save')}catch(e){}pad.className='c3';
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('castaway.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn('WASH ASHORE',newGame,['n','Enter'],true);
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('castaway.save'));if(!S.par)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;sub='';say(`You wake on day ${S.day} at the ${PLACES[S.at].n}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('castaway.save');refresh()}}:null,['c']);return}
+  if(S.over){pad.className='c1';btn('NEW ISLAND',title,['n','Enter'],true);return}
+  pad.className='c4';const a=S.acts>0,p=a?'':'poor',at=S.at;let n=0;const act=(...x)=>{n++;return btn(...x)};
+  if(sub==='build'){for(const k of Object.keys(BUILDS)){const B=BUILDS[k];if(B.at!==at)continue;const why=canBuild(k),c=cost(k),done=why==='done';
+      btn(done?`${B.n} DONE`:`${B.n} ${S.b[k]}/${B.max}: ${c.w}W${c.v?' '+c.v+'V':''}${c.extra?' +TARP':''}`,done?null:()=>{build(k);if(S&&!S.over&&S.b[k]>=B.max)sub='';refresh()},[],!why&&a,2,why&&!done?'poor':'')}
+    btn('BACK',()=>{sub='';sfx('sel');refresh()},['Escape','b'],false,4);return}
+  if(at==='camp'||at==='jungle'||at==='palms')act('WOOD',wood,['w'],false,0,p);
+  if(at==='palms'||at==='jungle')act('FORAGE',forage,['f'],false,0,p);
+  if(at==='rocks'||at==='camp')act('FISH',fish,['h'],false,0,p);
+  if(at==='stream'||at==='camp'||at==='jungle')act('WATER',water,['a'],false,0,p);
+  if(at==='rocks')act(S.haul.length?`SALVAGE ${S.haul.length}`:'WRECK BARE',S.haul.length?salvage:null,['v'],false,0,p);
+  if(at==='hill')act('LOOK OUT',lookout,['o'],false,0,p);
+  if(at==='camp'||at==='hill')act('BUILD',()=>{sub='build';sfx('sel');refresh()},['b']);
+  if(at==='camp')act(S.fire?'FEED FIRE':'MAKE FIRE',makeFire,['g'],false,0,S.wood?'':'poor');
+  if(at==='camp'||at==='cave')act('REST',rest,['t'],false,0,p);
+  if(unknown().length)act('EXPLORE',explore,['x'],false,0,p);
+  if(at==='camp'&&S.ship)act('SIGNAL',signal,['s'],true);else if(at==='camp'&&S.b.raft>=5)act(`LAUNCH ${seaOdds()}%`,launch,['l'],a,0,p);
+  if(at!=='camp'){const c=dist(at,'camp');act(`TO CAMP (${c})`,()=>go('camp'),['k'],!!S.ship&&S.acts>=c,0,S.acts>=c?'':'poor')}
+  while(n%4){n++;btn('',null).style.visibility='hidden'}
+  btn('MAP',()=>{sheet='island';refresh()},['m']);
+  {const k=lines.slice(seenN).filter(l=>l[1]==='bad').length;if(ph){const e=btn(k?`LOG ${k}`:'LOG',()=>{sheet='log';refresh()},[]);e.classList.add('logb');if(k)e.classList.add('alert')}else btn(Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[])}
+  btn(ph?'END DAY':'END THE DAY',endDay,['Enter','e'],!a,2)}
+function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=true;return}el.hidden=false;if(sheet!=='log')logFrom=-1;
+  const close=()=>{sheet='';refresh()};
+  const hd=mk('div','sh',sheet==='menu'?'MENU':sheet==='log'?'LOG':'THE ISLAND');const x=mk('button','mini','CLOSE');x.type='button';x.onclick=close;hd.appendChild(x);el.appendChild(hd);
+  const b=(t,f,cls)=>{const e=mk('button','sb'+(cls?' '+cls:''),t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e);return e};
+  if(sheet==='menu'){if(S&&mode==='play'){b('THE ISLAND MAP',()=>{sheet='island';refresh()});b('LOG',()=>{sheet='log';refresh()})}
+    b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO GIVE UP':'GIVE UP THIS ISLAND',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
+  else if(sheet==='log'){const box=mk('div','sl'),from=Math.max(0,lines.length-150);if(logFrom<0)logFrom=seenN;seenN=lines.length;for(let k=from;k<lines.length;k++){const l=lines[k];box.appendChild(mk('div',l[1]+(k>=logFrom&&logFrom>0?' fresh':''),l[0]))}el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}
+  else if(S){const c=document.createElement('canvas');c.className='whole';el.appendChild(c);
+    const walk=k=>{if(k===S.at||!S.found[k])return;sheet='';go(k)};
+    c.addEventListener('pointerup',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/c._k,y=(e.clientY-r.top)/c._k;for(const k in c._pos){const q=c._pos[k];if(Math.hypot(q[0]-x,q[1]-y)<24){walk(k);return}}});
+    setTimeout(()=>drawMap(c),0);
+    el.appendChild(mk('div','sn',`You are at the ${PLACES[S.at].n} with ${S.acts} action${S.acts===1?'':'s'} left. The number on a place is the actions it costs to walk there. Tap a place, or use the buttons.`));
+    for(const k of Object.keys(PLACES)){if(!S.found[k]||k===S.at)continue;const d=dist(S.at,k);b(`${PLACES[k].n}: ${d} action${d>1?'s':''}`,()=>walk(k),d>S.acts?'poor':'')}
+    const box=mk('div','sl');const left=Object.keys(PLACES).filter(k=>!S.found[k]).length;box.appendChild(mk('div','bad',left?`${left} place${left>1?'s':''} still unknown. EXPLORE from a place with a dashed path to find the next.`:'You have seen the whole island.'));
+    for(const k of Object.keys(PLACES))if(S.found[k])box.appendChild(mk('div','',`${PLACES[k].n}: ${PLACES[k].d}`));
+    const got=['flint','knife','tarp','pot'].filter(k=>S.has[k]);if(got.length){box.appendChild(mk('div','gold','WHAT YOU CARRY'));for(const k of got)box.appendChild(mk('div','',k==='flint'?'FLINT: making a fire never fails.':HAUL[k][2].toUpperCase()+HAUL[k].slice(3)+'.'))}
+    box.appendChild(mk('div','gold','WHAT YOU CAN BUILD'));for(const k of Object.keys(BUILDS)){const B=BUILDS[k],c=cost(k);box.appendChild(mk('div','',`${B.n} ${S.b[k]}/${B.max}, at the ${PLACES[B.at].n}${S.b[k]<B.max?` (next stage: ${c.w} wood${c.v?', '+c.v+' vine'+(c.v>1?'s':''):''}${c.extra?', and '+c.extra:''})`:''}: ${B.d}`))}
+    el.appendChild(box)}
+  else{sheet='';el.hidden=true}}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S)}
+  if(S&&sub==='build'&&!Object.keys(BUILDS).some(k=>BUILDS[k].at===S.at))sub='';
+  $('top').textContent='';$('top').appendChild(mk('span','tt','CASTAWAY'));tableau();drawPad();drawHint();drawSheet();drawLog();fit()}
+$('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(k==='Escape'&&sheet){sheet='';refresh();return}const b=pads.find(p=>p.keys.includes(k));if(b&&!sheet){e.preventDefault();wake();info='';b.f()}});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(fit,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('castaway.vol');if(v!==null)vol=clamp(+v||0,0,2);const rk=localStorage.getItem('castaway.rank');if(rk!==null)rank=clamp(+rk||0,0,2)}catch(e){}
+setTone();setSnd();show([['CASTAWAY','big'],['One island. Two ways off.']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>

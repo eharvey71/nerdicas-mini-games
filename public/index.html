@@ -251,6 +251,32 @@ const GAMES=[
      const t=s?(s*14)%60:20;man(140-Math.min(t,40)*1.2,54);man(140-Math.max(0,Math.min(t-12,30))*1.2,54);
      if(s&&Math.floor(s*3)%2){g.ink(8);L(70,108,86,62)}
    }},
+  {slug:'castaway',title:'CASTAWAY',
+   blurb:'Washed ashore alone. Walk an island of seven places for food, water and wood, keep a signal fire burning for passing ships, or build a raft and take your chances. Off the island in 26 days, or not at all.',
+   tags:'SURVIVAL · 1 PLAYER · TAP OR CLICK',
+   art:(g,s)=>{
+     const L=(a,b,c,d)=>g.line(a,b,c,d),C=(x,y,r,n)=>{for(let k=0;k<n;k++){const a=k*2*Math.PI/n,b=(k+1)*2*Math.PI/n;L(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r)}};
+     /* sun, horizon, waves */
+     g.ink(2);C(232,34,13,12);
+     g.ink(4);L(0,84,280,84);for(let k=0;k<5;k++){const x=((k*61+(s?s*14:0))%300)-10,y=96+(k%3)*9;L(x,y,x+6,y-4);L(x+6,y-4,x+12,y)}
+     /* a sail, passing */
+     {g.ink(7);const x=s?40+(s*9)%150:96;L(x-9,83,x+9,83);L(x,83,x,66);L(x,66,x+10,79);L(x+10,79,x,79)}
+     /* the beach */
+     g.ink(2);L(0,128,70,118);L(70,118,170,124);L(170,124,280,112);
+     /* palms */
+     const palm=(x,y,h)=>{g.ink(2);L(x,y,x+5,y-h*.5);L(x+5,y-h*.5,x+1,y-h);g.ink(1);const X=x+1,Y=y-h;L(X,Y,X-12,Y-9);L(X-12,Y-9,X-22,Y+3);L(X,Y,X-4,Y-18);L(X,Y,X+12,Y-12);L(X+12,Y-12,X+22,Y-3);L(X,Y,X+14,Y+2);L(X+14,Y+2,X+19,Y+10)};
+     palm(38,178,58);palm(66,184,44);
+     /* shelter */
+     g.ink(2);L(98,182,124,146);L(124,146,150,182);L(124,146,124,182);L(108,168,140,168);
+     /* fire and smoke */
+     L(176,182,200,182);L(180,182,188,175);L(196,182,188,175);
+     {g.ink(9);const f=s?Math.round(Math.sin(s*9)*3):0;L(182,176,188,154-f);L(188,154-f,194,176);L(185,176,188,164-f);L(188,164-f,191,176)}
+     if(s){g.ink(6);for(let k=0;k<3;k++){const y=146-k*14-((s*10)%14),x=188+Math.round(Math.sin(s*2+k)*4);L(x-3,y,x+3,y-5);L(x+3,y-5,x-2,y-10)}}
+     /* raft */
+     g.ink(2);for(let k=0;k<3;k++)L(222,168+k*6,268,168+k*6);L(228,164,228,184);L(262,164,262,184);L(245,168,245,138);g.ink(7);L(245,140,261,160);L(261,160,245,160);
+     /* you */
+     g.ink(7);C(162,160,4,6);L(162,164,162,174);L(162,174,158,183);L(162,174,166,183);{const w=s?Math.round(Math.sin(s*7)*3):0;L(162,167,170,160-w);L(162,167,154,160+w)}
+   }},
   {slug:'beaconfall',title:'BEACONFALL',wip:true,
    blurb:'A dark lighthouse on a small island and a ship on its way. Explore nine places, read the clues, and get the lamp lit before it arrives. The codes and hiding places change every game.',
    tags:'PUZZLE · 1 PLAYER · TAP OR CLICK',
