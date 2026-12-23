@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Emberhenge</title>
+<meta name="description" content="A duel of wizards on a small board. Walk, hide behind the stones, and cast one spell a turn. Beat three rivals in a row.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
+<style>
+/* layout: one phone-width column — chart or cockpit, grouped status, log, then menus or flight controls */
+:root{
+  --fg:#33ff66;          /* phosphor, set by the TONE key for the whole site */
+  --bg:#000000;
+  --hp:#ff9a9a; --shd:#9ccbff; --fuel:#a9f0b8; --gold:#ffdc6b; --goal:#f0dcff; --you:#7ff;
+  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
+body{display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#app{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;padding:8px 16px 12px}
+#app>*{flex-shrink:0}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px}
+h1{font-family:var(--font-display);font-size:15px;letter-spacing:.2em;margin:0;font-weight:700;flex:1}
+.mini{font:inherit;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:4px 8px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.mini:active{background:var(--fg);color:var(--bg)}
+#view{position:relative;border:2px solid var(--fg);width:100%;background:var(--bg);line-height:0;touch-action:manipulation}
+canvas{display:block;width:100%}
+#msg{position:absolute;left:0;right:0;margin:0 auto;top:50%;transform:translateY(-50%);width:max-content;max-width:92%;display:none;text-align:center;background:var(--bg);border:2px solid var(--fg);box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--fg);padding:10px 18px;font-size:13px;line-height:1.5}
+#msg .big{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:.14em;line-height:1.3}
+#stat{border:2px solid var(--fg);padding:4px 8px;font-size:13px;line-height:1.4;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#stat .grp{display:flex;flex-wrap:wrap;align-items:center;gap:1px 10px;padding-top:3px;border-top:1px dotted var(--fg)}
+#stat .grp:first-child{border-top:0;padding-top:0}
+#stat .gl{font-size:10px;letter-spacing:.06em;opacity:1;font-weight:700;width:44px;flex:none}
+#stat .it{font-weight:700;--c:var(--fg);color:var(--c);padding:0 3px;white-space:nowrap}
+#stat .lab{opacity:1;font-weight:700;font-size:11px;margin-right:5px}
+#stat .val{font-weight:700}
+#stat .dl{font-size:11px;font-weight:700;margin-left:5px}
+#stat .bar{display:inline-block;width:30px;height:7px;border:1px solid var(--c);margin-left:6px;vertical-align:middle}
+#stat .bar i{display:block;height:100%;background:var(--c)}
+#stat .hp{--c:var(--hp)}#stat .shd{--c:var(--shd)}#stat .fuel{--c:var(--fuel)}#stat .gold{--c:var(--gold)}#stat .goal{--c:var(--goal)}
+#stat .low{outline:1px solid var(--c)}
+#stat .flash{animation:pulse 1s ease-out 1}#log div.new{animation:pulse .7s ease-out 1}
+@keyframes pulse{0%{opacity:.2}60%{opacity:1}80%{opacity:.6}100%{opacity:1}}#stat .dl.up{color:#a9f0b8}#stat .dl.dn{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){#stat .flash,#log div.new{animation:none}}
+#log{border:2px solid var(--fg);padding:4px 8px;font-size:12px;line-height:1.4;height:6em;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+#log .good{color:var(--fuel)}#log .bad{color:var(--hp)}#log .gold{color:var(--gold)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pad button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
+#pad button:active{background:var(--fg);color:var(--bg)}
+#pad button:disabled{border-style:dotted;opacity:.35;cursor:default}
+#pad button.hot{background:var(--fg);color:var(--bg)}
+#pad .s2{grid-column:span 2}#pad .s3{grid-column:span 3}
+#pad .note{grid-column:span 3;font-size:12px;line-height:1.35;border-bottom:1px dotted var(--fg);padding:0 0 4px}
+#pad .row{grid-column:span 3;display:grid;grid-template-columns:1fr 62px 62px;gap:6px;align-items:stretch}
+#pad .row.one{grid-template-columns:1fr 130px}
+#pad .row .rn{font-size:12px;line-height:1.35;align-self:center;font-variant-numeric:tabular-nums}
+#pad .row b{font-size:13px}
+#pad .row .pr{color:var(--gold);font-weight:700}
+#pad .row .up{color:var(--fuel)}#pad .row .dn{color:var(--hp)}
+#pad .row small{font-size:11px;opacity:.75}#pad .row small.up,#pad .row small.dn{opacity:1;font-weight:700}
+#pad .row button{padding:6px 2px;min-height:44px}
+#fly{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;touch-action:none}
+#stick{width:140px;height:140px;border:2px solid var(--fg);border-radius:50%;position:relative;touch-action:none;cursor:pointer}
+#stick::before{content:"";position:absolute;inset:38%;border:1px dotted var(--fg);border-radius:50%}
+#nub{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--fg);opacity:.85;pointer-events:none}
+#fbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fbtn button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;min-height:88px;cursor:pointer;touch-action:none}
+#fbtn button.on{background:var(--fg);color:var(--bg)}
+#fbtn button:disabled{border-style:dotted;opacity:.35}
+#fbtn #inv,#fbtn #pace{min-height:40px;font-size:11px;touch-action:manipulation}
+button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
+#quick{margin:0;padding:0 0 0 1.3em;font-size:12px;line-height:1.45}
+#quick li{margin-bottom:2px}
+#help{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#help summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#help summary::-webkit-details-marker{display:none}
+#help summary::after{content:"  +"}
+#help[open] summary::after{content:"  \2212"}
+#help[open] summary{border-bottom:2px solid var(--fg)}
+#help #quick{margin:8px 10px}
+#how{border:2px solid var(--fg);font-size:12px;line-height:1.45}
+#how summary{list-style:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:12px 2px}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"  +"}
+#how[open] summary::after{content:"  \2212"}
+#how[open] summary{border-bottom:2px solid var(--fg)}
+#how h2{font-size:12px;letter-spacing:.1em;margin:10px 10px 2px;border-bottom:1px dotted var(--fg)}
+#how p,#how ul{margin:4px 10px 6px}
+#how ul{padding-left:1.3em}
+#how li{margin-bottom:2px}
+#view{line-height:0;display:flex;justify-content:center}
+canvas{touch-action:none;width:auto;cursor:grab}
+#hint{border:2px solid var(--fg);padding:3px 8px;font-size:12px;line-height:1.3;height:calc(5.2em + 8px);overflow:hidden;font-weight:700}
+#hint .hb{font-size:11px;letter-spacing:.03em}#hint .good{color:var(--fuel)}#hint .bad{color:var(--hp)}#hint .gold{color:var(--gold)}
+#pad button{font-size:12px;letter-spacing:0;padding:8px 2px}
+#pad.c1{grid-template-columns:1fr}#pad.c2{grid-template-columns:1fr 1fr}#pad.c3{grid-template-columns:repeat(3,1fr)}#pad.c5{grid-template-columns:repeat(5,1fr);gap:4px}
+#pad .logb.alert{border-color:var(--hp);color:var(--hp);animation:lp 1.8s ease-in-out infinite}
+@keyframes lp{0%,100%{background:var(--bg)}50%{background:rgba(255,120,120,.28)}}
+@media (prefers-reduced-motion:reduce){#pad .logb.alert{animation:none;background:rgba(255,120,120,.2)}}
+#log{height:9em}
+#stat{display:block;border:2px solid var(--fg);padding:4px 6px 5px;font-weight:700;font-variant-numeric:tabular-nums}#stat[hidden]{display:none}
+#stat .th{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+#stat .tr{display:flex;align-items:stretch;gap:5px;margin-top:3px}
+#stat .tn{width:44px;font-size:11px;letter-spacing:.04em;align-self:center}
+#stat .tg{display:grid;gap:2px;flex:1;min-width:0}
+#stat .tb{border:1px solid var(--c);color:var(--c);text-align:center;line-height:1.05;padding:2px 0 1px;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:30px}
+#stat .tb b{font-size:13px;font-weight:700}#stat .tb i{font-style:normal;font-size:10px;opacity:.9}
+#stat .tb.past{opacity:.35}#stat .tb.on{background:var(--c);color:#000;opacity:1}
+#stat .life{--c:var(--fuel)}#stat .water{--c:var(--you)}#stat .food{--c:#ffb86b}
+#stat .water .tb i,#stat .food .tb i{color:var(--hp)}#stat .tb.on i{color:#000}
+#stat .met .tn{text-decoration:underline}
+#top,#menu{display:none}
+#top .tl,#stat .tl{font-size:10px;letter-spacing:.05em;margin-right:4px}.tc.gold{color:var(--gold)}.tc.fuel{color:var(--fuel)}.tc.bad{color:var(--hp)}.tc.you{color:var(--you)}#top .tt,#stat .tt{letter-spacing:.3em}
+#sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.94);overflow:auto;padding:14px 14px 40px;font-size:13px;line-height:1.5;font-weight:700}
+#sheet[hidden]{display:none}
+#sheet .sh{display:flex;justify-content:space-between;align-items:center;letter-spacing:.1em;border-bottom:2px solid var(--fg);padding-bottom:8px;margin-bottom:10px;position:sticky;top:-14px;background:#000;padding-top:14px;margin-top:-14px}
+#sheet .sh .mini{font-size:13px;padding:8px 14px}
+#sheet .sb{display:block;width:100%;max-width:520px;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:13px 6px;margin:0 auto 8px}
+#sheet .sl{max-width:720px;margin:0 auto}#sheet .sl div{padding:1px 0}#sheet .sl .gold{color:var(--gold)}#sheet .sl .bad{color:var(--hp)}#sheet .sl .good{color:var(--fuel)}
+#sheet .sl .fresh{border-left:3px solid var(--hp);padding-left:6px}
+#sheet .sn{margin:12px auto 0;opacity:.8;font-size:12px;max-width:900px}
+#sheet canvas.whole{display:block;width:100%;max-width:900px;margin:0 auto;cursor:default}
+body.ph #app{padding:6px 8px 12px;gap:5px}
+body.ph h1,body.ph #tone,body.ph #snd,body.ph #log{display:none}
+body.ph #stat .tn{width:38px;font-size:10px}body.ph #stat .tb{min-height:28px}
+body.ph #menu{display:inline-block;padding:6px 10px}
+body.ph #top{display:flex;flex:1;min-width:0;gap:9px;align-items:baseline;justify-content:flex-start;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+body.ph #top .tl{font-size:9px;margin-right:3px}
+body.ph #hint{height:calc(5.2em + 8px)}
+body.ttl #hint{height:auto}
+#stat .met .tn{text-decoration:none}body.ph #stat .tn{width:46px}
+body.ph #pad button{min-height:42px;font-size:12px}
+#side{display:contents}#side>*{flex-shrink:0}
+/* wide screens: the picture fills the left, everything else is a column on the right */
+@media (min-width:900px) and (min-height:500px){
+  #app{max-width:1600px;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 18px 14px}
+  header{grid-column:1/-1}h1{font-size:19px}.mini{font-size:13px;padding:6px 10px}
+  #view{grid-column:1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden}
+  #side{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:8px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  #stat{font-size:15px}#stat .gl{font-size:12px}#stat .lab{font-size:13px}#stat .dl{font-size:13px}
+  #log{font-size:14px;flex:1 1 9em;min-height:9em;height:auto}
+  #pad button{font-size:15px;min-height:52px}
+  #help,#quick,#how{font-size:14px}#help summary,#how summary{font-size:14px}
+  #msg{font-size:16px}#msg .big{font-size:36px}
+  #hint{font-size:14px;height:calc(6.5em + 8px)}#pad button{font-size:13px}#stat .tb b{font-size:15px}#stat .tb i{font-size:11px}#stat .tb{min-height:36px}
+}
+canvas{touch-action:manipulation;cursor:pointer}
+#pad button.poor{opacity:.5}
+#stat .th .bad{color:var(--hp)}#stat .th .gold{color:var(--gold)}
+#stat .wz{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px}
+#stat .wz.you{--c:var(--you)}#stat .wz.riv{--c:var(--hp)}#stat .wk.you{--c:var(--you)}#stat .wk.riv{--c:var(--hp)}
+#stat .wn{width:74px;color:var(--c);letter-spacing:.04em;white-space:nowrap;overflow:hidden}
+#stat .wb{display:flex;gap:2px;flex:1;min-width:0}#stat .wb i{flex:1;max-width:14px;height:12px;border:1px solid var(--c)}#stat .wb i.on{background:var(--c)}
+#stat .wv{color:var(--c);width:20px;text-align:right;font-size:14px}
+#stat .wm{color:var(--gold);white-space:nowrap}#stat .wm i{font-style:normal;font-size:10px;margin-right:4px}#stat .wm b{font-size:14px}
+#stat .wk{font-size:10px;letter-spacing:.03em;color:var(--c);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}#stat .wk .tag{color:var(--gold)}
+body.ph #stat .wn{width:44px;font-size:11px}
+body.ph #pad button{min-height:42px;font-size:12px;padding:6px 1px}
+body.ph #hint{height:calc(3.9em + 8px)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>EMBERHENGE</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
+  <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
+  <div id="side">
+  <div id="stat"></div>
+  <div id="hint"></div>
+  <div id="pad"></div>
+  <div id="log"></div>
+  <details id="help">
+    <summary>HELP</summary>
+  <ul id="quick">
+    <li>You are the blue wizard at the bottom. Beat three rivals in a row; your health carries over, with 4 healed between duels.</li>
+    <li>Each turn: walk up to 2 squares (tap a dotted square) and cast one spell, in any order. You can step out, cast, and step back.</li>
+    <li>To cast, tap the spell, then a ringed square. The number on a spell is its mana cost. Tap a spell you cannot use to read why.</li>
+    <li>You gain 2 mana a turn, 1 more if you cast nothing last turn, 1 more if you start on a blue well.</li>
+    <li>Standing stones block walking and sight. From round 3 one stone falls every round.</li>
+    <li>The circle closes: at rounds 5, 8 and 11 a ring of squares catches fire from the outside in. Starting a turn in fire costs 1 health. Dotted red squares burn next round.</li>
+    <li>The rival's book is shown beside its name. After each win you take one new spell from a choice of three.</li>
+  </ul>
+  </details>
+  <details id="how">
+    <summary>ALL THE RULES</summary>
+    <h2>SPELLS</h2>
+    <ul>
+      <li>BOLT (1): 1 to 3 damage, range 5, clear line. Everyone has it.</li>
+      <li>IGNITE (3): 2 to 4 damage and 1 burn next turn, range 4, clear line.</li>
+      <li>LIGHTNING (4): 3 to 5 damage, any distance, only along a row, column or true diagonal, clear line.</li>
+      <li>FROST (2): 1 to 2 damage, range 4, clear line. The target cannot walk on its next turn. It can still BLINK.</li>
+      <li>DRAIN (2): 1 to 2 damage, range 2, no line needed. Heals the caster by the damage done.</li>
+      <li>SHIELD (2): soaks the next 3 damage. MIRROR (3): sends the next harmful spell back. Both end at the start of your next turn, and you cannot raise a ward two turns running.</li>
+      <li>BLINK (2): move to any open square within 4.</li>
+      <li>WALL (1): a stone on an open square within 3 that you can see. Lasts two rounds.</li>
+      <li>GLYPH (1): hidden trap within 2. 3 damage and the walker stops. Two at most. The rival's glyphs are hidden from you too.</li>
+      <li>Range counts diagonals as one. A clear line means no stone or wall on any square the straight line crosses. Wizards do not block.</li>
+    </ul>
+    <h2>THE TURN</h2>
+    <ul>
+      <li>You always go first. Walking is up, down, left or right, never diagonal, and not through stones or the rival.</li>
+      <li>UNDO STEP takes back walking, until you cast or tread on a glyph.</li>
+      <li>Mana tops out at 9. Each duel starts both wizards at 3 on their first turn.</li>
+      <li>A shield also soaks glyph damage. Burning and the fire ignore it, since it is gone by then.</li>
+      <li>From round 14 the whole circle is on fire.</li>
+    </ul>
+    <h2>RANK AND SCORE</h2>
+    <ul>
+      <li>PUPIL: 18 health and careless rivals. MAGE: 14 health. MASTER: 12 health; rivals think harder and have 2 more health.</li>
+      <li>Rivals have 6, 8 and 10 health and books of 3, 4 and 5 spells.</li>
+      <li>Score: 5 for each health left, plus 60 less the rounds taken, times 1, 2 or 3 for the rank.</li>
+      <li>The game is saved at the start of each of your turns. CONTINUE picks it up.</li>
+    </ul>
+  </details>
+  <div id="sheet" hidden></div>
+</div>
+</div>
+<script>
+"use strict";
+/* wide screens get a two-column layout; these help every sizing routine */
+const WIDE=window.matchMedia?matchMedia('(min-width:900px) and (min-height:500px)'):{matches:false};
+const KIDS=()=>{const a=[];for(const e of document.getElementById('app').children){if(e.id==='side')a.push(...e.children);else a.push(e)}return a};
+/* the largest box of a given shape that fits inside the picture frame */
+function wideBox(ar){const v=document.getElementById('view'),w=Math.max(200,v.clientWidth-8),h=Math.max(150,v.clientHeight-8);return w/h>ar?[Math.floor(h*ar),Math.floor(h)]:[Math.floor(w),Math.floor(w/ar)]}
+const $=id=>document.getElementById(id);
+const ri=n=>Math.floor(Math.random()*n),rnd=(a,b)=>a+ri(b-a+1),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ch=p=>Math.random()<p;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* ---------- tone and sound ---------- */
+const HUES=[[51,255,102],[255,176,0],[255,255,255]];let hueI=0,FG='rgb(51,255,102)';
+const setTone=()=>{const c=HUES[hueI];FG=`rgb(${c[0]},${c[1]},${c[2]})`;document.documentElement.style.setProperty('--fg',FG)};
+$('tone').onclick=()=>{hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hueI)}catch(e){}setTone()};
+const SFX={sel:[[700,.03]],step:[[150,.03]],no:[[120,.07]],bolt:[[900,.05,300]],fire:[['n',.1],[300,.1,120]],zap:[['n',.05],[1400,.12,200]],frost:[[1200,.06,1500],[1500,.1,900]],ward:[[330,.06],[440,.06],[554,.1]],blink:[[300,.05,1200],[1200,.06,400]],stone:[['n',.07],[110,.1]],glyph:[[523,.05],[392,.08]],hurt:[['n',.06],[180,.12,90]],turn:[[262,.05],[330,.07]],find:[[392,.08],[523,.08],[659,.14]],win:[[523,.12],[659,.12],[784,.12],[1047,.12],[1319,.12],[1568,.4]],lose:[[440,.25,220],[220,.3,110],[110,.5,50]]};
+let actx=null,vol=1,nbuf=null,unl=null,sq=0;const VM=[0,.15,.45];
+function silentWav(){
+  const n=2000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';for(const x of b)t+=String.fromCharCode(x);return 'data:audio/wav;base64,'+btoa(t);
+}
+function wake(){
+  if(!vol)return;
+  try{
+    if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A){$('snd').textContent='NO SOUND HERE';return}actx=new A();
+      nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()<.5?-1:1;
+      setTimeout(()=>{if(vol&&actx.state!=='running')$('snd').textContent='SOUND BLOCKED'},800)}
+    if(actx.state!=='running'){actx.resume().then(setSnd,()=>{});const u=actx.createBufferSource();u.buffer=actx.createBuffer(1,1,22050);u.connect(actx.destination);u.start(0)}
+  }catch(e){}
+  try{if(!unl){unl=new Audio(silentWav());unl.loop=true;unl.setAttribute('playsinline','')}if(unl.paused){const q=unl.play();if(q&&q.catch)q.catch(()=>{})}}catch(e){}
+}
+function hush(){try{if(unl)unl.pause()}catch(e){}}
+function sfx(n){
+  if(!vol||!actx||!SFX[n])return;
+  try{
+    let t=Math.max(actx.currentTime,sq);if(t-actx.currentTime>.25)return;
+    for(const [f,dur,f2] of SFX[n]){
+      const gn=actx.createGain();gn.gain.setValueAtTime((f==='n'?.05:.07)*VM[vol],t);gn.gain.setValueAtTime(0,t+dur);gn.connect(actx.destination);
+      let src;
+      if(f==='n'){src=actx.createBufferSource();src.buffer=nbuf}
+      else{src=actx.createOscillator();src.type='square';src.frequency.setValueAtTime(f,t);if(f2)src.frequency.linearRampToValueAtTime(f2,t+dur)}
+      src.connect(gn);src.start(t);src.stop(t+dur+.01);t+=dur;
+    }
+    sq=t+.01;
+  }catch(e){}
+}
+
+
+function setSnd(){$('snd').textContent=['SOUND OFF','SOUND LOW','SOUND HIGH'][vol]}
+$('snd').onclick=()=>{vol=(vol+1)%3;try{localStorage.setItem('emberhenge.vol',vol)}catch(e){}if(vol){wake();sfx('sel')}else hush();setSnd()};
+
+/* ---------- the circle ---------- */
+let WD=7,CLOSE=[5,8,11],FALL=3,ROCKS=[4,6];const W=7,H=9,N=W*H,MAXM=9,D4=[[0,-1],[1,0],[0,1],[-1,0]];
+const xy=i=>[i%W,(i/W)|0],ix=(x,y)=>y*W+x,HOME=[ix(3,8),ix(3,0)];
+const ring=i=>{const[x,y]=xy(i);return Math.min(x,y,W-1-x,H-1-y)},level=r=>r>=CLOSE[2]+3?9:r>=CLOSE[2]?3:r>=CLOSE[1]?2:r>=CLOSE[0]?1:0,burning=(i,r)=>ring(i)<level(r);
+const cheb=(a,b)=>{const[ax,ay]=xy(a),[bx,by]=xy(b);return Math.max(Math.abs(ax-bx),Math.abs(ay-by))};
+/* the spells. c mana, r range (squares, diagonals count one), d damage low to high */
+const SP={
+  bolt:{n:'BOLT',c:1,r:5,los:1,d:[1,3],hit:1,col:'#fff',sf:'bolt',t:'1 to 3 damage. Range 5. Needs a clear line.'},
+  ignite:{n:'IGNITE',c:3,r:4,los:1,d:[2,4],hit:1,burn:1,col:'#ff9a3c',sf:'fire',t:'2 to 4 damage, and 1 more as it burns at the start of their turn. Range 4, clear line.'},
+  lightning:{n:'LIGHTNING',c:4,r:9,los:1,line:1,d:[3,5],hit:1,col:'#ffdc6b',sf:'zap',t:'3 to 5 damage. Any distance, but only straight along a row, a column or a true diagonal, with nothing in the way.'},
+  frost:{n:'FROST',c:2,r:4,los:1,d:[1,2],hit:1,root:1,col:'#6cb8ff',sf:'frost',t:'1 to 2 damage and they cannot walk on their next turn. Range 4, clear line.'},
+  drain:{n:'DRAIN',c:2,r:2,d:[1,2],hit:1,heal:1,col:'#ff5aff',sf:'frost',t:'1 to 2 damage, and you heal what it takes. Range 2. Reaches round corners.'},
+  shield:{n:'SHIELD',c:2,self:1,sf:'ward',t:'Soaks up the next 3 damage. Gone at the start of your next turn. No ward two turns running.'},
+  mirror:{n:'MIRROR',c:3,self:1,sf:'ward',t:'The next spell that would hurt you hurts its caster instead. Gone at the start of your next turn. No ward two turns running.'},
+  blink:{n:'BLINK',c:2,r:4,sq:1,sf:'blink',t:'Step through the air to any open square within 4. Walls do not stop it.'},
+  wall:{n:'WALL',c:1,r:3,sq:1,los:1,sf:'stone',t:'Raise a stone on an open square within 3 that you can see. It blocks walking and sight, and crumbles after two rounds.'},
+  glyph:{n:'GLYPH',c:1,r:2,sq:1,sf:'glyph',t:'Trace a hidden glyph on an open square within 2. The rival takes 3 and stops dead on entering it. Two at most.'}
+};
+const POOL=Object.keys(SP).filter(k=>k!=='bolt');
+const RANKS=[{n:'PUPIL',hp:18,amp:2.4,more:0,mult:1},{n:'MAGE',hp:14,amp:1,more:0,mult:2},{n:'MASTER',hp:12,amp:.5,more:2,mult:3}];
+const RIVALS=[{n:'THE APPRENTICE',hp:6,book:2,amp:34},{n:'THE ADEPT',hp:8,book:3,amp:18},{n:'THE ARCHMAGE',hp:10,book:4,amp:6}];
+let S=null,FAST=false,mode='title',rank=1,lines=[],logN=-1,seenN=0,busy=false,FX=[];
+function say(t,c,quiet){lines.push([t,c||'']);if(lines.length>240){lines.splice(0,80);logN=-1;seenN=Math.max(0,seenN-80)}if(S&&!quiet)S.msg=[t,c||'']}
+const beam=(a,b,col)=>{if(!FAST)FX.push({k:'beam',a,b,col,t:Date.now()})},pop=(at,txt,col)=>{if(!FAST)FX.push({k:'pop',at,txt,col,t:Date.now()})};
+/* sight: every square the straight line passes through, between the two ends, must be clear */
+function los(a,b){if(a>b){const t=a;a=b;b=t}const[ax,ay]=xy(a),[bx,by]=xy(b),n=Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2;
+  for(let k=1;k<n;k++){const c=ix(Math.round(ax+(bx-ax)*k/n),Math.round(ay+(by-ay)*k/n));if(c!==a&&c!==b&&S.rock[c])return false}return true}
+function canHit(k,a,b){const s=SP[k];if(cheb(a,b)>s.r)return false;if(s.line){const[ax,ay]=xy(a),[bx,by]=xy(b),dx=Math.abs(ax-bx),dy=Math.abs(ay-by);if(dx&&dy&&dx!==dy)return false}return !s.los||los(a,b)}
+function bfs(from,steps,block){const out=new Map([[from,[]]]);let fr=[from];for(let s=0;s<steps;s++){const nx=[];for(const c of fr){const[x,y]=xy(c);for(const[dx,dy]of D4){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const n=ix(X,Y);if(S.rock[n]||n===block||out.has(n))continue;out.set(n,out.get(c).concat(n));nx.push(n)}}fr=nx}return out}
+const open=(i,who)=>!S.rock[i]&&i!==S.w[0].at&&i!==S.w[1].at;
+function targets(who,k,from){const s=SP[k],me=S.w[who],en=S.w[1-who];if(s.hit)return canHit(k,from,en.at)?[en.at]:[];if(s.self)return [from];const out=[];
+  for(let i=0;i<N;i++){if(!open(i)||cheb(from,i)>s.r)continue;if(s.los&&!los(from,i))continue;if(k==='glyph'&&S.glyphs.some(g=>g.at===i&&g.own===who))continue;out.push(i)}return out}
+function arena(){for(let t=0;t<400;t++){const rock=new Array(N).fill(0),n=rnd(ROCKS[0],ROCKS[1]);let k=0,g=0;
+    while(k<n&&g++<200){const x=ri(W),y=rnd(1,4),a=ix(x,y),b=ix(W-1-x,H-1-y);if(rock[a]||(x===3&&y===1))continue;rock[a]=1;rock[b]=1;k++}
+    S.rock=rock;if(los(HOME[0],HOME[1]))continue;const seen=bfs(HOME[0],99,-1);if(seen.size!==N-rock.filter(Boolean).length)continue;
+    let a=-1;for(let q=0;q<60&&a<0;q++){const c=ix(ri(W),rnd(2,4));if(!rock[c]&&c!==ix(3,4))a=c}if(a<0)continue;const[x,y]=xy(a);S.well=[a,ix(W-1-x,H-1-y)];return}}
+function newGame(){const R=RANKS[rank];S={rank,duel:0,total:0,w:[{at:HOME[0],hp:R.hp,max:R.hp,mana:1,book:['bolt'].concat(shuf(POOL.slice()).slice(0,3)),shield:0,mirror:0,root:0,burn:0,idle:false,tired:0,warded:0},null],rock:[],well:[],walls:[],glyphs:[],turn:0,moves:2,cast:false,undo:[],round:0,phase:'play',offer:[],over:null,msg:null,sel:''};
+  mode='play';lines=[];logN=-1;seenN=0;FX=[];busy=false;say('Three duels in the circle, each rival stronger than the last. Lose once and it is over.','gold');newDuel()}
+function newDuel(){const d=S.duel,V=RIVALS[d],R=RANKS[S.rank],me=S.w[0];let bk=['bolt'].concat(shuf(POOL.slice()).slice(0,V.book));if(d===2&&!bk.includes('ignite')&&!bk.includes('lightning'))bk[1]=ch(.5)?'ignite':'lightning';
+  S.w[1]={at:HOME[1],hp:V.hp+R.more,max:V.hp+R.more,mana:1,book:bk,shield:0,mirror:0,root:0,burn:0,idle:false,tired:0,warded:0};
+  Object.assign(me,{at:HOME[0],mana:1,shield:0,mirror:0,root:0,burn:0,idle:false,tired:0,warded:0});S.walls=[];S.glyphs=[];S.round=0;S.phase='play';S.sel='';arena();
+  say(`Duel ${d+1} of 3: ${V.n}. Its book: ${bk.map(k=>SP[k].n).join(', ')}.`,'gold');if(typeof show==='function')show(null);sfx('find');startTurn(0);after()}
+
+/* ---------- what a turn is made of ---------- */
+function dead(){if(!S||S.over||S.phase!=='play')return true;if(S.w[1].hp<=0){wonDuel();return true}if(S.w[0].hp<=0){lost();return true}return false}
+function hurt(v,n){const w=S.w[v];let a=0;if(w.shield>0){a=Math.min(w.shield,n);w.shield-=a;n-=a}w.hp-=n;pop(w.at,n?'\u2212'+n:'BLOCKED',v?'#ffdc6b':'#ff5a5a');if(n)sfx('hurt');return {n,a}}
+function glyphAt(who){const me=S.w[who],k=S.glyphs.findIndex(g=>g.at===me.at&&g.own!==who);if(k<0)return false;S.glyphs.splice(k,1);const r=hurt(who,3);S.moves=0;S.undo=[];
+  say(who?`The rival walks onto your glyph: ${r.n} damage, and it stops dead.`:`A hidden glyph flares under you: ${r.n} damage, and you stop dead.`,who?'good':'bad');return true}
+function stepTo(who,sq){const me=S.w[who],en=S.w[1-who];if(S.moves<1||S.rock[sq]||sq===en.at||cheb(me.at,sq)!==1)return false;const[ax,ay]=xy(me.at),[bx,by]=xy(sq);if(ax!==bx&&ay!==by)return false;
+  me.at=sq;S.moves--;sfx('step');glyphAt(who);dead();return true}
+function castSpell(who,k,t){const s=SP[k],me=S.w[who],en=S.w[1-who];if(S.cast||me.mana<s.c||!me.book.includes(k)||(s.self&&me.tired)||!targets(who,k,me.at).includes(t))return false;
+  me.mana-=s.c;S.cast=true;me.idle=false;S.undo=[];const A=who?'The rival casts':'You cast';sfx(s.sf);
+  if(s.hit){let v=1-who,refl=false;const dmg=rnd(s.d[0],s.d[1]);beam(me.at,en.at,s.col);if(en.mirror){en.mirror=0;v=who;refl=true;beam(en.at,me.at,s.col)}
+    const r=hurt(v,dmg),vw=S.w[v];let x='';if(r.n>0){if(s.burn){vw.burn=1;x+=' It burns.'}if(s.root){vw.root=1;if(v===who)S.moves=0;x+=v?' The rival is frozen to the spot.':' You are frozen to the spot.'}if(s.heal&&!refl){const h=Math.min(r.n,me.max-me.hp);me.hp+=h;if(h)x+=who?` It heals ${h}.`:` You heal ${h}.`}}
+    say(`${A} ${s.n}${refl?(who?', and your MIRROR throws it back':', and its MIRROR throws it back'):''}: ${r.n} damage${r.a?` (${r.a} soaked by the shield)`:''}.${x}`,v===0?'bad':'good')}
+  else if(k==='shield'){me.shield=3;me.warded=1;say(`${A} SHIELD: the next 3 damage is soaked up.`,'')}
+  else if(k==='mirror'){me.mirror=1;me.warded=1;say(`${A} MIRROR: the next harmful spell goes back where it came from.`,'')}
+  else if(k==='blink'){beam(me.at,t,'#6cb8ff');me.at=t;say(`${A} BLINK.`,'');glyphAt(who)}
+  else if(k==='wall'){S.rock[t]=2;S.walls.push({at:t,own:who,left:2});say(`${A} WALL: a stone rises.`,'')}
+  else if(k==='glyph'){S.glyphs.push({at:t,own:who});say(who?'The rival traces a GLYPH somewhere within 2 squares of itself. You cannot see where.':'You trace a GLYPH. The rival cannot see it.','')}
+  dead();return true}
+function startTurn(who){const w=S.w[who];S.turn=who;S.cast=false;S.undo=[];S.sel='';if(who===0){S.round++;if(S.round>=FALL){const ps=[];for(let i=0;i<N;i++)if(S.rock[i]===1)ps.push(i);if(ps.length){const i=ps[ri(ps.length)];S.rock[i]=0;pop(i,'FALLS','#b3b3b3');say('A standing stone crumbles and falls.','',true)}}}w.shield=0;w.mirror=0;w.tired=w.warded?1:0;w.warded=0;
+  w.mana=Math.min(MAXM,w.mana+2+(S.well.includes(w.at)?1:0)+(w.idle?1:0));w.idle=true;
+  S.walls=S.walls.filter(x=>{if(x.own!==who||--x.left>0)return true;S.rock[x.at]=0;return false});
+  if(w.burn){w.burn=0;w.hp--;pop(w.at,'\u22121','#ff9a3c');say(who?'The rival burns: 1 damage.':'You burn: 1 damage.',who?'good':'bad',true)}
+  if(who===0&&S.round===CLOSE[2]+3)say(`Round ${S.round}: the whole circle is on fire.`,'bad',true);
+  if(who===0&&CLOSE.includes(S.round))say(`Round ${S.round}: the circle closes. The ${['outer ring','next ring in','last ring'][level(S.round)-1]} is now on fire: 1 damage to a wizard who starts a turn there.`,'bad',true);
+  if(burning(w.at,S.round)){w.hp--;pop(w.at,'\u22121','#ff5a5a');say(who?'The rival stands in the fire: 1 damage.':'You stand in the fire: 1 damage.',who?'good':'bad',true)}
+  S.moves=w.root?0:2;if(who===0&&!FAST)sfx('turn');return !dead()}
+function endTurn(){if(!S||S.over||S.phase!=='play')return after();S.w[S.turn].root=0;const nx=1-S.turn;if(nx===0)S.msg=null;if(!startTurn(nx))return after();if(nx===1)rivalTurn();else{busy=false;after()}}
+function runSeq(who,seq,done){let i=0;const next=()=>{if(!S||S.over||S.phase!=='play'||i>=seq.length)return done();const a=seq[i];let d=0;
+    if(a.a==='move'){if(a.path.length&&S.moves>0&&stepTo(who,a.path.shift())){d=230;if(!a.path.length)i++}else i++}else{i++;if(castSpell(who,a.k,a.t))d=650}
+    if(FAST||!d)next();else{refresh();setTimeout(next,d)}};next()}
+function rivalTurn(){busy=true;const amp=RIVALS[S.duel].amp*RANKS[S.rank].amp,seq=plan(1,amp);if(FAST)return runSeq(1,seq,endTurn);refresh();setTimeout(()=>runSeq(1,seq,()=>setTimeout(endTurn,300)),450)}
+function wonDuel(){S.total+=S.round;if(S.duel>=2){S.over='win';const R=RANKS[S.rank],key='emberhenge.best'+S.rank,sc=(S.w[0].hp*5+Math.max(0,60-S.total))*R.mult;let best=0;try{best=+localStorage.getItem(key)||0}catch(e){}if(sc>best){best=sc;try{localStorage.setItem(key,best)}catch(e){}}S.score=sc;
+    say(`THE ARCHMAGE falls. The circle is yours. Score ${sc}.`,'gold');sfx('win');if(typeof show==='function')show([['MASTER OF THE CIRCLE','big'],[`Health ${S.w[0].hp}, ${S.total} rounds in all. Score ${sc}. Best as ${R.n}: ${best}.`]]);try{localStorage.removeItem('emberhenge.save')}catch(e){}busy=false;return}
+  const me=S.w[0],h=Math.min(4,me.max-me.hp);me.hp+=h;S.phase='draft';S.offer=shuf(POOL.filter(k=>!me.book.includes(k))).slice(0,3);busy=false;
+  say(`${RIVALS[S.duel].n} falls. You rest${h?` and heal ${h}`:''}. Take one spell from its book before the next duel.`,'gold');sfx('find')}
+function pick(k){if(!S||S.phase!=='draft'||!S.offer.includes(k))return;S.w[0].book.push(k);say(`You learn ${SP[k].n}.`,'good',true);S.duel++;newDuel()}
+function lost(){S.over='lose';busy=false;say(`${RIVALS[S.duel].n} strikes you down in duel ${S.duel+1}.`,'bad');sfx('lose');if(typeof show==='function')show([['STRUCK DOWN','big'],[`${RIVALS[S.duel].n} wins duel ${S.duel+1} of 3.`]]);try{localStorage.removeItem('emberhenge.save')}catch(e){}}
+function after(){if(typeof refresh==='function')refresh();save()}
+function save(){if(FAST||!S||S.over||busy||(S.phase==='play'&&S.turn!==0))return;try{localStorage.setItem('emberhenge.save',JSON.stringify(S))}catch(e){}}
+
+/* ---------- how a wizard thinks (the rival, and the scripted testers) ---------- */
+const nextMana=i=>{const w=S.w[i];return Math.min(MAXM,w.mana+2+(S.well.includes(w.at)?1:0)+(w.idle?1:0))};
+/* the most damage the other wizard can expect to do to `who` standing on q, on its coming turn */
+function threat(who,q,rooted){const o=1-who,O=S.w[o],mana=nextMana(o),from=rooted?[O.at]:[...bfs(O.at,2,q).keys()];let best=0;
+  for(const k of O.book){const s=SP[k];if(!s.hit||s.c>mana)continue;const e=(s.d[0]+s.d[1])/2+(s.burn?1:0);if(e<=best)continue;for(const r of from)if(canHit(k,r,q)){best=e;break}}return best}
+function plan(who,amp){const me=S.w[who],en=S.w[1-who],opts=[],Wd=WD+(me.hp<=5?WD*.6:0),mv=me.root?new Map([[me.at,[]]]):bfs(me.at,S.moves,en.at);
+  const tc=new Map(),thr=(q,root)=>{const k=q+(root?100:0);if(!tc.has(k))tc.set(k,threat(who,q,root));return tc.get(k)};
+  const oc=new Map(),off=q=>{if(!oc.has(q)){let v=0;for(const r of bfs(q,2,en.at).keys()){for(const k of me.book)if(SP[k].hit&&canHit(k,r,en.at)){v=1;break}if(v)break}oc.set(q,v)}return oc.get(q)};
+  const add=(seq,q,val,cost,T)=>{let sc=val-T*Wd-cost*1.2+(S.well.includes(q)&&me.mana<7?5:0)+off(q)*4+(Math.random()-.5)*amp;if(burning(q,S.round+1))sc-=me.hp<=1?400:12;if(T>=me.hp)sc-=300;opts.push({seq,sc})};
+  const hv=k=>{const s=SP[k],e=(s.d[0]+s.d[1])/2;if(en.mirror)return {val:-e*12,root:0};const eff=Math.max(0,e-en.shield);let val=eff*10+(s.burn&&eff>0?8:0)+(s.heal?Math.min(eff,me.max-me.hp)*7:0);
+    const lo=s.d[0]-en.shield,hi=s.d[1]-en.shield;if(en.hp<=lo)val+=1000;else if(en.hp<=hi)val+=200*(hi-en.hp+1)/(s.d[1]-s.d[0]+1);return {val,root:s.root&&eff>0}};
+  const M=p=>({a:'move',path:mv.get(p).slice()}),can=k=>me.book.includes(k)&&SP[k].c<=me.mana&&!S.cast&&!(SP[k].self&&me.tired);
+  for(const p of mv.keys()){const T=thr(p,0);add([M(p)],p,0,0,T);
+    for(const k of me.book){const s=SP[k];if(!can(k))continue;
+      if(s.hit){if(canHit(k,p,en.at)){const v=hv(k);add([M(p),{a:'cast',k,t:en.at}],p,v.val,s.c,thr(p,v.root))}
+        if(p!==me.at&&canHit(k,me.at,en.at)){const v=hv(k);add([{a:'cast',k,t:en.at},M(p)],p,v.val,s.c,thr(p,v.root))}}
+      else if(k==='shield'&&T>0)add([M(p),{a:'cast',k,t:p}],p,0,s.c,Math.max(0,T-3));
+      else if(k==='mirror'&&T>0)add([M(p),{a:'cast',k,t:p}],p,T*7,s.c,0);
+      else if(k==='wall'&&T>0){let bt=-1,bT=T;for(let t=0;t<N;t++){if(!open(t)||t===p||cheb(p,t)>3||!los(p,t))continue;S.rock[t]=2;const Tw=threat(who,p,0);S.rock[t]=0;if(Tw<bT){bT=Tw;bt=t}}if(bt>=0)add([M(p),{a:'cast',k,t:bt}],p,0,s.c,bT)}}}
+  if(!me.root&&S.moves>=2)for(const a of mv.keys()){if(mv.get(a).length!==1)continue;for(const k of me.book){if(!can(k)||!SP[k].hit||!canHit(k,a,en.at))continue;const v=hv(k);for(const b of bfs(a,1,en.at).keys()){if(b===a)continue;add([{a:'move',path:[a]},{a:'cast',k,t:en.at},{a:'move',path:[b]}],b,v.val,SP[k].c,thr(b,v.root))}}}
+  if(can('blink'))for(const t of targets(who,'blink',me.at))add([{a:'cast',k:'blink',t}],t,0,2,thr(t,0));
+  if(can('glyph')&&S.glyphs.filter(g=>g.own===who).length<2){const er=bfs(en.at,2,me.at),ts=targets(who,'glyph',me.at).filter(t=>er.has(t)&&er.get(t).length>0);if(ts.length){const t=ts[ri(ts.length)];for(const p of mv.keys())add([{a:'cast',k:'glyph',t},M(p)],p,6,1,thr(p,0))}}
+  let b=opts[0];for(const o of opts)if(o.sc>b.sc)b=o;return b.seq}
+
+/* ---------- drawing ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let CS=40,DPR=1,info='',sheet='',logFrom=-1,sure=0,pads=[];
+const PH=()=>!WIDE.matches;
+const C={you:'#7ff',riv:'#ff9a9a',gold:'#ffdc6b',grey:'#b3b3b3',dim:'#4a4a4a',fire:'#ff5a5a',well:'#6cb8ff'};
+function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let cs;
+  if(WIDE.matches)cs=Math.floor(Math.min((v.clientWidth-4)/W,(v.clientHeight-4)/H));
+  else{const vh=(window.visualViewport&&visualViewport.height)||window.innerHeight||740;cs=Math.floor(Math.min(((v.clientWidth||330)-4)/W,(vh-388)/H))}
+  cs=clamp(cs,24,110);if(cs===CS&&d===DPR&&cv.width)return;CS=cs;DPR=d;cv.width=Math.round(W*cs*d);cv.height=Math.round(H*cs*d);cv.style.width=W*cs+'px';cv.style.height=H*cs+'px'}
+const mid=i=>{const[x,y]=xy(i);return [(x+.5)*CS,(y+.5)*CS]};
+function P(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
+function wizard(i,col,w,t,rival){const[cx,cy]=mid(i),u=CS/40;ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,1.8*u);
+  P(cx-9*u,cy+15*u,cx,cy-2*u,cx+9*u,cy+15*u,cx-9*u,cy+15*u);ctx.beginPath();ctx.arc(cx,cy-6*u,4*u,0,6.3);ctx.stroke();
+  P(cx-7*u,cy-10*u,cx+(rival?-1:1)*1*u,cy-19*u,cx+7*u,cy-10*u,cx-7*u,cy-10*u);
+  const sx=cx+(rival?-12:12)*u;P(sx,cy+15*u,sx,cy-12*u);ctx.beginPath();ctx.arc(sx,cy-14*u,2.2*u,0,6.3);ctx.stroke();
+  if(w.shield>0){ctx.strokeStyle=C.well;ctx.beginPath();ctx.arc(cx,cy,18*u,0,6.3);ctx.stroke()}
+  if(w.mirror){ctx.strokeStyle='#fff';ctx.setLineDash([4*u,3*u]);ctx.lineDashOffset=-t/60;ctx.beginPath();ctx.arc(cx,cy,18*u,0,6.3);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
+  if(w.root){ctx.strokeStyle=C.well;for(const k of [-10,-3,4,11])P(cx+k*u,cy+18*u,cx+(k+2)*u,cy+11*u)}
+  if(w.burn){ctx.strokeStyle='#ff9a3c';const f=Math.sin(t/120)*2*u;P(cx-14*u,cy-8*u,cx-12*u,cy-16*u+f,cx-10*u,cy-8*u)}}
+function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W*CS,H*CS);ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle=C.dim;ctx.lineWidth=1;for(let x=1;x<W;x++)P(x*CS,0,x*CS,H*CS);for(let y=1;y<H;y++)P(0,y*CS,W*CS,y*CS);
+  if(!S)return;const u=CS/40,lv=level(S.round),nx=level(S.round+1);
+  for(let i=0;i<N;i++){const[x,y]=xy(i),X=x*CS,Y=y*CS,r=ring(i);
+    if(r<lv){ctx.strokeStyle=C.fire;ctx.lineWidth=1.6;ctx.globalAlpha=.75+.2*Math.sin(t/300+i);for(let k=1;k<4;k++)P(X+k*CS/4,Y+CS-3,X+k*CS/4+Math.sin(t/200+i+k)*2*u,Y+CS-3-9*u-((i+k)%3)*3*u);ctx.globalAlpha=1}
+    else if(r<nx){ctx.strokeStyle=C.fire;ctx.lineWidth=1;ctx.globalAlpha=.5;ctx.setLineDash([2,4]);ctx.strokeRect(X+3,Y+3,CS-6,CS-6);ctx.setLineDash([]);ctx.globalAlpha=1}
+    if(S.well.includes(i)){ctx.strokeStyle=C.well;ctx.lineWidth=1.5;const[cx,cy]=mid(i),q=13*u;P(cx,cy-q,cx+q,cy,cx,cy+q,cx-q,cy,cx,cy-q);const p=3*u+Math.sin(t/400)*1.5*u;ctx.beginPath();ctx.arc(cx,cy,p,0,6.3);ctx.stroke()}
+    if(S.rock[i]){const wl=S.rock[i]===2;ctx.strokeStyle=wl?C.gold:C.grey;ctx.lineWidth=1.8;if(wl)ctx.setLineDash([5,3]);const m=5*u;ctx.strokeRect(X+m,Y+m,CS-2*m,CS-2*m);P(X+m,Y+m+9*u,X+CS-m,Y+m+9*u);P(X+m,Y+CS-m-9*u,X+CS-m,Y+CS-m-9*u);P(X+CS/2,Y+m,X+CS/2,Y+m+9*u);P(X+CS/2,Y+CS-m-9*u,X+CS/2,Y+CS-m);ctx.setLineDash([])}}
+  for(const g of S.glyphs)if(g.own===0){const[cx,cy]=mid(g.at),q=9*u;ctx.strokeStyle=C.gold;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,q,0,6.3);ctx.stroke();P(cx-q*.6,cy+q*.5,cx,cy-q*.7,cx+q*.6,cy+q*.5);P(cx-q*.4,cy,cx+q*.4,cy)}
+  /* where you may walk, or what the chosen spell can reach */
+  if(mode==='play'&&!S.over&&S.phase==='play'&&S.turn===0&&!busy){
+    if(S.sel){ctx.strokeStyle=C.gold;ctx.lineWidth=2;for(const i of targets(0,S.sel,S.w[0].at)){const[cx,cy]=mid(i);ctx.beginPath();ctx.arc(cx,cy,(15+Math.sin(t/200)*2)*u,0,6.3);ctx.stroke()}
+      if(SP[S.sel].hit&&!targets(0,S.sel,S.w[0].at).length){const a=mid(S.w[0].at),b=mid(S.w[1].at);ctx.strokeStyle=C.fire;ctx.lineWidth=1;ctx.setLineDash([3,5]);P(a[0],a[1],b[0],b[1]);ctx.setLineDash([])}}
+    else if(S.moves>0){ctx.fillStyle=FG;for(const[i,p]of bfs(S.w[0].at,S.moves,S.w[1].at)){if(!p.length)continue;const[cx,cy]=mid(i);ctx.beginPath();ctx.arc(cx,cy,3.5*u,0,6.3);ctx.fill()}}}
+  wizard(S.w[0].at,C.you,S.w[0],t,false);if(S.w[1])wizard(S.w[1].at,C.riv,S.w[1],t,true);
+  FX=FX.filter(f=>t-f.t<(f.k==='beam'?380:900));
+  for(const f of FX){const a=(t-f.t)/(f.k==='beam'?380:900);if(f.k==='beam'){const p=mid(f.a),q=mid(f.b);ctx.strokeStyle=f.col;ctx.globalAlpha=1-a;ctx.lineWidth=3*u;P(p[0],p[1],q[0],q[1]);ctx.lineWidth=1;ctx.globalAlpha=1}
+    else{const[cx,cy]=mid(f.at);ctx.globalAlpha=1-a*a;ctx.fillStyle=f.col;ctx.font=`bold ${Math.round(15*u)}px "Courier New",monospace`;ctx.textAlign='center';ctx.fillText(f.txt,clamp(cx,24*u,W*CS-24*u),cy-10*u-a*16*u);ctx.globalAlpha=1}}}
+/* ---------- taps ---------- */
+function tapCell(i){if(!S||mode!=='play'||S.over||S.phase!=='play'||S.turn!==0||busy)return;wake();info='';const me=S.w[0];
+  if(S.sel){const k=S.sel;if(targets(0,k,me.at).includes(i)){castSpell(0,k,i);if(S)S.sel='';return after()}
+    S.sel='';if(i===S.w[1].at&&SP[k].hit){info=`${SP[k].n} cannot reach the rival from here: ${cheb(me.at,i)>SP[k].r?'out of range':SP[k].line&&!straight(me.at,i)?'not on a straight line':'something is in the way'}.`;sfx('no')}return refresh()}
+  const r=bfs(me.at,S.moves,S.w[1].at);if(r.has(i)&&r.get(i).length){S.undo.push({at:me.at,moves:S.moves});for(const sq of r.get(i)){if(!stepTo(0,sq))break;if(S.over||S.phase!=='play'||S.moves<1)break}return after()}
+  if(i===me.at)info='That is you. Tap a dotted square to walk, or pick a spell.';else if(i===S.w[1].at)info=`${RIVALS[S.duel].n}. Pick a spell first, then tap it.`;else if(S.rock[i])info=S.rock[i]===2?'A raised wall. It crumbles after two rounds.':'A standing stone. Blocks walking and sight. One falls every round from round 3.';
+  else if(S.well.includes(i))info='A well of power: start your turn here for 1 more mana.';else if(burning(i,S.round))info='On fire: 1 damage to a wizard who starts a turn here.';else info=S.moves?'Too far to walk this turn.':'You have no steps left this turn.';refresh()}
+const straight=(a,b)=>{const[ax,ay]=xy(a),[bx,by]=xy(b),dx=Math.abs(ax-bx),dy=Math.abs(ay-by);return !dx||!dy||dx===dy};
+cv.addEventListener('pointerup',e=>{const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/CS),y=Math.floor((e.clientY-r.top)/CS);if(x>=0&&y>=0&&x<W&&y<H)tapCell(ix(x,y))});
+function undo(){if(!S||!S.undo.length||busy)return;const u=S.undo.pop();S.w[0].at=u.at;S.moves=u.moves;sfx('sel');after()}
+function endMine(){if(!S||S.turn!==0||busy||S.over||S.phase!=='play')return;busy=true;S.sel='';info='';endTurn()}
+
+/* ---------- panels ---------- */
+function show(rows){const m=$('msg');if(!rows){m.style.display='none';return}m.textContent='';for(const [t,c] of rows){if(!t)continue;const e=document.createElement('div');e.textContent=t;if(c)e.className=c;m.appendChild(e)}m.style.display='block'}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+function tableau(){const el=$('stat');el.textContent='';if(mode!=='play'||!S){el.hidden=true;return}el.hidden=false;
+  const hd=mk('div','th');hd.appendChild(mk('span','',`DUEL ${S.duel+1}/3`));hd.appendChild(mk('span',level(S.round)?'bad':'',`ROUND ${S.round}`));const nc=CLOSE.find(r=>r>S.round);hd.appendChild(mk('span',nc&&nc-S.round<=1?'bad':'gold',nc?`FIRE IN ${nc-S.round}`:'THE CIRCLE BURNS'));el.appendChild(hd);
+  const row=(who,name)=>{const w=S.w[who],r=mk('div','wz '+(who?'riv':'you'));r.appendChild(mk('span','wn',name));const hp=mk('span','wb');for(let k=0;k<w.max;k++)hp.appendChild(mk('i',k<w.hp?'on':''));r.appendChild(hp);r.appendChild(mk('span','wv',String(Math.max(0,w.hp))));
+    const mn=mk('span','wm');mn.appendChild(mk('i','','MANA'));mn.appendChild(mk('b','',String(w.mana)));r.appendChild(mn);el.appendChild(r);
+    const tg=[];if(w.shield>0)tg.push('SHIELD '+w.shield);if(w.mirror)tg.push('MIRROR');if(w.root)tg.push('FROZEN');if(w.burn)tg.push('BURNING');
+    const b=mk('div','wk '+(who?'riv':'you'));if(who)b.appendChild(mk('span','',w.book.map(k=>SP[k].n).join(' \u00b7 ')));if(tg.length)b.appendChild(mk('span','tag',tg.join(' \u00b7 ')));if(who||tg.length)el.appendChild(b)};
+  row(1,PH()?'RIVAL':RIVALS[S.duel].n.replace('THE ',''));row(0,'YOU')}
+function drawLog(){const lg=$('log');if(logN<0||logN>lines.length){lg.textContent='';logN=0}for(;logN<lines.length;logN++)lg.appendChild(mk('div',lines[logN][1],lines[logN][0]));lg.scrollTop=lg.scrollHeight}
+function drawHint(){const h=$('hint');h.textContent='';
+  if(mode!=='play'||!S){const R=RANKS[rank];let b=0;try{b=+localStorage.getItem('emberhenge.best'+rank)||0}catch(e){}
+    h.appendChild(mk('div','gold','Three duels against three wizards, each stronger. Walk, hide behind the stones, and cast one spell a turn.'));h.appendChild(mk('div','',`${R.n}: ${R.hp} health${rank===0?', and rivals that blunder':rank===2?', and sharper, tougher rivals':''}. Score \u00d7${R.mult}.`+(b?` Best ${b}.`:'')));return}
+  if(S.over){h.appendChild(mk('div','',S.over==='win'?'All three rivals are down.':'The circle has a new master, and it is not you.'));return}
+  if(S.phase==='draft'){h.appendChild(mk('div','gold',info||'Choose one spell to add to your book. Tap one to read it, tap it again to take it.'));return}
+  if(info)h.appendChild(mk('div','',info));else if(busy||S.turn!==0)h.appendChild(mk('div',S.msg?S.msg[1]:'',S.msg?S.msg[0]:'The rival is thinking.'));
+  else if(S.sel)h.appendChild(mk('div','gold',`${SP[S.sel].n} (${SP[S.sel].c} mana): ${SP[S.sel].t} ${targets(0,S.sel,S.w[0].at).length?'Tap a ringed square.':'Nothing in reach from here.'}`));
+  else if(S.msg)h.appendChild(mk('div',S.msg[1],S.msg[0]));
+  else h.appendChild(mk('div','',`Your turn: ${S.moves} step${S.moves===1?'':'s'} left${S.cast?', spell cast':', one spell to cast'}. Tap a dotted square to walk. End without casting for 1 extra mana.`))}
+const title=()=>{mode='title';S=null;sheet='';busy=false;FX=[];show([['EMBERHENGE','big'],['A duel of wizards']]);refresh()};
+let draftSel='';
+function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
+  const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('emberhenge.save')}catch(e){}pad.className='c3';
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('emberhenge.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn('ENTER THE CIRCLE',newGame,['n','Enter'],true);
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('emberhenge.save'));if(!S.w||!S.rock)throw 0;rank=S.rank;mode='play';busy=false;lines=[];logN=-1;seenN=0;FX=[];say(`Duel ${S.duel+1} of 3, round ${S.round}. Your turn.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('emberhenge.save');refresh()}}:null,['c']);return}
+  if(S.over){pad.className='c1';btn('NEW GAME',title,['n','Enter'],true);return}
+  if(S.phase==='draft'){pad.className='c3';S.offer.forEach((k,n)=>btn(`${SP[k].n} ${SP[k].c}`,()=>{if(draftSel===k){draftSel='';info='';pick(k)}else{draftSel=k;info=`${SP[k].n} (${SP[k].c} mana): ${SP[k].t} Tap again to take it.`;sfx('sel');refresh()}},[String(n+1)],draftSel===k));return}
+  pad.className='c3';const me=S.w[0],mine=S.turn===0&&!busy;
+  me.book.forEach((k,n)=>{const s=SP[k],why=!mine?'x':S.cast?'You have cast your spell for this turn.':me.mana<s.c?`${s.n} costs ${s.c} mana and you have ${me.mana}.`:s.self&&me.tired?'No ward two turns running.':'';
+    btn(`${s.n} ${s.c}`,!mine?null:()=>{if(why){info=`${why} ${s.t}`;S.sel='';sfx('no');return refresh()}info='';if(S.sel===k){S.sel='';return refresh()}if(s.self){castSpell(0,k,me.at);return after()}S.sel=k;sfx('sel');refresh()},[String(n+1)],S.sel===k,0,why&&mine?'poor':'')});
+  for(let n=me.book.length;n%3;n++)btn('',null).style.visibility='hidden';
+  btn('UNDO STEP',mine&&S.undo.length?undo:null,['u','z']);
+  {const k=lines.slice(seenN).filter(l=>l[1]==='bad').length;if(ph){const e=btn(k?`LOG ${k}`:'LOG',()=>{sheet='log';refresh()},[]);e.classList.add('logb');if(k)e.classList.add('alert')}else btn(Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[])}
+  btn(mine?'END TURN':'RIVAL\u2019S TURN',mine?endMine:null,['Enter','e'],mine&&(S.cast||!S.moves))}
+function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=true;return}el.hidden=false;if(sheet!=='log')logFrom=-1;
+  const hd=mk('div','sh',sheet==='menu'?'MENU':sheet==='log'?'LOG':'SPELLS');const x=mk('button','mini','CLOSE');x.type='button';x.onclick=()=>{sheet='';refresh()};hd.appendChild(x);el.appendChild(hd);
+  const b=(t,f)=>{const e=mk('button','sb',t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e);return e};
+  if(sheet==='menu'){if(S&&mode==='play'){b('LOG',()=>{sheet='log';refresh()});b('ALL THE SPELLS',()=>{sheet='spells';refresh()})}
+    b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO GIVE UP':'GIVE UP',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
+  else if(sheet==='log'){const box=mk('div','sl'),from=Math.max(0,lines.length-150);if(logFrom<0)logFrom=seenN;seenN=lines.length;for(let k=from;k<lines.length;k++){const l=lines[k];box.appendChild(mk('div',l[1]+(k>=logFrom&&logFrom>0?' fresh':''),l[0]))}el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}
+  else{const box=mk('div','sl');for(const k of Object.keys(SP)){const s=SP[k],own=S&&S.w[0].book.includes(k),his=S&&S.w[1]&&S.w[1].book.includes(k);box.appendChild(mk('div',own?'gold':'',`${s.n} (${s.c} mana)${own?' \u2013 yours':''}${his?' \u2013 the rival has it':''}: ${s.t}`))}el.appendChild(box)}}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S)}
+  $('top').textContent='';$('top').appendChild(mk('span','tt','EMBERHENGE'));tableau();drawPad();drawHint();drawSheet();drawLog();fit()}
+$('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(k==='Escape'){if(sheet){sheet='';refresh()}else if(S&&S.sel){S.sel='';refresh()}return}const b=pads.find(p=>p.keys.includes(k));if(b&&!sheet){e.preventDefault();wake();b.f()}});
+{let rz=0;const again=()=>{clearTimeout(rz);rz=setTimeout(fit,120)};addEventListener('resize',again);if(window.visualViewport)visualViewport.addEventListener('resize',again)}
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.length;const v=localStorage.getItem('emberhenge.vol');if(v!==null)vol=clamp(+v||0,0,2);const rk=localStorage.getItem('emberhenge.rank');if(rk!==null)rank=clamp(+rk||0,0,2)}catch(e){}
+setTone();setSnd();show([['EMBERHENGE','big'],['A duel of wizards']]);refresh();
+function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
+loop();
+
+/* full screen, where the browser has it (not on iPhone) */
+{const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
+  const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
+  fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
+  document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+</script>
+</body>
+</html>
