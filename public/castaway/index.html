@@ -454,13 +454,16 @@ function setLook(v){look=v;try{localStorage.setItem('castaway.look',v)}catch(e){
 $('look').onclick=()=>{$('look').blur();setLook(PIX()?'lines':'pixel')};
 /* the title screen is the camp at dusk with everything built, as on the home page */
 const COVER={title:true,at:'camp',wx:'clear',fire:4,b:{shelter:3,raft:5,rack:0,still:0,beacon:0},has:{},pose:'stand',haul:[],tom:-1};
-function drawPx(){const now=performance.now();if(cv.width&&now-pxLast<80)return;pxLast=now;const w=ART.W,h=ART.H,k=clamp(Math.ceil(Math.min(VW_/w,VH_/h)*DPR),1,5);
+/* the picture follows the game: the figure walks, the rest fades in. With reduced motion it is simply redrawn */
+let stage=null;const roomy=()=>{if(!S)return()=>1;const pos=spots();return(a,b)=>{const d=pos[b][0]-pos[a][0];return Math.abs(d)>6?Math.sign(d):S.par[b]===a||b!=='camp'&&S.par[S.par[b]]===a?1:-1}};
+function drawPx(){const now=performance.now();if(cv.width&&now-pxLast<(stage&&stage.busy?30:80))return;pxLast=now;const w=ART.W,h=ART.H,k=clamp(Math.ceil(Math.min(VW_/w,VH_/h)*DPR),1,5);
   if(cv.width!==w*k||cv.height!==h*k){cv.width=w*k;cv.height=h*k}
-  enlarge(ctx,ART.paint(S||COVER,STILL?0:now/1000+1),w,h,k);if(!S)return;
+  if(!STILL&&!stage)stage=new ART.Stage();
+  enlarge(ctx,STILL?ART.paint(S||COVER,0):stage.frame(S||COVER,now/1000+1,S||COVER,roomy()),w,h,k);const V=STILL?S:stage.v;if(!S||V.title)return;
   ctx.setTransform(k,0,0,k,0,0);ctx.textBaseline='alphabetic';
   const tag=(t,x,y,c,right)=>{ctx.font='8px "Press Start 2P","Courier New",monospace';ctx.textAlign='left';const n=ctx.measureText(t).width;if(right)x-=n;ctx.fillStyle='#0d0b1a';ctx.fillRect(x-4,y-11,n+7,14);ctx.fillStyle=c;ctx.fillText(t,x,y)};
-  tag(PLACES[S.at].n,10,21,C.gold);
-  if(S.at==='camp'){const sh=S.b.shelter,rf=S.b.raft;if(sh>0&&sh<3)tag(`SHELTER ${sh}/3`,102,151,'#fff4d6');if(rf>0&&rf<5)tag(`RAFT ${rf}/5`,312,169,'#fff4d6',true)}}
+  tag(PLACES[V.at].n,10,21,C.gold);
+  if(V.at==='camp'){const sh=V.b.shelter,rf=V.b.raft;if(sh>0&&sh<3)tag(`SHELTER ${sh}/3`,102,151,'#fff4d6');if(rf>0&&rf<5)tag(`RAFT ${rf}/5`,312,169,'#fff4d6',true)}}
 /* every square of the picture becomes k by k dots, so that all are the same size */
 function enlarge(g,d,w,h,k){const im=g.createImageData(w*k,h*k),to=new Uint32Array(im.data.buffer),W=w*k;for(let y=0;y<h;y++){const o=y*k*W;for(let x=0;x<w;x++)to.fill(d[y*w+x],o+x*k,o+x*k+k);for(let r=1;r<k;r++)to.copyWithin(o+r*W,o,o+W)}g.putImageData(im,0,0)}
 function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let w,h;

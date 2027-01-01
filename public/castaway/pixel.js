@@ -4,6 +4,7 @@
    Places are 320 by 230 and use the same coordinates as the line drawings in index.html.
    CastawayArt.paint(s, t)  s: the game's state, t: seconds (0 keeps everything still). Returns the picture, one Uint32 a pixel.
    CastawayArt.map(s, pos, dist, t)  the island from above, 320 by 240.
+   CastawayArt.Stage  turns a run of states into moving pictures: the figure walks, the rest fades in.
    CastawayArt.clip(t)  a recorded game for the home page, t seconds in.
    Anything that never moves is painted once and kept (see base). */
 const CastawayArt=(()=>{
@@ -108,7 +109,7 @@ function sand(p,x0,y0,w,h,top,o={}){p.each(x0,y0,w,h,(x,y)=>{const e=top(x);if(y
    x,y are the hips; feet are 10 below, the top of the head 24 above. Every action has two poses; standing is still. */
 const MAN={h:'#4a2a30',H:'#7c4a3c',S:'#ffd0a0',s:'#e8a474',d:'#b06a54',e:'#2a1428',b:'#6a3c34',m:'#8c4a40'};
 const HEAD=['..hhhhh..','.hhhHHHh.','hhhhHHHHh','hhhsSSSSh','hhdsSeSe.','.hdsSSSSs','.bbsssss.','.bbbbmbb.','..bbbbb..'];
-function man(p,x,y,pose,t,flip,lit){
+function man(p,x,y,pose,t,flip,go,wade){
   const q=new Pic(70,70),f=t?Math.floor(t*(pose==='rest'?.6:1.7))%2:0,X=35,Y=42;
   const limb=(x0,y0,x1,y1,c,w=3)=>{q.line(X+x0,Y+y0,X+x1,Y+y1,c[1],w);q.line(X+x0+1,Y+y0,X+x1+1,Y+y1,c[0])},SK=['#ffd0a0','#e8a474'],FAR=['#d08c68','#a86450'],BL=['#5a86c8','#3a5c9c'],BF=['#3a5c9c','#26386c'];
   const head=(a,b,r)=>q.spr(X+a-4,Y+b,r||HEAD,MAN);
@@ -128,12 +129,18 @@ function man(p,x,y,pose,t,flip,lit){
   else if(pose==='forage'){legs(-1,1);shirt(0,-15);head(0,-24);if(f){limb(4,-12,11,-16,SK);limb(11,-16,14,-23,SK);q.ell(X+15,Y-25,2.6,2.6,'#85502c');q.p(X+16,Y-27,'#f0c080')}else{limb(4,-12,10,-8,SK);q.ell(X+11,Y-5,2.6,2.6,'#85502c');q.p(X+12,Y-7,'#f0c080')}limb(-4,-12,-7,-5,FAR);q.rect(X-12,Y-4,9,6,'#bb7c40');q.rect(X-12,Y-4,9,2,'#e6b06a');for(let i=0;i<4;i++)q.p(X-11+i*2,Y-1,'#85502c')}
   else if(pose==='wave'){limb(-4,-12,-7,-3,FAR);legs();shirt(0,-15);head(0,-24);limb(4,-12,9,-17,SK);limb(9,-17,f?12:8,-25,SK);q.rect(X+(f?11:7),Y-28,4,3,'#ffd0a0')}
   else if(pose==='look'){limb(-4,-12,-6,-3,FAR);legs();shirt(0,-15);head(0,-24);limb(4,-12,10,-14,SK);limb(10,-14,6,-20,SK)}
+  else if(pose==='walk'){/* go: {ph: steps taken so far, step: length of a step, run}. A foot on the ground moves back exactly as fast as the body moves on, so it stays put */
+    const on=go.run?.3:.5,foot=u=>{u-=Math.floor(u);const r=go.step*2*on;if(u<on)return[r/2-r*u/on,0];const k=(u-on)/(1-on);return[-r/2+r*(k*k*(3-2*k)),-sin(k*PI)*(go.run?6:3.4)]};
+    const u=go.ph/2,A=foot(u),B=foot(u+.5),up=go.run?Math.round(Math.abs(cos(u*2*PI))*2)-1:-Math.round(Math.abs(Math.abs(A[0]-B[0])-go.step)<go.step*.5?0:1),ln=go.run?2:0;
+    const leg=(hx,f,top,low,sh)=>{const x1=f[0],y1=9+f[1],y0=-3-up,d=Math.min(12.9,Math.hypot(x1-hx,y1-y0)),b=Math.sqrt(Math.max(0,6.5*6.5-d*d/4)),mx=(hx+x1)/2,my=(y0+y1)/2,nx=(y1-y0)/(d||1),ny=-(x1-hx)/(d||1),kx=mx+nx*b,ky=my+ny*b;limb(hx,y0,kx,ky,top,4);limb(kx,ky,x1,y1,low);q.rect(X+Math.round(x1)-1,Y+Math.round(y1)+1,5,1,sh)};
+    const sw=sin(u*2*PI+PI/2)*(go.run?1:.8),arm=(k,c,sx)=>{const ex=sx+k*4,ey=-7-up;if(go.run){limb(sx+ln,-12-up,ex-1+ln,ey,c);limb(ex-1+ln,ey,ex+5+ln,ey-3-k*2,c)}else{limb(sx,-12-up,ex,ey,c);limb(ex,ey,ex+k*2+1,-3-up-Math.max(0,k)*1.5,c)}};
+    arm(sw,FAR,-1);leg(-1,B,BF,FAR,'#8c4a40');leg(1,A,BL,SK,'#b06a54');shirt(0,-15-up,ln);head(ln,-24-up);arm(-sw,SK,2)}
   else if(pose==='sit'){q.rect(X-5,Y+4,12,4,'#3a5c9c');q.rect(X-5,Y+4,12,2,'#5a86c8');limb(7,5,9,9,SK);shirt(-1,-8);head(0,-17);limb(3,-5,7,3,SK)}
   else{limb(-4,-12,-6,-3,FAR);legs();shirt(0,-15);head(0,-24);limb(4,-12,6,-3,SK)}
   /* shadow, dark edge, figure */
-  if(pose!=='rest')p.ell(x+(flip?-1:1),y+11,9,2,(a,b,u,v)=>u*u+v*v<.45||((a+b)&1)?'#5a3440':null);
+  if(pose!=='rest'&&!wade)p.ell(x+(flip?-1:1),y+11,9,2,(a,b,u,v)=>u*u+v*v<.45||((a+b)&1)?'#5a3440':null);
   const e=col(INK),d=q.d,at=(i,j)=>i>=0&&j>=0&&i<70&&j<70&&d[j*70+i];
-  for(let j=0;j<70;j++)for(let i=0;i<70;i++){const k=d[j*70+i],px=Math.round(x+(flip?X-i:i-X)),py=Math.round(y+j-Y);if(px<0||py<0||px>=p.w||py>=p.h)continue;if(k)p.d[py*p.w+px]=k;else if(at(i-1,j)||at(i+1,j)||at(i,j-1)||at(i,j+1))p.d[py*p.w+px]=e}}
+  const end=wade?Y+5:70;for(let j=0;j<end;j++)for(let i=0;i<70;i++){const k=d[j*70+i],px=Math.round(x+(flip?X-i:i-X)),py=Math.round(y+j-Y);if(px<0||py<0||px>=p.w||py>=p.h)continue;if(k)p.d[py*p.w+px]=k;else if(at(i-1,j)||at(i+1,j)||at(i,j-1)||at(i,j+1))p.d[py*p.w+px]=e}}
 
 /* ---------- fire ---------- */
 const sticks=(p,x,y)=>{for(const[a,b]of[[-11,2],[-7,4],[0,5],[7,4],[11,2],[-9,-1],[9,-1]])p.ell(x+a,y+b,2.6,1.9,(i,j,u,v)=>v<-.1?STONE[4]:STONE[2]);p.line(x-8,y+2,x+6,y-4,BARK[1],3);p.line(x-8,y+1,x+6,y-5,BARK[3]);p.line(x+8,y+2,x-6,y-4,BARK[1],3);p.line(x+8,y+1,x-6,y-5,BARK[2])};
@@ -178,11 +185,13 @@ camp:{key:s=>[s.b.shelter,s.b.raft>4?4:s.b.raft,s.b.rack,s.b.still,s.has.tarp?1:
     if(s.over!=='raft')raft(p,Math.min(4,s.b.raft),0);shelter(p,s.b.shelter,s.has.tarp);if(s.b.rack)rack(p);if(s.b.still)still(p,-128,-4);shade(p,218,216,15,3);sticks(p,218,213)},
   live(p,s,t,hour,sun){/* foam along the shore */const k=sin(t*.8)*2;daylight(s.wx,hour);for(let x=0;x<W;x++){const e=shoreC(x)+k+sin(x/11+t*.7)*1.3;p.p(x,e,'#ffffff');p.p(x,e+1,'#ffffff');if((x+Math.floor(e))&1)p.p(x,e-1,'#d4f0ec');if(x%3)p.p(x,e-5+sin(x/7-t)*1.2,'#b8e8e4')}
     if(s.over==='raft')afloat(p,150+(t*2)%60,118,t);
+    /* whoever stands further up the beach goes behind the trees, the shelter and the raft */
+    const a=ACTOR,far=!a.gone&&a.y<190,up=s.over!=='raft';if(far)who(p,s,t,hour);
     daylight(s.wx,hour);palm(p,46,208,s.title?112:88,s.title?20:14,1,t,1,s.title?36:30);palm(p,15,220,s.title?88:70,-7,2.4,t,1,s.title?33:28);
-    if(s.b.raft>=5&&s.over!=='raft')raft(p,5,t);
-    if(s.fire>0){const f=s.fire;smoke(p,218,206-f*4,f,t,s.wx==='storm'?-34:22);if(s.over!=='raft')who(p,s,t,hour);flames(p,218,212,f,t);const r=24+f*11,g=(hour===2?.62:s.wx==='storm'||s.wx==='rain'?.45:hour?.28:.14);p.glow(218-r,206-r*.7,218+r,206+r*.6,(x,y)=>{const u=(x-218)/r,v=(y-207)/(r*.62);return(1-Math.sqrt(u*u+v*v))*g*1.5*(y>150?1:0)})}
-    else if(s.over!=='raft')who(p,s,t,hour)},
-  spot:{stand:[190,204],wood:[204,158],fish:[254,124,1],water:[72,176],fire:[196,207],rest:[147,210],build:[236,204]}},
+    if(far&&Math.abs(a.x-148)<48)shelter(p,s.b.shelter,s.has.tarp);
+    if(up&&(s.b.raft>=5||far&&a.x>230))raft(p,s.b.raft,t);
+    if(s.fire>0){const f=s.fire;smoke(p,218,206-f*4,f,t,s.wx==='storm'?-34:22);if(!far)who(p,s,t,hour);flames(p,218,212,f,t);const r=24+f*11,g=(hour===2?.62:s.wx==='storm'||s.wx==='rain'?.45:hour?.28:.14);p.glow(218-r,206-r*.7,218+r,206+r*.6,(x,y)=>{const u=(x-218)/r,v=(y-207)/(r*.62);return(1-Math.sqrt(u*u+v*v))*g*1.5*(y>150?1:0)})}
+    else{if(far&&a.x>200&&a.x<236&&a.y>176)sticks(p,218,213);if(!far)who(p,s,t,hour)}}},
 
 palms:{key:()=>'',hz:74,sun:[60,34],
   base(p,s,hour){const top=x=>x<160?100-sin(x/160*PI/2)*12:88+(x-160)/160*16;
@@ -193,7 +202,7 @@ palms:{key:()=>'',hz:74,sun:[60,34],
     for(let i=0;i<46;i++){const x=rnd(i,1)*W,y=112+rnd(i,2)*112;if(y>top(x)+8)grass(p,x,y,5+y/40,[GREEN[1],GREEN[3],GREEN[4]],i)}
     for(const[x,y]of[[40,197],[96,215],[150,191],[212,217],[268,199],[304,222]])shade(p,x-7,y+1,18,3);
     for(const[x,y]of[[70,216],[128,208],[182,222],[240,212],[22,222]]){p.ell(x,y+4,6,1.5,'#9a6a50');p.ell(x,y,5,4,(a,b,u,v)=>ramp(['#54301f','#85502c','#bb7c40','#e6b06a'],1.5-v*1.3+u*.8,a,b));p.p(x+1,y-2,'#f8dca0');p.p(x-2,y,'#3a2018');p.p(x-2,y+2,'#3a2018')}},
-  live(p,s,t,hour){daylight(s.wx,hour);palm(p,150,190,92,-8,3,t,1,26);palm(p,40,196,104,10,1,t,1,29);palm(p,268,198,108,8,5,t,1,29);who(p,s,t,hour,[178,208]);daylight(s.wx,hour);palm(p,96,214,136,-10,2,t,1,34);palm(p,212,216,142,12,4,t,1,34);palm(p,308,222,84,4,6,t,1,30)}},
+  live(p,s,t,hour){daylight(s.wx,hour);palm(p,150,190,92,-8,3,t,1,26);palm(p,40,196,104,10,1,t,1,29);palm(p,268,198,108,8,5,t,1,29);who(p,s,t,hour);daylight(s.wx,hour);palm(p,96,214,136,-10,2,t,1,34);palm(p,212,216,142,12,4,t,1,34);palm(p,308,222,84,4,6,t,1,30)}},
 
 jungle:{key:()=>'',hz:0,
   base(p,s,hour){daylight(s.wx,hour);
@@ -212,7 +221,7 @@ jungle:{key:()=>'',hz:0,
     for(const[x,y]of[[136,189],[142,187],[170,184]]){p.rect(x-1,y-4,2,4,'#f4e4d0');p.ell(x,y-5,3,1.8,'#f08058');p.p(x+1,y-6,'#ffd0a8')}},
   live(p,s,t,hour){daylight(s.wx,hour);
     for(const[x,y,l]of[[30,40,104],[112,20,128],[184,40,92],[282,30,118],[70,60,80]])for(let i=0;i<l;i++){const k=i/l,a=x+sin(k*5+x)*5*k+sin(t*.7+x)*3*k*k;p.rect(a,y+i,2,1,i%7<1?GREEN[4]:GREEN[2]);if(i%14===6)leaf(p,a+1,y+i,.7,8,2.2,[GREEN[1],GREEN[3],GREEN[4]]);if(i%14===13)leaf(p,a,y+i,2.4,8,2.2,[GREEN[1],GREEN[2],GREEN[3]])}
-    who(p,s,t,hour,[222,206]);daylight(s.wx,hour);
+    who(p,s,t,hour);daylight(s.wx,hour);
     /* the roof of leaves, and ferns in front */
     for(let r=0;r<3;r++)for(let i=0;i<15;i++){const x=i*23+r*9-8+rnd(i,r)*8,a=PI*.5+(rnd(i,r,3)-.5)*1.9+sin(t*.6+i+r)*.03,y=-10+r*3;leaf(p,x,y,a,30-r*5+rnd(i,r,4)*16+(i%5===0?8:0),5.4-r*.7,[DEEP[r],DEEP[r+1],DEEP[r+2]])}
     for(const[x,y,r]of[[8,236,40],[58,240,30],[100,238,24],[150,240,26],[268,238,28],[314,238,42]])bush(p,x,y,r,GREEN,x,t)}},
@@ -236,7 +245,9 @@ stream:{key:()=>'',hz:70,sun:[268,26],
     const wet=(x,y)=>{const u=(x-160)/79,v=(y-178)/25;return u*u+v*v<1?1:(y>190&&Math.abs(x-(150-(y-190)*.5+sin(y/9)*5))<27+(y-190)*.3)?2:0};
     p.each(70,152,176,78,(x,y)=>{const q=wet(x,y);if(!q)return;const d=Math.hypot((x-160),(y-162)*2.7),r=sin(d/5-t*3)*clamp(1-d/95),w=sin(x/7+y*1.9+t*1.2+sin(y*.7)*2);return ramp(WA,q===2&&y>204?1.1+w*.6+(sin(x/3+y*.8-t*5)>.86?1.6:0):1.1+r*1.1+(w>.8?.9:0)+clamp(1-d/34)*3.2,x,y)});
     for(let i=0;i<30;i++){const q=(t*.7+rnd(i,2))%1,a=(rnd(i,3)-.5)*66;p.ell(160+a*(1+q*.3),163-q*13*(1-Math.abs(a)/60),2.2*(1-q)+.6,1.4*(1-q)+.5,q<.6?'#ffffff':'#d4f4f4')}
-    who(p,s,t,hour,[256,194,1])}},
+    const a=ACTOR,wade=(x,y)=>wet(x,y+7)||wet(x,y+9);who(p,s,t,hour,wade(a.x,a.y));
+    if(!a.gone&&wade(a.x,a.y)){daylight(s.wx,hour);for(let i=-11;i<=11;i++)if(sin(i*1.3+t*9)>-.4)p.p(a.x+i,a.y+5+Math.abs(i)*.12,Math.abs(i)<8?'#ffffff':'#b4ecf0')}
+    daylight(s.wx,hour);if(a.x>240)bush(p,292,222,34,GREEN,292);if(a.x<70)bush(p,22,228,36,GREEN,22)}},
 
 rocks:{key:s=>s.haul.length,hz:84,sun:[56,32],
   base(p,s,hour){},
@@ -251,7 +262,7 @@ rocks:{key:s=>s.haul.length,hz:84,sun:[56,32],
     for(const[x,y,k]of[[108,209,0],[250,201,2],[62,165,4]]){const a=x+sin(t*.5+k)*9,g=cos(t*.5+k)<0?-1:1;p.rect(a-2,y,5,2,'#f8a050');p.p(a-3*g,y-1,'#f8a050');p.p(a-3*g,y+2,'#f8a050');p.p(a+2*g,y,INK)}
     /* waves washing over the front of the shelf */
     for(let x=0;x<W;x++){const e=shelfTop(x)+2,k=sin(x/21-t*.9)*2+sin(x/6+t)*.8;p.p(x,e+k-2,'#ffffff');if(x&1)p.p(x,e+k-3,'#d4f0ec');p.p(x,e+k-1,'#e8f8f4')}
-    who(p,s,t,hour,[196,188])}},
+    who(p,s,t,hour)}},
 
 hill:{key:s=>[s.b.beacon].join(),hz:112,sun:[250,36],
   base(p,s,hour){/* far below: surf, beach, treetops */
@@ -267,25 +278,45 @@ hill:{key:s=>[s.b.beacon].join(),hz:112,sun:[250,36],
     if(s.b.beacon){shade(p,202,208,30,4);for(let k=0;k<5;k++){const w=46-k*5;for(let i=0;i<(k&1?3:1);i++)if(k&1)p.ell(190+i*11,203-k*7,4,3.6,(a,b,u,v)=>u*u+v*v>.55?BARK[1]:BARK[4]);else{p.rect(200-w/2,200-k*7,w,6,BARK[2]);p.rect(200-w/2,200-k*7,w,2,BARK[3]);p.rect(200-w/2,205-k*7,w,1,BARK[0])}}for(let i=0;i<9;i++)leaf(p,200+(i-4)*4.4,176+Math.abs(i-4)*2,-PI/2+(i-4)*.33,15,3,[GREEN[1],GREEN[3],GREEN[4]])}},
   live(p,s,t,hour){daylight(s.wx,hour);/* the pennant */const w=s.wx==='storm'?2:1;for(let i=0;i<22;i++){const y=152+sin(i/3.4-t*2.4*w)*1.6*(i/22),h=10*(1-i/23);for(let j=0;j<h;j++)p.p(122+i,y+j+i*.22,j<2?'#ffffff':j>h-2?'#c8b4b8':'#f4e8e0')}
     if(s.b.beacon&&s.fire>0){smoke(p,200,158,2,t,22);flames(p,200,170,2,t)}
-    who(p,s,t,hour,[158,202])}},
+    who(p,s,t,hour)}},
 
 cave:{key:()=>'',hz:132,sun:[190,86],
   live(p,s,t,hour){const M=keep('mouth',q=>{q.each(0,0,W,H,(x,y)=>mouth(x,y)?'#ffffff':null)}),wall=keep(`cave${s.wx}${hour}`,q=>cave(q,s,hour));
     /* outside: the far trees, then rain, then the rock in front of it all */
     daylight(s.wx,hour);p.each(50,142,220,88,(x,y)=>{const e=150+sin(x/30)*3;if(y<e)return;if(y<e+2)return'#ffffff';return ramp(SAND,2.6-(y-e)*.02+(noise(x/9,y/3,2)-.5)*1.4,x,y)});
-    palm(p,98,178,54,8,2,t,1,24);palm(p,236,182,62,-10,4,t,1,25);bush(p,78,196,26,GREEN,3,t);bush(p,252,200,28,GREEN,5,t);
+    const a=ACTOR,out=a.y<198;if(out)who(p,s,t,hour);daylight(s.wx,hour);palm(p,98,178,54,8,2,t,1,24);palm(p,236,182,62,-10,4,t,1,25);bush(p,78,196,26,GREEN,3,t);bush(p,252,200,28,GREEN,5,t);
     rain(p,s,t,(x,y)=>M.d[Math.round(y)*W+Math.round(x)]);
     p.put(wall);
     /* bats: two asleep, one that shifts about */
     plain();for(const[x,y]of[[108,36],[226,40]]){p.poly([[x-4,y],[x+5,y],[x+4,y+7],[x+1,y+11],[x-2,y+7]],'#6a4a68');p.rect(x,y,1,9,'#4a3450');p.rect(x-1,y+9,3,2,'#8c6488')}
     {const x=40+sin(t*.5)*16,y=64+cos(t*.8)*6,f=t&&Math.floor(t*4)%2?-3:2;p.rect(x-1,y-1,3,4,'#6a4a68');p.line(x-1,y,x-7,y+f,'#6a4a68',2);p.line(x+1,y,x+7,y+f,'#6a4a68',2)}
-    grade('inside',[.82,.78,.9],.1);const r=s.pose==='rest';man(p,r?46:160,r?204:206,r?'rest':posed(s.pose),t);plain()}}
+if(!out&&!a.gone){grade('inside',[.82,.78,.9],.1);man(p,a.x,a.y,a.pose,t,a.flip,a.go)}plain()}}
 };
-const posed=q=>['wood','fish','water','fire','rest','build','forage'].includes(q)?q:'stand';
-/* the castaway, where this place and this action put them */
-function who(p,s,t,hour,at){daylight(s.wx,hour);GR=GRADES[s.wx+hour];const q=s.title?'wave':posed(s.pose),sp=at||(s.title?[188,203]:PLACE.camp.spot[q]||PLACE.camp.spot.stand);
+/* ---------- where things are done, and the ways between ----------
+   Spots are where the hips go. An action without a spot of its own is done at 'stand'. L and R lead off the picture.
+   ways: pairs of spots with clear ground between them. left: spots where the figure looks left. */
+const ROAM={
+  camp:{at:{stand:[190,204],fire:[196,207],build:[236,204],behind:[217,177],mid:[198,168],wood:[204,158],fish:[254,124],top:[150,148],water:[113,178],rest:[147,210],L:[-18,160],R:[338,166]},left:['fish','water'],
+    ways:'stand-fire stand-behind fire-behind behind-build stand-mid fire-mid mid-wood wood-fish mid-fish mid-top top-water top-L mid-R wood-R fish-R stand-rest fire-rest'},
+  palms:{at:{L:[-18,209],wood:[124,209],stand:[178,208],forage:[246,208],R:[338,209]},left:['wood'],ways:'L-wood wood-stand stand-forage forage-R'},
+  jungle:{at:{L:[-18,209],water:[92,209],wood:[168,210],stand:[222,206],forage:[262,207],R:[338,208]},left:['water'],ways:'L-water water-wood wood-stand stand-forage forage-R'},
+  stream:{at:{L:[-18,208],ford:[92,212],bank:[206,213],water:[256,194],stand:[276,199],R:[338,203]},left:['water','stand'],ways:'L-ford ford-bank bank-water bank-stand water-stand stand-R'},
+  rocks:{at:{L:[-18,176],west:[146,177],stand:[170,187],fish:[196,188],east:[208,174],R:[338,174]},left:[],ways:'L-west west-stand stand-fish stand-east fish-east east-R'},
+  hill:{at:{L:[-18,230],low:[72,216],stand:[150,202],build:[168,204],front:[196,211],east:[250,215],R:[338,232]},left:[],ways:'L-low low-stand stand-build build-front front-east east-R'},
+  cave:{at:{L:[40,176],R:[292,176],door:[165,188],stand:[160,206],rest:[46,204]},left:[],ways:'L-door R-door door-stand stand-rest'}};
+const DOES=['wood','fish','water','fire','rest','build','forage'],spotOf=s=>s.over==='raft'?'build':s.over==='ship'?'stand':DOES.includes(s.pose)&&ROAM[s.at].at[s.pose]?s.pose:'stand';
+const poseOf=s=>s.title||s.over==='ship'?'wave':DOES.includes(s.pose)?s.pose:'stand';
+/* the figure as it is once every move is over */
+const placed=s=>{const M=ROAM[s.at]||ROAM.camp,k=spotOf(s),q=s.title?[188,203]:M.at[k];return{x:q[0],y:q[1],flip:M.left.includes(k),pose:poseOf(s),near:[k],gone:s.over==='raft'}};
+/* the shortest way from where the figure is (near: the one or two spots it is at or between) to another spot */
+function route(at,a,to){const M=ROAM[at],w=M.ways.split(' ').map(x=>x.split('-')),D={},from={},open=new Set(Object.keys(M.at)),len=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  for(const k of open)D[k]=a.near.includes(k)?len([a.x,a.y],M.at[k]):1e9;
+  while(open.size){let b=null;for(const k of open)if(b===null||D[k]<D[b])b=k;open.delete(b);if(b===to)break;for(const[p,q]of w){const o=p===b?q:q===b?p:null;if(o&&D[b]+len(M.at[b],M.at[o])<D[o]){D[o]=D[b]+len(M.at[b],M.at[o]);from[o]=b}}}
+  const ks=[to];while(from[ks[0]])ks.unshift(from[ks[0]]);return{keys:ks,pts:[[a.x,a.y]].concat(ks.map(k=>M.at[k]))}}
+let ACTOR={x:0,y:0,gone:true};
+function who(p,s,t,hour,wade){const a=ACTOR;if(a.gone)return;daylight(s.wx,hour);GR=GRADES[s.wx+hour];
   /* kept a little brighter than the ground, so the figure is easy to find in any weather */
-  grade('man'+s.wx+hour,GR.m.map(v=>Math.min(1.05,v*.5+.5)),GR.grey*.4);man(p,sp[0],sp[1],s.at==='hill'&&q==='stand'?'look':q,t,sp[2]);daylight(s.wx,hour)}
+  grade('man'+s.wx+hour,GR.m.map(v=>Math.min(1.05,v*.5+.5)),GR.grey*.4);man(p,a.x,a.y,s.at==='hill'&&a.pose==='stand'?'look':a.pose,t,a.flip,a.go,wade);daylight(s.wx,hour)}
 
 /* the tide rocks */
 const shelfTop=x=>132+sin(x/23)*6+sin(x/9+1)*3-noise(x/14,2,3)*8,POOLS=[[64,166,25,7],[158,158,28,7],[262,164,24,7],[110,210,36,10],[246,201,36,10]];
@@ -322,7 +353,9 @@ function cave(p,s,hour){daylight.apply(null,LAST);const g=GR.m;grade('cave'+s.wx
 /* ---------- putting a picture together ---------- */
 const KEPT=new Map();let LAST=['clear',0];
 function keep(key,f){let s=KEPT.get(key);if(s){KEPT.delete(key);KEPT.set(key,s);return s}s=new Pic();const g=GR;f(s);GR=g;KEPT.set(key,s);if(KEPT.size>24)KEPT.delete(KEPT.keys().next().value);return s}
-function paint(s,t=0){
+/* actor: where the figure is just now; left out, it is where the state puts it */
+function paint(s,t=0,actor){
+  ACTOR=actor||placed(s);
   const P=PLACE[s.at]||PLACE.camp,hour=hourOf(s),wx=s.wx||'clear',out=new Pic();LAST=[wx,hour];let sun=null;
   if(P.hz){const z=keep(`sky${s.at}${wx}${hour}${s.title?1:0}`,q=>{q.sun=sky(q,s,P.hz,P.sun[0],P.sun[1],hour)});out.d.set(z.d);sun=z.sun;moods(out,s,t,P.hz,hour,sun);
     const y1={camp:140,palms:112,stream:0,rocks:150,hill:158,cave:158}[s.at]||140;if(s.at!=='stream')sea(out,s,t,P.hz,y1,hour,sun);
@@ -330,6 +363,63 @@ function paint(s,t=0){
     if(s.at==='camp'||s.at==='hill'){const h=s.at==='hill';if(s.title)ship(out,106+(t*1.5)%70,P.hz+2,.95,hour);else if(s.over==='ship')ship(out,150,P.hz+14,1.7,hour);else if(s.ship)ship(out,h?64+(t*2)%190:70+(t*2.4)%110,P.hz+(h?2:1),h?1.15:.9,hour);else if(h&&s.tom===1)ship(out,30,P.hz+1,.5,hour)}}
   if(P.base){daylight(wx,hour);out.put(keep(`${s.at}|${wx}|${hour}|${P.key(s)}`,q=>{daylight(wx,hour);P.base(q,s,hour)}))}
   P.live(out,s,t,hour,sun);if(s.at!=='cave')rain(out,s,t);plain();return out.d}
+
+/* ---------- moving from one state to the next ----------
+   The game changes at once; the picture catches up. A stage is given the state of the game every frame, notices what has changed, and
+   walks the figure there and fades in the rest. A new change while it is still busy is taken up from where the figure is.
+   frame(s, t, id, dir)  id: changes when another game is loaded; dir(from, to): 1 if that place lies to the right, -1 to the left. */
+const mixed=(a,b,k)=>{const n=Math.round(k*256),m=256-n,o=new Uint32Array(a.length);for(let i=0;i<a.length;i++){const x=a[i],y=b[i];o[i]=x===y?x:(255<<24|((x>>>16&255)*m+(y>>>16&255)*n>>8)<<16|((x>>>8&255)*m+(y>>>8&255)*n>>8)<<8|((x&255)*m+(y&255)*n>>8))>>>0}return o};
+const dusky=(d,k)=>{const r=Math.round(256*k),g=Math.round(256*Math.min(1,k*1.06)),b=Math.round(256*Math.min(1,k*1.5));for(let i=0;i<d.length;i++){const x=d[i];d[i]=(255<<24|((x>>>16&255)*b>>8)<<16|((x>>>8&255)*g>>8)<<8|(x&255)*r>>8)>>>0}return d};
+const ease=k=>{k=clamp(k);return k*k*(3-2*k)};
+const look=s=>({at:s.at,wx:s.wx||'clear',acts:[5,2,0][hourOf(s)],fire:s.fire,ship:s.ship?1:0,tom:s.tom===1?1:0,b:Object.assign({},s.b),has:{tarp:s.has.tarp?1:0},haul:(s.haul||[]).slice(),over:s.over||null,pose:s.pose,title:!!s.title});
+/* a night: down, dark, and up again into the morning, in seconds */
+const DOWN=.6,DARK=.35,UP=.7;
+class Stage{
+  constructor(){this.now=-9}
+  /* no way there: simply be at s */
+  set(s,id){this.id=id;this.key=JSON.stringify(look(s))+s.day;this.day=s.day;this.v=this.n=look(s);this.a=placed(this.v);this.todo=[];this.fade=this.night=this.dusk=null;this.out=false}
+  get busy(){return!!(this.todo.length||this.fade||this.night)}
+  frame(s,t,id,dir){
+    if(t<this.now||t-this.now>.7||this.id===undefined)this.set(s,id);
+    const dt=t-this.now;this.now=t;const key=JSON.stringify(look(s))+s.day;
+    if(key!==this.key||id!==this.id)this.change(s,t,id,dir);
+    this.run(t,Math.min(dt,.1));
+    let d;const f=this.fade;
+    if(f){const k=(t-f.t0)/f.d;if(k>=1)this.fade=null;else d=mixed(paint(f.from,t,f.a||this.a),paint(this.v,t,this.a),ease(k))}
+    if(!d)d=paint(this.v,t,this.a);
+    if(this.night){const p=t-this.night,k=p<DOWN?1-.8*ease(p/DOWN):p<DOWN+DARK?.2:.2+.8*ease((p-DOWN-DARK)/UP);if(p>=DOWN+DARK+UP)this.night=null;else dusky(d,k)}
+    return d}
+  show(v,t,d,a){this.fade={from:this.v,t0:t,d,a};this.v=v}
+  change(s,t,id,dir){const n=look(s),was=this.n,same=id===this.id,slept=s.day!==this.day;this.key=JSON.stringify(n)+s.day;this.n=n;this.id=id;this.day=s.day;
+    if(!same||n.title!==was.title){const a=Object.assign({},this.a);this.todo=[];this.night=this.dusk=null;this.out=false;this.show(n,t,.45,a);this.a=placed(n);return}
+    if(n.at!==was.at){const side=(dir?dir(was.at,n.at):1)>0?1:-1;if(this.night)this.wake(t);
+      const leave=this.out||this.v.at!==was.at?[]:this.walk(side>0?'R':'L',true);
+      this.out=true;this.todo=leave.concat({f:T=>{const a=Object.assign({},this.a);this.out=false;this.show(n,T,.28,a);const k=side>0?'L':'R',q=ROAM[n.at].at[k];this.a={x:q[0],y:q[1],flip:side<0,pose:'stand',near:[k]};this.todo=this.walk(spotOf(this.n),true).concat(this.act(this.n))}});return}
+    if(slept){/* the figure lies down in the dark and is up again in the morning */
+      if(this.night&&t-this.night<DOWN)return;
+      this.night=this.night?t-DOWN*(1-clamp((t-this.night-DOWN-DARK)/UP)):t;
+      this.dusk=()=>{this.v=this.n;this.fade=null;this.out=false;this.bed();this.todo=[{d:DARK+.3},{pose:'sit',d:.35}].concat({f:()=>{this.todo=this.walk(spotOf(this.n)).concat(this.act(this.n))}})};return}
+    if(this.night)this.wake(t);
+    if(this.out){this.todo=this.todo.slice(-1);return}   /* still leaving the last place: skip to the arrival, and take up the new action there */
+    this.todo=this.walk(spotOf(n),n.at!==this.v.at).concat(this.act(n))}
+  /* a tap in the night: it is morning at once, without a jump in the light */
+  wake(t){const p=t-this.night;this.dusk=null;if(p<DOWN){this.v=Object.assign({},this.n,{at:this.v.at});this.bed();this.a.pose='sit';this.night=t-DOWN-DARK-UP*(1-p/DOWN)}else if(p<DOWN+DARK)this.night=t-DOWN-DARK;this.todo=[]}
+  bed(){const M=ROAM[this.v.at].at,k=M.rest?'rest':'stand';this.a={x:M[k][0],y:M[k][1],flip:false,pose:'rest',near:[k],gone:this.v.over==='raft'}}
+  walk(to,far){const a=this.a,R=route(this.v.at,a,to),seg=[];let len=0;for(let i=1;i<R.pts.length;i++){const l=Math.hypot(R.pts[i][0]-R.pts[i-1][0],R.pts[i][1]-R.pts[i-1][1]);seg.push(l);len+=l}
+    if(len<2)return[];const v=far?clamp(len/1.1,110,185):clamp(len/.75,75,150);
+    return(a.pose==='rest'||a.pose==='sit'?[{pose:'sit',d:.18}]:[]).concat({R,seg,len,v,go:{ph:a.go&&a.go.ph||0,step:clamp(v*.125,10.5,21),run:v>125},d0:0})}
+  /* what is done on arrival: take up the pose, then let what it made appear */
+  act(n){const p=poseOf(n),o=[];if(p==='rest')o.push({pose:'sit',d:.25});o.push({pose:p,d:p==='build'?.35:0,turn:spotOf(n)});o.push({f:T=>{const m=this.n,bare=v=>JSON.stringify(Object.assign({},v,{pose:0}));if(bare(m)!==bare(this.v))this.show(m,T,m.over?.9:.5,m.over==='raft'?Object.assign({},this.a):null);else this.v=m;if(m.over==='raft')this.a=Object.assign({},this.a,{gone:true})}});return o}
+  run(t,dt){if(this.dusk&&t-this.night>=DOWN){const f=this.dusk;this.dusk=null;f()}
+    for(let n=0;n<12&&this.todo.length;n++){const q=this.todo[0];
+      if(q.f){this.todo.shift();q.f(t);continue}
+      if(q.R){const a=this.a;q.d0+=q.v*dt;dt=0;let d=Math.min(q.d0,q.len),i=0;while(i<q.seg.length-1&&d>q.seg[i]){d-=q.seg[i];i++}
+        const A=q.R.pts[i],B=q.R.pts[i+1],k=q.seg[i]?d/q.seg[i]:1,dx=B[0]-A[0];q.go.ph+=(Math.min(q.d0,q.len)-(q.dl||0))/q.go.step;q.dl=Math.min(q.d0,q.len);
+        this.a={x:mix(A[0],B[0],k),y:mix(A[1],B[1],k),flip:Math.abs(dx)>3?dx<0:a.flip,pose:'walk',go:q.go,near:i?[q.R.keys[i-1],q.R.keys[i]]:a.near};
+        if(q.d0<q.len)return;this.a.near=[q.R.keys[q.R.keys.length-1]];this.a.pose='stand';this.a.go=null;this.todo.shift();continue}
+      if(q.pose){this.a=Object.assign({},this.a,{pose:q.pose,go:null});if(q.turn&&q.turn!=='stand')this.a.flip=ROAM[this.v.at].left.includes(q.turn)}
+      if(q.t0===undefined)q.t0=t;if(t-q.t0<q.d)return;this.todo.shift()}}
+}
 
 /* ---------- the island from above ----------
    pos: where the game puts each place. An unknown place is under cloud. Names and numbers are written by the game. */
@@ -353,21 +443,23 @@ function map(s,pos){plain();const p=new Pic(W,MH),q=new Pic(W,MH);q.poly(COAST,'
   return p.d}
 
 /* ---------- the home page's clip: a recorded game ----------
-   CLIP holds states saved from a real run of the game, each shown for a moment. Between two of them the picture dissolves. */
+   CLIP holds states saved from a real run of the game, in the order they were played. The figure walks from one to the next, as in the game. d: which way (1 right, -1 left) */
 const CLIP=[
   {"at":"camp","wx":"clear","acts":7,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1},"pose":"stand","haul":["rope","knife","pot","tarp"],"day":1,"n":"BEACH CAMP"},
-  {"at":"stream","wx":"clear","acts":5,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1},"pose":"water","haul":["rope","knife","pot","tarp"],"day":2,"n":"STREAM"},
-  {"at":"cave","wx":"storm","acts":0,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1},"pose":"rest","haul":["rope","knife","pot","tarp"],"day":8,"n":"CAVE"},
-  {"at":"rocks","wx":"clear","acts":3,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1},"pose":"fish","haul":["knife","pot","tarp"],"day":10,"n":"TIDE ROCKS"},
-  {"at":"jungle","wx":"clear","acts":5,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"wood","haul":[],"day":13,"n":"JUNGLE"},
-  {"at":"camp","wx":"clear","acts":1,"fire":2,"tom":-1,"b":{"shelter":2,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"build","haul":[],"day":13,"n":"BEACH CAMP"},
-  {"at":"hill","wx":"rain","acts":4,"fire":1,"tom":1,"b":{"shelter":3,"raft":1,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"stand","haul":[],"day":16,"n":"HILLTOP"},
-  {"at":"palms","wx":"clear","acts":5,"fire":1,"ship":1,"tom":-1,"b":{"shelter":3,"raft":2,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"forage","haul":[],"day":17,"n":"PALM GROVE"},
-  {"at":"camp","wx":"clear","acts":0,"fire":2,"ship":1,"tom":-1,"b":{"shelter":3,"raft":3,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"build","haul":[],"day":17,"n":"BEACH CAMP"},
+  {"at":"stream","wx":"clear","acts":5,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1},"pose":"water","haul":["rope","knife","pot","tarp"],"day":2,"n":"STREAM","d":-1},
+  {"at":"cave","wx":"storm","acts":0,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1},"pose":"rest","haul":["rope","knife","pot","tarp"],"day":8,"n":"CAVE","d":1},
+  {"at":"rocks","wx":"clear","acts":3,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1},"pose":"fish","haul":["knife","pot","tarp"],"day":10,"n":"TIDE ROCKS","d":-1},
+  {"at":"jungle","wx":"clear","acts":5,"fire":0,"tom":-1,"b":{"shelter":0,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"wood","haul":[],"day":13,"n":"JUNGLE","d":1},
+  {"at":"camp","wx":"clear","acts":1,"fire":2,"tom":-1,"b":{"shelter":2,"raft":0,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"build","haul":[],"day":13,"n":"BEACH CAMP","d":-1},
+  {"at":"hill","wx":"rain","acts":4,"fire":1,"tom":1,"b":{"shelter":3,"raft":1,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"stand","haul":[],"day":16,"n":"HILLTOP","d":1},
+  {"at":"palms","wx":"clear","acts":5,"fire":1,"ship":1,"tom":-1,"b":{"shelter":3,"raft":2,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"forage","haul":[],"day":17,"n":"PALM GROVE","d":-1},
+  {"at":"camp","wx":"clear","acts":0,"fire":2,"ship":1,"tom":-1,"b":{"shelter":3,"raft":3,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"build","haul":[],"day":17,"n":"BEACH CAMP","d":-1},
   {"at":"camp","wx":"clear","acts":0,"fire":5,"ship":1,"tom":-1,"b":{"shelter":3,"raft":3,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"fire","haul":[],"day":17,"n":"BEACH CAMP"},
-  {"at":"camp","wx":"clear","acts":0,"fire":5,"tom":-1,"b":{"shelter":3,"raft":3,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"fire","haul":[],"day":17,"over":"ship","n":"BEACH CAMP"}],EACH=1.7;
-const shot=i=>CLIP[((i%CLIP.length)+CLIP.length)%CLIP.length];
-function clip(t){const i=Math.floor(t/EACH),f=t-i*EACH,a=paint(shot(i),t||.01);if(f>EACH-.27){const b=paint(shot(i+1),t),k=(f-EACH+.27)/.27;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(BAYER[(y&3)*4+(x&3)]<k)a[y*W+x]=b[y*W+x]}return a}
+  {"at":"camp","wx":"clear","acts":0,"fire":5,"tom":-1,"b":{"shelter":3,"raft":3,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"fire","haul":[],"day":17,"over":"ship","n":"BEACH CAMP"}];
+/* how long each is shown: time to walk there, and a moment to look */
+const SPAN=CLIP.map((c,i)=>i&&CLIP[i-1].at!==c.at?3.3:i?2.3:1.1),ALL=SPAN.reduce((a,b)=>a+b,0),REEL=new Stage();
+const shot=t=>{const loop=Math.floor(t/ALL);let r=t-loop*ALL,i=0;while(i<CLIP.length-1&&r>=SPAN[i])r-=SPAN[i++];return[CLIP[i],loop,i]};
+function clip(t){const[s,loop,i]=shot(t);return REEL.frame(s,t,loop,()=>CLIP[i].d||1)}
 
-return{W,H,MH,paint,map,clip,CLIP,at:t=>shot(Math.floor(t/EACH)),length:CLIP.length*EACH};
+return{W,H,MH,paint,map,clip,CLIP,Stage,at:()=>CLIP.find(c=>c.at===REEL.v.at).n,length:ALL};
 })();

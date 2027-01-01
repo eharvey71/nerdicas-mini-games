@@ -171,9 +171,9 @@ const noHover=!!window.matchMedia&&matchMedia('(hover: none)').matches;
 function realArt(slug){const R=REAL[slug];if(!R)return null;if(!R.asked){R.asked=true;const e=document.createElement('script');e.src=R.src;e.onload=pictures;document.head.appendChild(e)}return R.art()}
 /* rows 5 to 225 of the game's 320 by 230, which is the shape of a card */
 function gamePic(d,A){const c=document.createElement('canvas');c.width=A.W;c.height=220;const g=c.getContext('2d'),im=g.createImageData(A.W,220);new Uint32Array(im.data.buffer).set(d.subarray(5*A.W,225*A.W));g.putImageData(im,0,0);return c}
-function playReal(cv,A,sec){const k=Math.min(3,Math.max(2,Math.ceil(cv.clientWidth*(window.devicePixelRatio||1)/A.W))),W=A.W*k,H=220*k;if(cv.width!==W){cv.width=W;cv.height=H}
-  const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=false;g.drawImage(gamePic(A.clip(sec),A),0,0,W,H);
-  g.font=`${8*k}px "Press Start 2P","Courier New",monospace`;const n=A.at(sec).n;g.fillStyle='#0d0b1a';g.fillRect(6*k,5*k,g.measureText(n).width+7*k,14*k);g.fillStyle='#ffdc6b';g.fillText(n,10*k,16*k)}
+function playReal(cv,A,sec,held){const k=Math.min(3,Math.max(2,Math.ceil(cv.clientWidth*(window.devicePixelRatio||1)/A.W))),W=A.W*k,H=220*k;if(cv.width!==W){cv.width=W;cv.height=H}
+  const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=false;g.drawImage(gamePic(held?A.paint(held,0):A.clip(sec),A),0,0,W,H);
+  g.font=`${8*k}px "Press Start 2P","Courier New",monospace`;const n=held?held.n:A.at();g.fillStyle='#0d0b1a';g.fillRect(6*k,5*k,g.measureText(n).width+7*k,14*k);g.fillStyle='#ffdc6b';g.fillText(n,10*k,16*k)}
 function smallReal(cv,A,best){const g=cv.getContext('2d'),u=cv.width/160;g.fillStyle='#0d0b1a';g.fillRect(98*u,55*u,60*u,53*u);g.drawImage(gamePic(A.paint(A.CLIP[best],0),A),100*u,67.5*u,56*u,38.5*u);
   g.font=`${4.5*u}px "Press Start 2P","Courier New",monospace`;g.fillStyle='#ffdc6b';g.textAlign='center';g.fillText('TAP TO WATCH',128*u,64*u);g.textAlign='left'}
 function preview(cv,slug,sec){
@@ -206,13 +206,13 @@ for(const gm of GAMES){
   body.append(h,p,t,a);li.append(cv,body);list.appendChild(li);
   const shot=[cv,gm.slug,0];shots.push(shot);
   /* the preview moves while the mouse is over the card or the PLAY link has focus; on a touch screen, tap the picture to play it for a while */
-  const on=()=>{if(!shot[2])shot[2]=performance.now();run();const A=still&&realArt(gm.slug);if(A)playReal(cv,A,(REAL[gm.slug].best+.5)*A.length/A.CLIP.length)},off=()=>{if(shot[2]){shot[2]=0;draw(cv)}};
+  const on=()=>{if(!shot[2])shot[2]=performance.now();run();const A=still&&realArt(gm.slug);if(A)playReal(cv,A,0,A.CLIP[REAL[gm.slug].best])},off=()=>{if(shot[2]){shot[2]=0;draw(cv)}};
   li.addEventListener('mouseenter',on);li.addEventListener('mouseleave',off);a.addEventListener('focus',on);a.addEventListener('blur',off);
   cv.addEventListener('touchstart',()=>{on();clearTimeout(shot[3]);shot[3]=setTimeout(off,REAL[gm.slug]&&realArt(gm.slug)?realArt(gm.slug).length*1000:7000)},{passive:true});
 }
 const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 let raf=0,lastDraw=0;
-function run(){if(still||raf)return;const tick=ts=>{raf=0;const live=shots.filter(q=>q[2]);if(!live.length)return;if(ts-lastDraw>66){lastDraw=ts;for(const q of live)preview(q[0],q[1],Math.max(.001,(ts-q[2])/1000))}raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+function run(){if(still||raf)return;const tick=ts=>{raf=0;const live=shots.filter(q=>q[2]);if(!live.length)return;if(ts-lastDraw>(live.some(q=>REAL[q[1]])?38:66)){lastDraw=ts;for(const q of live)preview(q[0],q[1],Math.max(.001,(ts-q[2])/1000))}raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
 /* ---------- games in progress ----------
    Each entry reads a game's own save and returns a short line on where the player is. It returns '' (or throws) when
    there is nothing to resume, and the game is then left out. Settings and best scores live under other names and are never read here.
