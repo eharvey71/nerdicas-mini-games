@@ -62,6 +62,12 @@ h1 span{white-space:nowrap}
 .conts canvas{width:66px;height:72px;object-fit:cover;flex:none;display:block;background:#07060f}
 .conts .what{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.25}
 .conts b{font:400 12px/1.4 var(--font-display);color:var(--fg)}
+/* with room for columns they line up with the game cards, and CONTINUE goes under the text */
+@media(min-width:600px){
+  .conts{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .conts a{display:grid;grid-template-columns:66px minmax(0,1fr);grid-template-rows:1fr auto;gap:12px;align-items:start}
+  .conts .go{grid-column:1/-1;font-size:12px}
+}
 #more[hidden],#rest[hidden]{display:none}
 </style>
 </head>
