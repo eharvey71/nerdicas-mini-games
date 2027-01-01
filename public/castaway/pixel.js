@@ -109,7 +109,9 @@ function sand(p,x0,y0,w,h,top,o={}){p.each(x0,y0,w,h,(x,y)=>{const e=top(x);if(y
    x,y are the hips; feet are 10 below, the top of the head 24 above. Every action has two poses; standing is still. */
 const MAN={h:'#4a2a30',H:'#7c4a3c',S:'#ffd0a0',s:'#e8a474',d:'#b06a54',e:'#2a1428',b:'#6a3c34',m:'#8c4a40'};
 const HEAD=['..hhhhh..','.hhhHHHh.','hhhhHHHHh','hhhsSSSSh','hhdsSeSe.','.hdsSSSSs','.bbsssss.','.bbbbmbb.','..bbbbb..'];
-function man(p,x,y,pose,t,flip,go,wade){
+const FACE={front:['..hhhhh..','.hhHHHhh.','hhHHHHHhh','hhSSSSShh','hSeSSSeSh','.SSSsSSs.','.bSSSSsb.','.bbbmbbb.','..bbbbb..'],back:['..hhhhh..','.hhHHHhh.','hhHHHHHhh','hhHHHHhhh','hhHHhhhhh','hhhhhhhhh','.hhhhhhh.','..hhhhh..','...sss...']};
+/* face: 'front', 'back', or nothing for a side view, which looks right unless flip is set */
+function man(p,x,y,pose,t,flip,go,wade,face){
   const q=new Pic(70,70),f=t?Math.floor(t*(pose==='rest'?.6:1.7))%2:0,X=35,Y=42;
   const limb=(x0,y0,x1,y1,c,w=3)=>{q.line(X+x0,Y+y0,X+x1,Y+y1,c[1],w);q.line(X+x0+1,Y+y0,X+x1+1,Y+y1,c[0])},SK=['#ffd0a0','#e8a474'],FAR=['#d08c68','#a86450'],BL=['#5a86c8','#3a5c9c'],BF=['#3a5c9c','#26386c'];
   const head=(a,b,r)=>q.spr(X+a-4,Y+b,r||HEAD,MAN);
@@ -117,7 +119,21 @@ function man(p,x,y,pose,t,flip,go,wade){
   const legs=(a=0,b=0)=>{limb(-2+0,-3,-3+a,3,BF,4);limb(-3+a,3,-3+a,9,FAR);limb(2,-3,3+b,3,BL,4);limb(3+b,3,3+b,9,SK);q.rect(X-4+a,Y+10,4,1,'#8c4a40');q.rect(X+2+b,Y+10,5,1,'#b06a54')};
   const crouch=()=>{limb(-4,3,3,1,BF,4);limb(3,2,0,9,FAR);limb(-4,4,4,3,BL,4);limb(5,4,3,9,SK);q.rect(X-1,Y+10,4,1,'#8c4a40');q.rect(X+2,Y+10,5,1,'#b06a54')};
   const wd=['#e6b06a','#bb7c40','#85502c'];
-  if(pose==='rest'){/* lying on a mat of leaves, breathing */
+  /* walking. go: {ph: steps taken so far, step: length of a step, ux, uy: which way}. A foot on the ground moves back exactly as fast as the body
+     moves on, so it stays put. gait gives how far ahead each foot is, how high it is lifted, and how low the hips have to come to reach */
+  const gait=()=>{const foot=u=>{u-=Math.floor(u);const r=go.step;if(u<.5)return[r/2-r*u*2,0];const k=(u-.5)*2;return[-r/2+r*(k*k*(3-2*k)),-sin(k*PI)*3.2]},u=go.ph/2,A=foot(u),B=foot(u+.5),m=Math.max(Math.abs(A[0]),Math.abs(B[0]))*Math.abs(go.ux);return{A,B,u,up:-Math.round(Math.max(0,12-Math.sqrt(169-m*m)))}};
+  if(face==='front'||face==='back'){const bk=face==='back',w=pose==='walk'?gait():{A:[0,0],B:[0,0],u:.25,up:0},up=w.up,sg=pose==='walk'?Math.sign(go.uy):1,vx=pose==='walk'?go.ux:0;
+    const leg=(hx,f)=>{const fx=hx+f[0]*vx,fy=9+f[0]*sg*.9+f[1],ky=(-3-up+fy)/2;const c=hx<0?[['#4a72b0','#3a5c9c'],['#e8a474','#c88460']]:[BL,SK];limb(hx,-3-up,(hx+fx)/2,ky,c[0],4);limb((hx+fx)/2,ky,fx,fy,c[1]);q.rect(X+Math.round(fx)-2,Y+Math.round(fy)+1,5,1,bk?'#a86450':'#b06a54')};
+    /* the foot further down the picture is nearer, and covers the other */
+    const L=()=>leg(-3,w.B),R=()=>leg(3,w.A);if(w.A[0]*sg>w.B[0]*sg){L();R()}else{R();L()}
+    const body=()=>{for(let j=0;j<12;j++)for(let i=-5;i<=5;i++){if(j===11&&(i&1)||j===0&&Math.abs(i)>3||j>6&&Math.abs(i)>4)continue;q.p(X+i,Y-15-up+j,i<-3?'#a898ac':i<-1?'#d8ccc8':i>3?'#e4dad0':bk&&i===0&&j>2?'#e4dad0':'#fffaf0')}if(!bk){q.rect(X-1,Y-15-up,3,1,'#e8a474');q.p(X,Y-14-up,'#e8a474')}};
+    const k=pose==='walk'?sin(w.u*2*PI+PI/2):0,arm=(sx,d,c)=>{const o=sx<0?-1:1,l=d*sg;limb(sx,-12-up,sx+o*1.4,-7-up+l*.8,c);limb(sx+o*1.4,-7-up+l*.8,sx+o*(1.2-Math.abs(d)*.4),-2-up+l*2,c)},AL=['#e8a474','#b06a54'];
+    const hd=()=>head(0,-24-up,FACE[face]);
+    if(pose==='fish'){/* casting into the surf, seen from behind */const a=f?2:0;q.line(X-3,Y-9,X-17,Y-31+a,'#85502c',2);q.line(X-3,Y-10,X-17,Y-32+a,'#e6b06a');q.line(X-18,Y-31+a,X-19,Y-7+a,'#ffffff');q.rect(X-20,Y-7+a,3,2,'#f0565a');body();limb(-5,-12,-5,-8,AL);limb(5,-12,1,-8,SK);hd()}
+    else if(pose==='wave'){body();arm(-5,0,AL);hd();limb(5,-12,9,-17,SK);limb(9,-17,f?12:8,-25,SK);q.rect(X+(f?11:7),Y-28,4,3,'#ffd0a0')}
+    else if(pose==='look'){body();arm(-5,0,AL);hd();limb(5,-12,10,-15,SK);limb(10,-15,5,-20,SK)}
+    else{body();arm(-5,k,AL);arm(5,-k,SK);hd()}}
+  else if(pose==='rest'){/* lying on a mat of leaves, breathing */
     for(let i=-20;i<20;i++){q.rect(X+i,Y+8,1,3,i%3?'#4b8a4c':'#2a6244');q.p(X+i,Y+8,'#8ccc58')}
     const up=f?1:0;q.rect(X-18,Y+5,4,3,'#e8a474');q.rect(X-18,Y+4,2,3,'#ffd0a0');q.rect(X-14,Y+3,8,4,'#3a5c9c');q.rect(X-14,Y+3,8,2,'#5a86c8');q.rect(X-6,Y+2-up,13,6+up,'#d8ccc8');q.rect(X-6,Y+2-up,13,3,'#fffaf0');q.rect(X-1,Y+4-up,8,2,'#e8a474');
     q.spr(X+7,Y-1,['..hhhh..','.hHHHhh.','sSSSHhh.','sSeSshhh','SSSSsdhh','bbsssdh.','.bbbbbh.','..bbbb..'],MAN)}
@@ -127,14 +143,10 @@ function man(p,x,y,pose,t,flip,go,wade){
   else if(pose==='fire'){limb(0,-5,9,2+f,FAR);crouch();for(let j=0;j<11;j++)for(let i=-4;i<=4;i++)q.p(X-3+i+(11-j)*.55,Y-8+j,i<-2?'#a898ac':i<0?'#d8ccc8':'#fffaf0');head(5,-17);limb(5,-5,11,3-f,SK);q.line(X+12,Y-4,X+14,Y+9,wd[1],2)}
   else if(pose==='water'){limb(0,-5,8,f?-5:5,FAR);crouch();for(let j=0;j<11;j++)for(let i=-4;i<=4;i++)q.p(X-3+i+(11-j)*.55,Y-8+j,i<-2?'#a898ac':i<0?'#d8ccc8':'#fffaf0');head(5,-17);if(f){limb(5,-5,11,-8,SK);q.rect(X+10,Y-12,5,3,'#7cd6f0');q.rect(X+9,Y-9,6,2,'#ffd0a0')}else{limb(5,-5,11,6,SK);q.rect(X+9,Y+7,7,2,'#7cd6f0')}}
   else if(pose==='forage'){legs(-1,1);shirt(0,-15);head(0,-24);if(f){limb(4,-12,11,-16,SK);limb(11,-16,14,-23,SK);q.ell(X+15,Y-25,2.6,2.6,'#85502c');q.p(X+16,Y-27,'#f0c080')}else{limb(4,-12,10,-8,SK);q.ell(X+11,Y-5,2.6,2.6,'#85502c');q.p(X+12,Y-7,'#f0c080')}limb(-4,-12,-7,-5,FAR);q.rect(X-12,Y-4,9,6,'#bb7c40');q.rect(X-12,Y-4,9,2,'#e6b06a');for(let i=0;i<4;i++)q.p(X-11+i*2,Y-1,'#85502c')}
-  else if(pose==='wave'){limb(-4,-12,-7,-3,FAR);legs();shirt(0,-15);head(0,-24);limb(4,-12,9,-17,SK);limb(9,-17,f?12:8,-25,SK);q.rect(X+(f?11:7),Y-28,4,3,'#ffd0a0')}
-  else if(pose==='look'){limb(-4,-12,-6,-3,FAR);legs();shirt(0,-15);head(0,-24);limb(4,-12,10,-14,SK);limb(10,-14,6,-20,SK)}
-  else if(pose==='walk'){/* go: {ph: steps taken so far, step: length of a step, run}. A foot on the ground moves back exactly as fast as the body moves on, so it stays put */
-    const on=go.run?.3:.5,foot=u=>{u-=Math.floor(u);const r=go.step*2*on;if(u<on)return[r/2-r*u/on,0];const k=(u-on)/(1-on);return[-r/2+r*(k*k*(3-2*k)),-sin(k*PI)*(go.run?6:3.4)]};
-    const u=go.ph/2,A=foot(u),B=foot(u+.5),up=go.run?Math.round(Math.abs(cos(u*2*PI))*2)-1:-Math.round(Math.abs(Math.abs(A[0]-B[0])-go.step)<go.step*.5?0:1),ln=go.run?2:0;
-    const leg=(hx,f,top,low,sh)=>{const x1=f[0],y1=9+f[1],y0=-3-up,d=Math.min(12.9,Math.hypot(x1-hx,y1-y0)),b=Math.sqrt(Math.max(0,6.5*6.5-d*d/4)),mx=(hx+x1)/2,my=(y0+y1)/2,nx=(y1-y0)/(d||1),ny=-(x1-hx)/(d||1),kx=mx+nx*b,ky=my+ny*b;limb(hx,y0,kx,ky,top,4);limb(kx,ky,x1,y1,low);q.rect(X+Math.round(x1)-1,Y+Math.round(y1)+1,5,1,sh)};
-    const sw=sin(u*2*PI+PI/2)*(go.run?1:.8),arm=(k,c,sx)=>{const ex=sx+k*4,ey=-7-up;if(go.run){limb(sx+ln,-12-up,ex-1+ln,ey,c);limb(ex-1+ln,ey,ex+5+ln,ey-3-k*2,c)}else{limb(sx,-12-up,ex,ey,c);limb(ex,ey,ex+k*2+1,-3-up-Math.max(0,k)*1.5,c)}};
-    arm(sw,FAR,-1);leg(-1,B,BF,FAR,'#8c4a40');leg(1,A,BL,SK,'#b06a54');shirt(0,-15-up,ln);head(ln,-24-up);arm(-sw,SK,2)}
+  else if(pose==='walk'){const{A,B,u,up}=gait(),uy=go.uy;
+    const leg=(hx,f,top,low,sh)=>{const x1=f[0]*Math.abs(go.ux),y1=9+f[1]+f[0]*uy,y0=-3-up,d=Math.min(12.9,Math.hypot(x1-hx,y1-y0)),b=Math.sqrt(Math.max(0,6.5*6.5-d*d/4)),mx=(hx+x1)/2,my=(y0+y1)/2,nx=(y1-y0)/(d||1),ny=-(x1-hx)/(d||1),kx=mx+nx*b,ky=my+ny*b;limb(hx,y0,kx,ky,top,4);limb(kx,ky,x1,y1,low);q.rect(X+Math.round(x1)-1,Y+Math.round(y1)+1,5,1,sh)};
+    const sw=sin(u*2*PI+PI/2)*.8,arm=(k,c,sx)=>{const ex=sx+k*4,ey=-7-up;limb(sx,-12-up,ex,ey,c);limb(ex,ey,ex+k*2+1,-3-up-Math.max(0,k)*1.5,c)};
+    arm(sw,FAR,-1);leg(-1,B,BF,FAR,'#8c4a40');leg(1,A,BL,SK,'#b06a54');shirt(0,-15-up);head(0,-24-up);arm(-sw,SK,2)}
   else if(pose==='sit'){q.rect(X-5,Y+4,12,4,'#3a5c9c');q.rect(X-5,Y+4,12,2,'#5a86c8');limb(7,5,9,9,SK);shirt(-1,-8);head(0,-17);limb(3,-5,7,3,SK)}
   else{limb(-4,-12,-6,-3,FAR);legs();shirt(0,-15);head(0,-24);limb(4,-12,6,-3,SK)}
   /* shadow, dark edge, figure */
@@ -290,24 +302,26 @@ cave:{key:()=>'',hz:132,sun:[190,86],
     /* bats: two asleep, one that shifts about */
     plain();for(const[x,y]of[[108,36],[226,40]]){p.poly([[x-4,y],[x+5,y],[x+4,y+7],[x+1,y+11],[x-2,y+7]],'#6a4a68');p.rect(x,y,1,9,'#4a3450');p.rect(x-1,y+9,3,2,'#8c6488')}
     {const x=40+sin(t*.5)*16,y=64+cos(t*.8)*6,f=t&&Math.floor(t*4)%2?-3:2;p.rect(x-1,y-1,3,4,'#6a4a68');p.line(x-1,y,x-7,y+f,'#6a4a68',2);p.line(x+1,y,x+7,y+f,'#6a4a68',2)}
-if(!out&&!a.gone){grade('inside',[.82,.78,.9],.1);man(p,a.x,a.y,a.pose,t,a.flip,a.go)}plain()}}
+if(!out&&!a.gone){grade('inside',[.82,.78,.9],.1);man(p,a.x,a.y,a.pose,t,a.flip,a.go,false,a.face)}plain()}}
 };
 /* ---------- where things are done, and the ways between ----------
    Spots are where the hips go. An action without a spot of its own is done at 'stand'. L and R lead off the picture.
    ways: pairs of spots with clear ground between them. left: spots where the figure looks left. */
 const ROAM={
-  camp:{at:{stand:[190,204],fire:[196,207],build:[236,204],behind:[217,177],mid:[198,168],wood:[204,158],fish:[254,124],top:[150,148],water:[113,178],rest:[147,210],L:[-18,160],R:[338,166]},left:['fish','water'],
-    ways:'stand-fire stand-behind fire-behind behind-build stand-mid fire-mid mid-wood wood-fish mid-fish mid-top top-water top-L mid-R wood-R fish-R stand-rest fire-rest'},
+  camp:{at:{stand:[190,204],fire:[196,207],build:[236,204],behind:[217,177],mid:[198,168],wood:[204,158],fish:[254,124],top:[150,148],water:[113,178],rest:[147,210],hut:[191,205],yard:[117,188],L:[-18,160],R:[338,166]},left:['water','hut','yard'],
+    ways:'stand-fire stand-behind fire-behind behind-build stand-mid fire-mid mid-wood wood-fish mid-fish mid-top top-water top-L mid-R wood-R fish-R stand-rest fire-rest stand-hut water-yard'},
   palms:{at:{L:[-18,209],wood:[124,209],stand:[178,208],forage:[246,208],R:[338,209]},left:['wood'],ways:'L-wood wood-stand stand-forage forage-R'},
   jungle:{at:{L:[-18,209],water:[92,209],wood:[168,210],stand:[222,206],forage:[262,207],R:[338,208]},left:['water'],ways:'L-water water-wood wood-stand stand-forage forage-R'},
-  stream:{at:{L:[-18,208],ford:[92,212],bank:[206,213],water:[256,194],stand:[276,199],R:[338,203]},left:['water','stand'],ways:'L-ford ford-bank bank-water bank-stand water-stand stand-R'},
+  stream:{at:{L:[-18,208],ford:[92,212],bank:[206,213],water:[256,194],stand:[276,199],R:[338,203]},left:['water'],ways:'L-ford ford-bank bank-water bank-stand water-stand stand-R'},
   rocks:{at:{L:[-18,176],west:[146,177],stand:[170,187],fish:[196,188],east:[208,174],R:[338,174]},left:[],ways:'L-west west-stand stand-fish stand-east fish-east east-R'},
   hill:{at:{L:[-18,230],low:[72,216],stand:[150,202],build:[168,204],front:[196,211],east:[250,215],R:[338,232]},left:[],ways:'L-low low-stand stand-build build-front front-east east-R'},
   cave:{at:{L:[40,176],R:[292,176],door:[165,188],stand:[160,206],rest:[46,204]},left:[],ways:'L-door R-door door-stand stand-rest'}};
-const DOES=['wood','fish','water','fire','rest','build','forage'],spotOf=s=>s.over==='raft'?'build':s.over==='ship'?'stand':DOES.includes(s.pose)&&ROAM[s.at].at[s.pose]?s.pose:'stand';
-const poseOf=s=>s.title||s.over==='ship'?'wave':DOES.includes(s.pose)?s.pose:'stand';
+const DOES=['wood','fish','water','fire','rest','build','forage'],spotOf=s=>s.over==='raft'?'build':s.over==='ship'?'stand':s.pose==='build'&&s.at==='camp'?s.site||(s.b.raft||!s.b.shelter?'build':'hut'):DOES.includes(s.pose)&&ROAM[s.at].at[s.pose]?s.pose:'stand';
+const poseOf=s=>s.title||s.over==='ship'?'wave':DOES.includes(s.pose)?s.pose:s.at==='hill'?'look':'stand';
+/* standing, he looks at the player; at the sea or a ship, he is seen from behind; the rest is done side on */
+const faceOf=s=>{const q=poseOf(s);return q==='stand'||q==='wave'&&s.title?'front':q==='look'||q==='wave'||q==='fish'&&s.at==='camp'?'back':''};
 /* the figure as it is once every move is over */
-const placed=s=>{const M=ROAM[s.at]||ROAM.camp,k=spotOf(s),q=s.title?[188,203]:M.at[k];return{x:q[0],y:q[1],flip:M.left.includes(k),pose:poseOf(s),near:[k],gone:s.over==='raft'}};
+const placed=s=>{const M=ROAM[s.at]||ROAM.camp,k=spotOf(s),q=s.title?[188,203]:M.at[k];return{x:q[0],y:q[1],flip:M.left.includes(k),pose:poseOf(s),face:faceOf(s),near:[k],gone:s.over==='raft'}};
 /* the shortest way from where the figure is (near: the one or two spots it is at or between) to another spot */
 function route(at,a,to){const M=ROAM[at],w=M.ways.split(' ').map(x=>x.split('-')),D={},from={},open=new Set(Object.keys(M.at)),len=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
   for(const k of open)D[k]=a.near.includes(k)?len([a.x,a.y],M.at[k]):1e9;
@@ -316,7 +330,7 @@ function route(at,a,to){const M=ROAM[at],w=M.ways.split(' ').map(x=>x.split('-')
 let ACTOR={x:0,y:0,gone:true};
 function who(p,s,t,hour,wade){const a=ACTOR;if(a.gone)return;daylight(s.wx,hour);GR=GRADES[s.wx+hour];
   /* kept a little brighter than the ground, so the figure is easy to find in any weather */
-  grade('man'+s.wx+hour,GR.m.map(v=>Math.min(1.05,v*.5+.5)),GR.grey*.4);man(p,a.x,a.y,s.at==='hill'&&a.pose==='stand'?'look':a.pose,t,a.flip,a.go,wade);daylight(s.wx,hour)}
+  grade('man'+s.wx+hour,GR.m.map(v=>Math.min(1.05,v*.5+.5)),GR.grey*.4);man(p,a.x,a.y,a.pose,t,a.flip,a.go,wade,a.face);daylight(s.wx,hour)}
 
 /* the tide rocks */
 const shelfTop=x=>132+sin(x/23)*6+sin(x/9+1)*3-noise(x/14,2,3)*8,POOLS=[[64,166,25,7],[158,158,28,7],[262,164,24,7],[110,210,36,10],[246,201,36,10]];
@@ -390,11 +404,14 @@ class Stage{
     if(this.night){const p=t-this.night,k=p<DOWN?1-.8*ease(p/DOWN):p<DOWN+DARK?.2:.2+.8*ease((p-DOWN-DARK)/UP);if(p>=DOWN+DARK+UP)this.night=null;else dusky(d,k)}
     return d}
   show(v,t,d,a){this.fade={from:this.v,t0:t,d,a};this.v=v}
-  change(s,t,id,dir){const n=look(s),was=this.n,same=id===this.id,slept=s.day!==this.day;this.key=JSON.stringify(n)+s.day;this.n=n;this.id=id;this.day=s.day;
+  change(s,t,id,dir){const n=look(s),was=this.n,same=id===this.id,slept=s.day!==this.day;
+    /* building: at the thing that is being built */
+    if(n.pose==='build'&&n.at==='camp'&&was.at==='camp')n.site=n.b.shelter>was.b.shelter?'hut':n.b.rack>was.b.rack||n.b.still>was.b.still?'yard':n.b.raft>was.b.raft?'build':was.pose==='build'?was.site:undefined;
+   this.key=JSON.stringify(look(s))+s.day;this.n=n;this.id=id;this.day=s.day;
     if(!same||n.title!==was.title){const a=Object.assign({},this.a);this.todo=[];this.night=this.dusk=null;this.out=false;this.show(n,t,.45,a);this.a=placed(n);return}
     if(n.at!==was.at){const side=(dir?dir(was.at,n.at):1)>0?1:-1;if(this.night)this.wake(t);
       const leave=this.out||this.v.at!==was.at?[]:this.walk(side>0?'R':'L',true);
-      this.out=true;this.todo=leave.concat({f:T=>{const a=Object.assign({},this.a);this.out=false;this.show(n,T,.28,a);const k=side>0?'L':'R',q=ROAM[n.at].at[k];this.a={x:q[0],y:q[1],flip:side<0,pose:'stand',near:[k]};this.todo=this.walk(spotOf(this.n),true).concat(this.act(this.n))}});return}
+      this.out=true;this.todo=leave.concat({f:T=>{const a=Object.assign({},this.a);this.out=false;this.show(n,T,.28,a);const k=side>0?'L':'R',q=ROAM[n.at].at[k];this.a={x:q[0],y:q[1],flip:side<0,pose:'stand',face:'',near:[k]};this.todo=this.walk(spotOf(this.n),true).concat(this.act(this.n))}});return}
     if(slept){/* the figure lies down in the dark and is up again in the morning */
       if(this.night&&t-this.night<DOWN)return;
       this.night=this.night?t-DOWN*(1-clamp((t-this.night-DOWN-DARK)/UP)):t;
@@ -404,20 +421,24 @@ class Stage{
     this.todo=this.walk(spotOf(n),n.at!==this.v.at).concat(this.act(n))}
   /* a tap in the night: it is morning at once, without a jump in the light */
   wake(t){const p=t-this.night;this.dusk=null;if(p<DOWN){this.v=Object.assign({},this.n,{at:this.v.at});this.bed();this.a.pose='sit';this.night=t-DOWN-DARK-UP*(1-p/DOWN)}else if(p<DOWN+DARK)this.night=t-DOWN-DARK;this.todo=[]}
-  bed(){const M=ROAM[this.v.at].at,k=M.rest?'rest':'stand';this.a={x:M[k][0],y:M[k][1],flip:false,pose:'rest',near:[k],gone:this.v.over==='raft'}}
+  bed(){const M=ROAM[this.v.at].at,k=M.rest?'rest':'stand';this.a={x:M[k][0],y:M[k][1],flip:false,pose:'rest',face:'',near:[k],gone:this.v.over==='raft'}}
   walk(to,far){const a=this.a,R=route(this.v.at,a,to),seg=[];let len=0;for(let i=1;i<R.pts.length;i++){const l=Math.hypot(R.pts[i][0]-R.pts[i-1][0],R.pts[i][1]-R.pts[i-1][1]);seg.push(l);len+=l}
-    if(len<2)return[];const v=far?clamp(len/1.1,110,185):clamp(len/.75,75,150);
-    return(a.pose==='rest'||a.pose==='sit'?[{pose:'sit',d:.18}]:[]).concat({R,seg,len,v,go:{ph:a.go&&a.go.ph||0,step:clamp(v*.125,10.5,21),run:v>125},d0:0})}
+    if(len<2)return[{f:()=>{const q=ROAM[this.v.at].at[to];this.a=Object.assign({},this.a,{x:q[0],y:q[1],near:[to]})}}];/* an easy walk: about 60 to 100 of the picture's 320 a second in a place, a little brisker when leaving or arriving */
+    const v=far?clamp(len/1.7,85,118):clamp(len/1.1,58,100);
+    return(a.pose==='rest'||a.pose==='sit'?[{pose:'sit',d:.18}]:[]).concat({R,seg,len,v,go:{ph:a.go&&a.go.ph||0,stride:clamp(v*.15,10.5,16)},d0:0})}
   /* what is done on arrival: take up the pose, then let what it made appear */
-  act(n){const p=poseOf(n),o=[];if(p==='rest')o.push({pose:'sit',d:.25});o.push({pose:p,d:p==='build'?.35:0,turn:spotOf(n)});o.push({f:T=>{const m=this.n,bare=v=>JSON.stringify(Object.assign({},v,{pose:0}));if(bare(m)!==bare(this.v))this.show(m,T,m.over?.9:.5,m.over==='raft'?Object.assign({},this.a):null);else this.v=m;if(m.over==='raft')this.a=Object.assign({},this.a,{gone:true})}});return o}
+  act(n){const p=poseOf(n),o=[];if(p==='rest')o.push({pose:'sit',d:.25});o.push({pose:p,d:p==='build'?.35:0,turn:spotOf(n)});o.push({f:T=>{const m=this.n,bare=v=>JSON.stringify(Object.assign({},v,{pose:0,site:0}));if(bare(m)!==bare(this.v))this.show(m,T,m.over?.9:.5,m.over==='raft'?Object.assign({},this.a):null);else this.v=m;if(m.over==='raft')this.a=Object.assign({},this.a,{gone:true})}});return o}
   run(t,dt){if(this.dusk&&t-this.night>=DOWN){const f=this.dusk;this.dusk=null;f()}
     for(let n=0;n<12&&this.todo.length;n++){const q=this.todo[0];
       if(q.f){this.todo.shift();q.f(t);continue}
       if(q.R){const a=this.a;q.d0+=q.v*dt;dt=0;let d=Math.min(q.d0,q.len),i=0;while(i<q.seg.length-1&&d>q.seg[i]){d-=q.seg[i];i++}
-        const A=q.R.pts[i],B=q.R.pts[i+1],k=q.seg[i]?d/q.seg[i]:1,dx=B[0]-A[0];q.go.ph+=(Math.min(q.d0,q.len)-(q.dl||0))/q.go.step;q.dl=Math.min(q.d0,q.len);
-        this.a={x:mix(A[0],B[0],k),y:mix(A[1],B[1],k),flip:Math.abs(dx)>3?dx<0:a.flip,pose:'walk',go:q.go,near:i?[q.R.keys[i-1],q.R.keys[i]]:a.near};
-        if(q.d0<q.len)return;this.a.near=[q.R.keys[q.R.keys.length-1]];this.a.pose='stand';this.a.go=null;this.todo.shift();continue}
-      if(q.pose){this.a=Object.assign({},this.a,{pose:q.pose,go:null});if(q.turn&&q.turn!=='stand')this.a.flip=ROAM[this.v.at].left.includes(q.turn)}
+        const A=q.R.pts[i],B=q.R.pts[i+1],k=q.seg[i]?d/q.seg[i]:1,l=q.seg[i]||1,ux=(B[0]-A[0])/l,uy=(B[1]-A[1])/l,steep=Math.abs(uy)>Math.abs(ux)*1.1,g=q.go;
+        /* up the picture is seen from behind, down from the front, and across from the side. A few paces are too short to turn for */
+        if(l>9||!g.set){g.set=1;g.face=steep?uy<0?'back':'front':'';if(Math.abs(ux)>.1)g.flip=ux<0;g.step=g.stride*(steep?.66:1)}
+        g.ux=ux;g.uy=uy;g.ph+=(Math.min(q.d0,q.len)-(q.dl||0))/g.step;q.dl=Math.min(q.d0,q.len);
+        this.a={x:mix(A[0],B[0],k),y:mix(A[1],B[1],k),flip:!!g.flip,face:g.face,pose:'walk',go:g,near:i?[q.R.keys[i-1],q.R.keys[i]]:a.near};
+        if(q.d0<q.len)return;this.a.near=[q.R.keys[q.R.keys.length-1]];this.a.pose='stand';this.a.face=this.a.face||'front';this.a.go=null;this.todo.shift();continue}
+      if(q.pose){this.a=Object.assign({},this.a,{pose:q.pose,go:null,face:q.turn?faceOf(this.n):''});if(q.turn)this.a.flip=ROAM[this.v.at].left.includes(q.turn)}
       if(q.t0===undefined)q.t0=t;if(t-q.t0<q.d)return;this.todo.shift()}}
 }
 
@@ -457,7 +478,7 @@ const CLIP=[
   {"at":"camp","wx":"clear","acts":0,"fire":5,"ship":1,"tom":-1,"b":{"shelter":3,"raft":3,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"fire","haul":[],"day":17,"n":"BEACH CAMP"},
   {"at":"camp","wx":"clear","acts":0,"fire":5,"tom":-1,"b":{"shelter":3,"raft":3,"rack":0,"still":0,"beacon":0},"has":{"flint":1,"knife":1,"pot":1,"tarp":1},"pose":"fire","haul":[],"day":17,"over":"ship","n":"BEACH CAMP"}];
 /* how long each is shown: time to walk there, and a moment to look */
-const SPAN=CLIP.map((c,i)=>i&&CLIP[i-1].at!==c.at?3.3:i?2.3:1.1),ALL=SPAN.reduce((a,b)=>a+b,0),REEL=new Stage();
+const SPAN=CLIP.map((c,i)=>i&&CLIP[i-1].at!==c.at?4.6:i?2.9:1.1),ALL=SPAN.reduce((a,b)=>a+b,0),REEL=new Stage();
 const shot=t=>{const loop=Math.floor(t/ALL);let r=t-loop*ALL,i=0;while(i<CLIP.length-1&&r>=SPAN[i])r-=SPAN[i++];return[CLIP[i],loop,i]};
 function clip(t){const[s,loop,i]=shot(t);return REEL.frame(s,t,loop,()=>CLIP[i].d||1)}
 
