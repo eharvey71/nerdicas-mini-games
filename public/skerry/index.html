@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Skerry</title>
+<title>Lumenor</title>
 <meta name="description" content="A tiny top-down quest on a random island. Find three shards and relight the beacon.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
 <style>
@@ -88,7 +88,7 @@ button:focus-visible,.mini:focus-visible,summary:focus-visible{outline:2px dashe
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>SKERRY</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>LUMENOR</h1><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
   <div id="side">
   <div id="stat"></div>
@@ -665,7 +665,7 @@ function ui(){
   const pad=$('pad');pad.textContent='';pads=[];
   const btn=(t,f,keys,dis,hot)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e)};
   const modeBtn=()=>btn(adv?'MODE: ADVANCED':'MODE: CLASSIC',()=>{adv=!adv;try{localStorage.setItem('skerry.adv',adv?1:0)}catch(e){}sfx('step');log(adv?'ADVANCED: a second island and beacon reached by boat, lairs with several floors, and town jobs.':'CLASSIC: one island, three lairs, one beacon.');render()},['v']);
-  const fresh=()=>{if(mode==='play'&&Date.now()>sure){sure=Date.now()+3000;render();setTimeout(()=>render(),3100)}else if(mode==='play'){sure=0;if(!lair)save();S=null;lair=null;menu=null;showMap=false;mode='title';show([['SKERRY','big'],['Pick the mode, then NEW ISLAND.'],['CONTINUE returns to the island you left.']]);log('Back at the start. MODE switches between CLASSIC and ADVANCED.');render()}else{sure=0;newGame()}};
+  const fresh=()=>{if(mode==='play'&&Date.now()>sure){sure=Date.now()+3000;render();setTimeout(()=>render(),3100)}else if(mode==='play'){sure=0;if(!lair)save();S=null;lair=null;menu=null;showMap=false;mode='title';show([['LUMENOR','big'],['Pick the mode, then NEW ISLAND.'],['CONTINUE returns to the island you left.']]);log('Back at the start. MODE switches between CLASSIC and ADVANCED.');render()}else{sure=0;newGame()}};
   if(mode==='title'){const sv=hasSave(),[t,f]=newOver(sv,'NEW ISLAND',newGame,()=>{if(mode==='title')render()});btn(t,f,sv?['n']:['n','Enter']);btn('CONTINUE',sv?loadGame:null,sv?['c','Enter']:['c'],false,sv);modeBtn();return}
   if(mode==='dead'||mode==='won'){btn('NEW ISLAND',newGame,['n','Enter'],false,true);btn('·',null);modeBtn();return}
   if(menu){menu.forEach((m,i)=>btn(m.t,m.f,m.hot?['Escape','l']:[String(i+1)],m.dis,m.hot));return}
@@ -688,7 +688,7 @@ let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{resi
 try{const v=localStorage.getItem('skerry.vol');if(v!==null)vol=clamp(+v||0,0,2);const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%HUES.length}catch(e){}
 setTone();setSnd();resize();
 world=genWorld(20261124);S=null;
-show([['SKERRY','big'],['The beacon is dark. The fog is coming.'],['Find three shards. Light it again.']]);
+show([['LUMENOR','big'],['The beacon is dark. The fog is coming.'],['Find three shards. Light it again.']]);
 render();
 /* opened from CONTINUE on the home page: press this game's own CONTINUE, so it starts in the saved game. With nothing to resume, the title screen stays.
    Sound is held off for that press, because browsers only allow it after a real tap. */

@@ -10,7 +10,7 @@ public/
   hollowdeep/index.html  Hollowdeep, a wireframe dungeon crawl
   regolith/index.html    Regolith, a vector moon lander
   marchlands/index.html  Marchlands, a turn-based territory war
-  skerry/index.html      Skerry, a tiny top-down island quest
+  skerry/index.html      Lumenor, a tiny top-down island quest (was Skerry; the address and save names stay skerry)
   farlane/index.html     Farlane, a space trading run with wireframe combat and docking
   longshot/index.html    Longshot, an artillery duel for one or two players
   underdeck/index.html   Underdeck, a first-person maze shooter (work in progress)
