@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One small record per game. Each player can reach only their own.
+    match /players/{uid}/saves/{game} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && game.matches('^[a-z0-9]{2,24}$')
+        && request.resource.data.keys().hasOnly(['data', 'when'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 100000
+        && request.resource.data.when is int;
+    }
+  }
+}

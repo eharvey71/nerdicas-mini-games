@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--fg:#33ff66;--bg:#000000;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"Courier New",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:520px;margin:0 auto;padding:24px 16px 40px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px}
+h1{font-size:20px;letter-spacing:.2em;margin:0;flex:1}
+p{margin:0;font-size:14px;line-height:1.5}
+section,form{display:flex;flex-direction:column;gap:12px}
+section[hidden],form[hidden],[hidden]{display:none}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700;letter-spacing:.08em}
+input{font:inherit;font-size:16px;font-weight:400;letter-spacing:0;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px;width:100%}
+button,.b{font:inherit;font-size:14px;font-weight:700;letter-spacing:.08em;text-align:center;text-decoration:none;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:13px 12px;cursor:pointer}
+.mini{font-size:12px;padding:7px 10px}
+.hot{background:var(--fg);color:var(--bg)}
+button:active,.b:active{background:var(--fg);color:var(--bg)}
+button:disabled{opacity:.6;cursor:default}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.or{display:flex;align-items:center;gap:12px}.or:before,.or:after{content:"";flex:1;border-top:2px dotted var(--fg)}
+.line{border-top:2px solid var(--fg);padding-top:16px}
+#msg{border:2px solid var(--fg);padding:12px;font-weight:700}
+#who{font-size:16px;font-weight:700;overflow-wrap:anywhere}
+:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>ACCOUNT</h1><a class="b mini" href="/">&#9664; GAMES</a></header>
+  <p id="msg" role="status" hidden></p>
+  <p id="wait">One moment...</p>
+
+  <section id="out" hidden>
+    <p>An account is optional. It keeps a copy of your saves, so you can carry on with a game on another device. Every game plays the same without one.</p>
+    <button id="goog" class="hot" type="button">SIGN IN WITH GOOGLE</button>
+    <div class="or"><p>OR</p></div>
+    <form id="form">
+      <label>EMAIL<input id="email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>PASSWORD<input id="pass" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+      <div class="two"><button type="submit">SIGN IN</button><button id="new" type="button">NEW ACCOUNT</button></div>
+      <button id="forgot" type="button">FORGOT PASSWORD</button>
+    </form>
+    <!-- The privacy note goes here once Nerdica has approved its wording. -->
+  </section>
+
+  <section id="in" hidden>
+    <p>Signed in as</p><p id="who"></p>
+    <a class="b hot" href="/">BACK TO THE GAMES</a>
+    <p class="line">Signing out copies your latest saves to your account, then clears them from this browser.</p>
+    <button id="leave" type="button">SIGN OUT</button>
+    <p class="line">Deleting your account removes your sign-in and every save kept with it. Saves in this browser stay.</p>
+    <button id="del" type="button">DELETE ACCOUNT</button>
+    <form id="sure" hidden>
+      <p>This cannot be undone.</p>
+      <label id="again">PASSWORD<input id="pass2" type="password" autocomplete="current-password"></label>
+      <div class="two"><button id="no" type="button" class="hot">KEEP ACCOUNT</button><button type="submit" id="yes">DELETE IT</button></div>
+    </form>
+  </section>
+</main>
+<script>
+"use strict";
+const $=i=>document.getElementById(i);
+try{const tv=localStorage.getItem('nmg.tone'),h=['#33ff66','#ffb000','#ffffff'][(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%3];document.documentElement.style.setProperty('--fg',h)}catch(e){}
+const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+const WHY={
+  'auth/invalid-credential':'That email and password do not match an account.','auth/wrong-password':'That email and password do not match an account.','auth/user-not-found':'That email and password do not match an account.',
+  'auth/invalid-email':'That does not look like an email address.','auth/missing-password':'Type your password too.','auth/missing-email':'Type your email address first.',
+  'auth/email-already-in-use':'There is already an account for that email. Press SIGN IN instead.','auth/weak-password':'Use at least 6 characters for the password.','auth/password-does-not-meet-requirements':'That password is too simple. Try a longer one.',
+  'auth/too-many-requests':'Too many tries. Wait a few minutes, then try again.','auth/network-request-failed':'No connection. Your games still save on this device.',
+  'auth/popup-blocked':'Your browser blocked the Google window. Allow pop-ups for this site, or use an email and password.',
+  'auth/user-mismatch':'That is a different Google account from the one you are signed in with.','auth/user-disabled':'That account has been turned off.',
+  'auth/operation-not-allowed':'Sign-in is not switched on yet.','auth/configuration-not-found':'Sign-in is not switched on yet.'};
+const quiet=['auth/popup-closed-by-user','auth/cancelled-popup-request'];
+let S=null;
+/* one thing at a time; the buttons wait meanwhile */
+async function run(f){say('');const bs=[...document.querySelectorAll('button')].filter(b=>!b.disabled);for(const b of bs)b.disabled=true;
+  try{await f()}catch(e){if(!quiet.includes(e.code))say(WHY[e.code]||'That did not work. Check your connection and try again.')}finally{for(const b of bs)b.disabled=false}}
+function show(){const u=S.user();$('wait').hidden=true;$('out').hidden=!!u;$('in').hidden=!u;if(u){$('who').textContent=u.email||u.displayName||'your account';$('again').hidden=!S.hasPassword();$('sure').hidden=true;$('del').hidden=false}}
+/* the home page then compares the saves and shows what can be continued */
+const done=()=>{location.href='/'};
+$('goog').onclick=()=>run(()=>S.google().then(done));
+$('form').onsubmit=e=>{e.preventDefault();run(()=>S.signIn($('email').value.trim(),$('pass').value).then(done))};
+$('new').onclick=()=>{if($('form').reportValidity())run(()=>S.signUp($('email').value.trim(),$('pass').value).then(done))};
+$('forgot').onclick=()=>run(async()=>{const m=$('email').value.trim();if(!m){say('Type your email address first.');$('email').focus();return}await S.reset(m);say('If there is an account for that email, a link to set a new password is on its way. Check your spam folder too.')});
+let force=false;
+$('leave').onclick=()=>run(async()=>{if(await S.leave(force)){location.href='/';return}
+  force=true;$('leave').textContent='SIGN OUT ANYWAY?';say('Some saves have not reached your account: either there is no connection, or a game has two saves to pick from on the home page. If you sign out now, those stay in this browser.')});
+$('del').onclick=()=>{$('del').hidden=true;$('sure').hidden=false;$('no').focus()};
+$('no').onclick=()=>{$('sure').hidden=true;$('del').hidden=false};
+$('sure').onsubmit=e=>{e.preventDefault();run(async()=>{await S.remove($('pass2').value);$('pass2').value='';show();say('Your account and its saves are deleted.')})};
+import('/sync.js').then(async m=>{S=m;await S.ready(true);show()}).catch(()=>{$('wait').textContent='Accounts cannot be reached right now. Your games still save on this device.'});
+</script>
+</body>
+</html>

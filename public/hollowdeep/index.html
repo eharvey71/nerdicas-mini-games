@@ -774,5 +774,6 @@ addEventListener('resize',wideFit);wideFit();
    Sound is held off for that press, because browsers only allow it after a real tap. */
 if(location.hash==='#continue'&&(()=>{try{const o=JSON.parse(localStorage.getItem('hollowdeep.save'));return o.g.lvl>0&&!!o.seen}catch(e){return false}})()){const b=[...document.querySelectorAll('button')].find(e=>e.textContent.startsWith('CONTINUE')&&!e.disabled),q=muted;muted=true;if(b)b.click();muted=q}
 </script>
+<script>/* signed in only: see /sync.js */try{if(localStorage.getItem('nmg.acct'))import('/sync.js').then(s=>s.play('hollowdeep')).catch(()=>{})}catch(e){}</script>
 </body>
 </html>

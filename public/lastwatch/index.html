@@ -679,5 +679,6 @@ loop();
    Sound is held off for that press, because browsers only allow it after a real tap. */
 if(location.hash==='#continue'&&(()=>{try{const o=JSON.parse(localStorage.getItem('lastwatch.save')),c=JSON.parse(localStorage.getItem('lastwatch.camp'));return o?o.units.length>0:c.squad.length>0}catch(e){return false}})()){const b=[...document.querySelectorAll('button')].find(e=>e.textContent.startsWith('CONTINUE')&&!e.disabled),q=vol;vol=0;if(b)b.click();vol=q}
 </script>
+<script>/* signed in only: see /sync.js */try{if(localStorage.getItem('nmg.acct'))import('/sync.js').then(s=>s.play('lastwatch')).catch(()=>{})}catch(e){}</script>
 </body>
 </html>

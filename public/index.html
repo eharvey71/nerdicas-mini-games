@@ -41,19 +41,33 @@ h1{font-family:var(--font-display);font-size:clamp(18px,5vw,28px);letter-spacing
 .conts .go{background:var(--fg);color:var(--bg);font-weight:700;font-size:14px;letter-spacing:.06em;padding:12px 10px}
 .conts a:hover .go,.conts a:active .go{background:var(--bg);color:var(--fg);outline:2px solid var(--fg);outline-offset:-2px}
 .conts a:focus-visible,#more:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
-#more{font:inherit;font-size:14px;font-weight:700;letter-spacing:.1em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px;cursor:pointer}
-#cont{display:flex;flex-direction:column;gap:12px}
-#cont[hidden],#more[hidden],#rest[hidden]{display:none}
+#more,.keep{font:inherit;font-size:14px;font-weight:700;letter-spacing:.1em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px;cursor:pointer}
+#cont,#asks{display:flex;flex-direction:column;gap:12px}
+#cont[hidden],#asks[hidden],#more[hidden],#rest[hidden]{display:none}
 .play{margin-top:auto;display:block;text-align:center;font-weight:700;letter-spacing:.15em;font-size:15px;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:12px;text-decoration:none}
 .play:hover,.play:active{background:var(--fg);color:var(--bg)}
 .play:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
+/* optional account: one line under the lead */
+.acct{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:14px;line-height:1.5}
+.acct a{color:var(--fg);border:2px solid var(--fg);padding:8px 12px;font-weight:700;letter-spacing:.08em;text-decoration:none}
+.acct a:active{background:var(--fg);color:var(--bg)}
+.acct span{flex:1 1 200px}
+/* two saves of one game: pick one, then confirm */
+.two{border:2px solid var(--fg);padding:12px;display:flex;flex-direction:column;gap:10px}
+.pick{font:inherit;text-align:left;color:var(--fg);background:var(--bg);border:2px dotted var(--fg);border-radius:0;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35}
+.pick[aria-pressed=true]{background:var(--fg);color:var(--bg);border-style:solid}
+.pick b{font-size:14px;letter-spacing:.08em}
+.keep:disabled{opacity:.6;border-style:dotted;cursor:default}
+.acct a:focus-visible,.pick:focus-visible,.keep:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
 footer{font-size:12px;line-height:1.5;border-top:2px solid var(--fg);padding-top:12px}
 </style>
 </head>
 <body>
 <main>
   <header><h1>Nerdica's mini-games</h1><button id="tone" type="button">TONE</button></header>
-  <p class="lead">Small games that run in the browser. No accounts, no downloads. Progress is kept on the device you play on. TONE sets the screen colour for the whole site.</p>
+  <p class="lead">Small games that run in the browser. No downloads, and no account needed. Progress is kept on the device you play on. TONE sets the screen colour for the whole site.</p>
+  <p class="acct"><a id="acct" href="account/">SIGN IN</a><span id="said" role="status">Optional. Carries your saves to your other devices.</span></p>
+  <section id="asks" hidden><h2 class="sec">Which save?</h2><p class="lead">These were played on two devices. Pick the one to keep. Nothing changes until you do.</p><ul id="two" class="conts"></ul></section>
   <section id="cont" hidden><h2 class="sec">Continue</h2><ul id="conts" class="conts"></ul><button id="more" type="button" hidden></button></section>
   <h2 class="sec" id="rest" hidden>Games</h2>
   <ul id="games" class="games"></ul>
@@ -478,7 +492,8 @@ function run(){if(still||raf)return;const tick=ts=>{raf=0;const live=shots.filte
    Each entry reads a game's own save and returns a short line on where the player is. It returns '' (or throws) when
    there is nothing to resume, and the game is then left out. Settings and best scores live under other names and are never read here.
    To add a game: have its save() also store Date.now() under '<slug>.when', and add an entry with the same checks its CONTINUE makes. */
-const read=k=>JSON.parse(localStorage.getItem(k)||'null');
+let from=null;   // another copy of the saves to read instead, by full name (see the account part below)
+const read=k=>JSON.parse((from?from[k]:localStorage.getItem(k))||'null');
 const num=v=>{if(!Number.isFinite(v))throw new Error('damaged save');return v},word=v=>{if(typeof v!=='string'||!v)throw new Error('damaged save');return v};
 const some=(n,one)=>`${num(n)} ${one}${n===1?'':'s'}`;
 const SAVED={
@@ -531,6 +546,47 @@ document.getElementById('more').onclick=()=>{allConts=true;showConts()};
 addEventListener('pageshow',e=>{if(e.persisted)showConts()});   // coming back from a game with the back button
 showConts();
 setTone();
+</script>
+<script>
+"use strict";
+/* ---------- optional account ----------
+   Only for a player who has signed in on this browser; nobody else loads any of it. The list above shows at once from this
+   browser's saves, and is drawn again when the account's copies have been compared. */
+(()=>{
+  let on=false;try{on=!!localStorage.getItem('nmg.acct')}catch(e){}if(!on)return;
+  const $=i=>document.getElementById(i),say=t=>{$('said').textContent=t};
+  $('acct').textContent='ACCOUNT';say('Signed in. Checking your saves...');
+  const told=(g,data)=>{from={};for(const k in data)from[g+'.'+k]=data[k];try{return SAVED[g]()||'A game that is over'}catch(e){return'A saved game'}finally{from=null}};
+  const here=g=>{const o={};for(const k of['save','camp']){const v=localStorage.getItem(g+'.'+k);if(v)o[k]=v}return o};
+  let S=null,busy=false;
+  function ask(list){
+    $('asks').hidden=!list.length;const ul=$('two');ul.textContent='';
+    for(const a of list){
+      const li=document.createElement('li'),h=document.createElement('b'),keep=document.createElement('button');let mine=null;li.className='two';h.textContent=GAMES.find(x=>x.slug===a.g).title;li.appendChild(h);
+      const opts=[['ON THIS DEVICE',told(a.g,here(a.g)),+localStorage.getItem(a.g+'.when')||0,true],['IN YOUR ACCOUNT',told(a.g,a.data),a.when,false]].map(([name,line,t,m])=>{
+        const b=document.createElement('button');b.type='button';b.className='pick';b.setAttribute('aria-pressed','false');
+        for(const [tag,x] of [['b',name],['span',line],['span',time(t)]])if(x){const e=document.createElement(tag);e.textContent=x;b.appendChild(e)}
+        b.onclick=()=>{mine=m;for(const o of opts)o.setAttribute('aria-pressed',String(o===b));keep.disabled=false;keep.textContent='KEEP THIS ONE, REPLACE THE OTHER'};li.appendChild(b);return b});
+      keep.type='button';keep.className='keep';keep.disabled=true;keep.textContent='PICK ONE ABOVE';
+      keep.onclick=()=>{keep.disabled=true;keep.textContent='SAVING...';S.choose(a,mine).then(go,()=>{keep.disabled=false;keep.textContent='TRY AGAIN';say('Could not reach your account. Both saves are still there.')})};
+      li.appendChild(keep);ul.appendChild(li)}
+  }
+  /* with the time of day, since both may have been played on the same day */
+  const time=t=>t>0?`${ago(t)}, ${new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}`:'';
+  async function go(){
+    if(busy)return;busy=true;
+    try{S=S||await import('/sync.js');
+      if(!await S.ready()){$('acct').textContent='SIGN IN';say('You were signed out. Your saves are still on this device.');return}
+      const {asks}=await S.sync();showConts();ask(asks);
+      say(asks.length?'Signed in. '+(asks.length===1?'One game has':asks.length+' games have')+' two saves to pick from.':'Signed in. Your saves are up to date.')}
+    catch(e){showConts();
+      if(S&&!S.user()&&!localStorage.getItem('nmg.acct')){$('acct').textContent='SIGN IN';say('You were signed out. Your saves are still on this device.')}
+      else say('Signed in, but your account cannot be reached right now. Games still save on this device.')}
+    finally{busy=false}
+  }
+  go();
+  addEventListener('pageshow',e=>{if(e.persisted)go()});addEventListener('online',go);
+})();
 </script>
 </body>
 </html>

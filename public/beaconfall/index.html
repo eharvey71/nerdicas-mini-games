@@ -527,5 +527,6 @@ setTone();setSnd();
   fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
   document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 </script>
+<script>/* signed in only: see /sync.js */try{if(localStorage.getItem('nmg.acct'))import('/sync.js').then(s=>s.play('beaconfall')).catch(()=>{})}catch(e){}</script>
 </body>
 </html>

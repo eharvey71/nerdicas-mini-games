@@ -754,5 +754,6 @@ render();
    Sound is held off for that press, because browsers only allow it after a real tap. */
 if(location.hash==='#continue'&&(()=>{try{const o=JSON.parse(localStorage.getItem('farlane.save'));return !!o.sys[o.at].n}catch(e){return false}})()){const b=[...document.querySelectorAll('button')].find(e=>e.textContent.startsWith('CONTINUE')&&!e.disabled),q=vol;vol=0;if(b)b.click();vol=q}
 </script>
+<script>/* signed in only: see /sync.js */try{if(localStorage.getItem('nmg.acct'))import('/sync.js').then(s=>s.play('farlane')).catch(()=>{})}catch(e){}</script>
 </body>
 </html>

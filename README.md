@@ -7,6 +7,8 @@ firebase.json            hosting config
 public/
   index.html             landing page (the list of games)
   404.html               not-found page
+  sync.js                optional accounts: sign-in and copies of saves
+  account/index.html     the sign-in page
   hollowdeep/index.html  Hollowdeep, a wireframe dungeon crawl
   regolith/index.html    Regolith, a vector moon lander
   marchlands/index.html  Marchlands, a turn-based territory war
@@ -48,6 +50,12 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
   Its links end in `#continue`; each game checks for that at the end of its script and goes straight into the save.
 - With a save, a game's title screen highlights CONTINUE, and its new-game button asks REPLACE SAVE? before starting over
   (`newOver` in each game). With no save the title screen is as it always was.
+- Accounts are optional. `public/sync.js` holds sign-in (Firebase Authentication) and the copying of saves (Cloud Firestore);
+  `public/account/` is the sign-in page. A visitor who has not signed in loads none of it. Games only ever write to the browser:
+  the script at the end of each game sends that save when the player leaves, and at most once a minute. The home page compares the
+  two sides, and asks when both have moved on. A new game that saves must be added to `GAMES` in `sync.js` and end with the same line.
+- The database rules are in `firestore.rules`. Pushing to main does not publish them: `firebase deploy --only firestore:rules`,
+  or paste them in the console under Firestore, Rules.
 - TONE (green, amber or white) is one setting for the whole site, stored in the browser as `nmg.tone`.
   The landing page and every game have a TONE key and read the same value.
 - A custom domain is added in the Firebase console under Hosting.
