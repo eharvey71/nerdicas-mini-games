@@ -199,6 +199,15 @@ const progress=()=>['mug','coffeeMade','key','coin','film','cam','loaded','bdoor
 const clock=()=>{const m=40+Math.min(19,Math.floor(progress()*19/14));return `11:${m} PM`};
 function save(){try{localStorage.setItem('stoppress.save',JSON.stringify(G));localStorage.setItem('stoppress.when',Date.now())}catch(e){}}
 const hasSave=()=>{try{return !!localStorage.getItem('stoppress.save')}catch(e){return false}};
+/* a save that is readable and not already finished */
+const canResume=()=>{try{const o=JSON.parse(localStorage.getItem('stoppress.save'));return !!ROOMN[o.room]&&!o.f.won}catch(e){return false}};
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function newGame(){
   G={room:'news',x:160,face:1,inv:[],f:{},moves:0,coinAt:['phone','coat','vend'][ri(3)],scisAt:['board','desk'][ri(2)]};
   verb=held=topics=null;lines=[];logN=-1;hintAt='';hintN=0;show(null);
@@ -623,7 +632,7 @@ function render(){
   if(!G){ln.appendChild(document.createTextNode('A point-and-click adventure'))}
   else{ln.appendChild(document.createTextNode(topics?'Choose what to say':sentence()));const w=document.createElement('span');w.className='w';w.textContent=`${ROOMN[G.room].replace('THE ','')} · ${clock()}`;ln.appendChild(w)}
   const vb=$('verbs');vb.textContent='';vb.className=topics?'topics':'';
-  if(!G){vb.appendChild(mkB('NEW GAME',newGame));const c=mkB('CONTINUE',loadGame);if(!hasSave())c.disabled=true,c.style.opacity=.35;vb.appendChild(c)}
+  if(!G){const sv=canResume(),[t,f]=newOver(sv,'NEW GAME',newGame,()=>{if(!G)render()});vb.appendChild(mkB(t,f));const c=mkB('CONTINUE',loadGame,sv?'on':'');if(!hasSave())c.disabled=true,c.style.opacity=.35;vb.appendChild(c)}
   else if(topics){for(const t of topics)vb.appendChild(mkB(t.t,()=>{sfx('talk');say('You ask '+t.t.toLowerCase()+'.');quote(t.say);G.moves++;render()}));vb.appendChild(mkB('THAT IS ALL',()=>{topics=null;save();render()}))}
   else for(const v of ['look','take','use','talk'])vb.appendChild(mkB(v.toUpperCase(),()=>{held=null;verb=verb===v?null:v;render()},verb===v&&!held?'on':''));
   const iv=$('inv');iv.textContent='';
@@ -654,7 +663,7 @@ render();
   document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
 /* opened from CONTINUE on the home page: press this game's own CONTINUE, so it starts in the saved game. With nothing to resume, the title screen stays.
    Sound is held off for that press, because browsers only allow it after a real tap. */
-if(location.hash==='#continue'&&(()=>{try{const o=JSON.parse(localStorage.getItem('stoppress.save'));return !!ROOMN[o.room]&&!o.f.won}catch(e){return false}})()){const b=[...document.querySelectorAll('button')].find(e=>e.textContent.startsWith('CONTINUE')&&!e.disabled),q=vol;vol=0;if(b)b.click();vol=q}
+if(location.hash==='#continue'&&canResume()){const b=[...document.querySelectorAll('button')].find(e=>e.textContent.startsWith('CONTINUE')&&!e.disabled),q=vol;vol=0;if(b)b.click();vol=q}
 </script>
 </body>
 </html>

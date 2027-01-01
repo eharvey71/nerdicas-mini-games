@@ -563,12 +563,19 @@ function drawTop(){const el=$('top');el.textContent='';if(mode!=='play'||!S){el.
 function drawNext(){const el=$('next');el.textContent='';if(!PH()||mode!=='play'||!S||S.phase!=='build'){el.hidden=true;return}el.hidden=false;
   el.appendChild(mk('span','nl','NEXT'));const c={};for(const ch of waveList(S.wave))c[ch]=(c[ch]||0)+1;
   for(const k of Object.keys(HEROES)){if(!c[k])continue;const b=mk('button','nh');b.type='button';b.setAttribute('aria-label',`${c[k]} ${HEROES[k].n}`);b.appendChild(pic(k,true,26,COL.hero));b.appendChild(mk('span','','\u00d7'+c[k]));b.onclick=()=>{sel='';info=HEROES[k].d;sfx('sel');refresh()};el.appendChild(b)}}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function drawPad(){const pad=$('pad'),go=$('go');pad.textContent='';go.textContent='';pads=[];pad.className='';const ph=PH();
   const btn=(par,t,f,keys,hot,span)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}par.appendChild(e);return e};
   const quit=par=>btn(par,Date.now()<sure?'SURE?':'QUIT',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh();setTimeout(refresh,3100)}},[]);
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('grimhold.save')}catch(e){}
-    btn(pad,'RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('grimhold.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn(pad,'NEW DUNGEON',newGame,['n','Enter'],true);
-    btn(pad,'CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('grimhold.save'));if(!S.fear)S.fear=new Array(N).fill(0);rank=S.rank;mode='play';lines=[];logN=-1;sel='';fx=[];repHide=true;roads();say(`You return to your dungeon before wave ${S.wave+1}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('grimhold.save');refresh()}}:null,['c']);return}
+    btn(pad,'RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('grimhold.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'NEW DUNGEON',newGame,()=>{if(mode==='title')refresh()});btn(pad,t,f,sv?['n']:['n','Enter'],!sv)}
+    btn(pad,'CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('grimhold.save'));if(!S.fear)S.fear=new Array(N).fill(0);rank=S.rank;mode='play';lines=[];logN=-1;sel='';fx=[];repHide=true;roads();say(`You return to your dungeon before wave ${S.wave+1}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('grimhold.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.phase==='over'){btn(pad,'NEW DUNGEON',title,['n','Enter'],true,3);return}
   const wavePad=par=>{btn(par,armed?(ph?'PICK ONE':'BOLT: PICK A HERO'):`BOLT (${S.bolt})`,S.bolt>0?()=>{armed=!armed;sfx('sel');refresh()}:null,['b'],armed);btn(par,(ph?'':'SPEED: ')+['SLOW','NORMAL','FAST'][speed],()=>{speed=(speed+1)%3;try{localStorage.setItem('grimhold.speed',speed)}catch(e){}sfx('sel');refresh()},['f']);btn(par,paused?'RESUME':'PAUSE',()=>{paused=!paused;sfx('sel');refresh()},['p',' '])};
   const logBtn=()=>{const n=lines.slice(seenN).filter(l=>l[1]==='bad').length,e=btn(go,n?`LOG ${n}`:'LOG',()=>{sheet='log';refresh()},['l']);e.classList.add('logb');if(n)e.classList.add('alert');e.setAttribute('aria-label',n?`Log, ${n} new things to read`:'Log')};

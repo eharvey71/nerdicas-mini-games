@@ -491,11 +491,18 @@ function drawTx(){const el=$('tx');if(mode!=='play'||!S){el.textContent='';txN=-
   if(txN<0||txN>tx.length){el.textContent='';txN=0}for(;txN<tx.length;txN++){const l=tx[txN];el.appendChild(mk('div',l[1]+(l[0]?'':' gap'),l[0]||'\u00a0'))}el.scrollTop=el.scrollHeight}
 const title=()=>{mode='title';S=null;sheet='';show([['MOON SURVIVAL','big'],['A text adventure from 1981, with pictures']]);refresh()};
 function run(c){wake();command(c);const i=$('line');if(i&&WIDE.matches)i.focus()}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function drawPad(){const pad=$('pad');pad.textContent='';pad.className='c6';
   const btn=(t,f,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)for(const c of cls.split(' '))e.classList.add(c);if(!f)e.disabled=true;else e.onclick=()=>{wake();e.blur();f()};pad.appendChild(e);return e};
   $('cmd').hidden=mode!=='play'||!S||!!S.over;
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('moonsurvival.save')}catch(e){}
-    btn('START',newGame,true,3);btn('CONTINUE',sv?()=>{try{const d=JSON.parse(localStorage.getItem('moonsurvival.save'));if(!d.S||!d.S.M)throw 0;S=d.S;tx=d.tx||[];mode='play';txN=-1;show(null);refresh()}catch(e){localStorage.removeItem('moonsurvival.save');refresh()}}:null,false,3);return}
+    {const [t,f]=newOver(sv,'START',newGame,()=>{if(mode==='title')refresh()});btn(t,f,!sv,3)}btn('CONTINUE',sv?()=>{try{const d=JSON.parse(localStorage.getItem('moonsurvival.save'));if(!d.S||!d.S.M)throw 0;S=d.S;tx=d.tx||[];mode='play';txN=-1;show(null);refresh()}catch(e){localStorage.removeItem('moonsurvival.save');refresh()}}:null,sv,3);return}
   if(S.over){btn('TRY AGAIN',newGame,true,3);btn('TITLE',title,false,3);return}
   if(S.ask){const have=[];for(let i=1;i<=14;i++)if(S.O[i]===99)have.push(i);for(const i of have)btn('USE '+WORD[i],()=>run('USE '+WORD[i]),false,3,'use');if(have.length%2)btn('',null,false,3).style.visibility='hidden';btn('DO NOTHING',()=>run('WAIT'),false,6,'quiet');return}
   const m=S.M[S.P];'NSEWUD'.split('').forEach((c,k)=>btn(c,()=>run(c),false,0,m[k]?(k>3?'dir ud':'dir'):'dir poor'));

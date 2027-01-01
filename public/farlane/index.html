@@ -299,6 +299,13 @@ function newRun(goal){
 const here=()=>S.sys[S.at];
 function see(){const s=here();s.seen={day:S.day,pr:GOODS.map((_,g)=>price(S.at,g))}}
 function save(){try{localStorage.setItem('farlane.save',JSON.stringify(S));localStorage.setItem('farlane.when',Date.now())}catch(e){}}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function hasSave(){try{return !!localStorage.getItem('farlane.save')}catch(e){return false}}
 function loadRun(){try{S=JSON.parse(localStorage.getItem('farlane.save'))}catch(e){S=null}if(!S)return;lines=[];logN=-1;prevS={};flashT={};F=null;meet=null;sub='';mode='dock';show(null);say(`DOCKED AT ${here().n}.`);render()}
 function wipe(){try{localStorage.removeItem('farlane.save')}catch(e){}}
@@ -672,7 +679,7 @@ function ui(){
   const mkB=(t,f,keys,dis,hot)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};if(keys)pads.push({keys,f})}return e};
   const btn=(t,f,keys,dis,hot,span)=>{const e=mkB(t,f,keys,dis,hot);if(span)e.classList.add('s'+span);pad.appendChild(e);return e};
   const fresh=()=>{if(mode==='dock'&&Date.now()>sure){sure=Date.now()+3000;render();setTimeout(render,3100)}else{sure=0;mode='goal';sub='';show(goalRows());render()}};
-  if(mode==='title'){btn('NEW RUN',()=>{mode='goal';show(goalRows());render()},['n','Enter'],false,true);btn('CONTINUE',hasSave()?loadRun:null,['c']);btn('·',null);return}
+  if(mode==='title'){const sv=hasSave(),[t,f]=newOver(sv,'NEW RUN',()=>{mode='goal';show(goalRows());render()},()=>{if(mode==='title')render()});btn(t,f,sv?['n']:['n','Enter'],false,!sv);btn('CONTINUE',sv?loadRun:null,sv?['c','Enter']:['c'],false,sv);btn('·',null);return}
   if(mode==='goal'){for(const k of ['debt','flag','rank'])btn(GOALS[k].n,()=>newRun(k),[String('debt flag rank'.split(' ').indexOf(k)+1)]);return}
   if(mode==='dead'||mode==='won'){btn('NEW RUN',()=>{mode='goal';show(goalRows());render()},['n','Enter'],false,true,3);return}
   if(mode==='meet'){btn('FIGHT',()=>startFight(meet),['f','Enter'],false,true);btn(`RUN ${runPct()}%`,meetRun,['r']);btn('DUMP CARGO',meetDump,['d'],used()<3);return}

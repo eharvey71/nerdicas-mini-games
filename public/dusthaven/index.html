@@ -415,6 +415,13 @@ function best(v){try{const k='dusthaven.best.'+S.goal,b=+localStorage.getItem(k)
 function win(t){mode='won';wipe();sfx('win');const b=best(S.month);show([['COLONY SECURE','big'],[t],[`Month ${S.month}. ${S.pop} colonists. ${S.dead} lost along the way.`],[`Quickest so far: month ${b}.`]]);render()}
 function lose(big,t){mode='dead';wipe();sfx('die');show([[big,'big'],[t],[`Month ${S.month}. ${S.dead} lost.`]]);render()}
 function save(){try{localStorage.setItem('dusthaven.save',JSON.stringify(S,(k,v)=>v instanceof Uint8Array?Array.from(v):v));localStorage.setItem('dusthaven.when',Date.now())}catch(e){}}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function hasSave(){try{return !!localStorage.getItem('dusthaven.save')}catch(e){return false}}
 function wipe(){try{localStorage.removeItem('dusthaven.save')}catch(e){}}
 function load(){try{S=JSON.parse(localStorage.getItem('dusthaven.save'))}catch(e){S=null}if(!S)return;S.ter=Uint8Array.from(S.ter);S.tube=Uint8Array.from(S.tube);begin(true)}
@@ -530,7 +537,7 @@ function ui(){
   if(wantLand()!==land||$('tick').hidden!==!(mode==='play'&&!land)||$('pal').hidden!==!(mode==='play'&&!land&&!sheet&&drawer))resize();
   const btn=(t,f,dis,hot,span,sel)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(sel)e.classList.add('sel');if(span)e.classList.add('s'+span);if(dis||!f)e.disabled=true;else e.onclick=()=>{wake();e.blur();f()};pad.appendChild(e)};
   const toGoal=()=>{mode='goal';show([['PICK A GOAL','big'],...Object.values(GOALS).map(g=>[g.n+': '+g.d])]);render()};
-  if(mode==='title'){btn('NEW COLONY',toGoal,false,true);btn('CONTINUE',hasSave()?load:null);btn('·',null);return}
+  if(mode==='title'){const sv=hasSave(),[t,f]=newOver(sv,'NEW COLONY',toGoal,()=>{if(mode==='title')render()});btn(t,f,false,!sv);btn('CONTINUE',sv?load:null,false,sv);btn('·',null);return}
   if(mode==='goal'){for(const k in GOALS)btn(GOALS[k].n,()=>{gen(k);begin(false)});return}
   if(mode!=='play'){btn('NEW COLONY',toGoal,false,true,3);return}
   /* two side-scrolling rows of like with like: what keeps people alive, then the colony itself. The pad is rebuilt on every change, so each row's scroll position is kept. */

@@ -450,6 +450,13 @@ const snap=()=>JSON.stringify(S,(k,v)=>k==='undo'?undefined:v instanceof Uint8Ar
 function save(){try{localStorage.setItem('cryptward.save',snap());localStorage.setItem('cryptward.when',Date.now())}catch(e){}}
 function saveCamp(){try{if(camp){localStorage.setItem('cryptward.camp',JSON.stringify(camp));localStorage.setItem('cryptward.when',Date.now())}else localStorage.removeItem('cryptward.camp')}catch(e){}}
 function undo(){if(busy||!S.undo)return;S=JSON.parse(S.undo);S.reg=Uint8Array.from(S.reg);S.vis=Uint8Array.from(S.vis);camp=S.camp;S.undo=null;menu='';aim=null;dice=null;sfx('sel');say(`${H().n}'S MOVE IS TAKEN BACK.`);focus(H().cell);render()}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function hasSave(){try{return !!(localStorage.getItem('cryptward.save')||localStorage.getItem('cryptward.camp'))}catch(e){return false}}
 function wipe(){try{localStorage.removeItem('cryptward.save')}catch(e){}}
 function load(){
@@ -743,7 +750,7 @@ function ui(){
   const pad=$('pad');pad.textContent='';pads=[];
   const btn=(t,f,keys,dis,hot,span)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(span)e.classList.add('s'+span);if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};if(keys)pads.push({keys,f})}pad.appendChild(e)};
   const toPick=()=>{mode='pick';show([['PICK YOUR HEROES','big'],['Fewer heroes means fewer monsters and fewer cunning turns.'],['The same party plays quest after quest.']]);render()};
-  if(mode==='title'){btn('NEW CAMPAIGN',toPick,['n','Enter'],false,true);btn('CONTINUE',hasSave()?load:null,['c']);btn('·',null);return}
+  if(mode==='title'){const sv=hasSave(),[t,f]=newOver(sv,'NEW CAMPAIGN',toPick,()=>{if(mode==='title')render()});btn(t,f,sv?['n']:['n','Enter'],false,!sv);btn('CONTINUE',sv?load:null,sv?['c','Enter']:['c'],false,sv);btn('·',null);return}
   if(mode==='brief'){btn('BEGIN',begin,['Enter',' ','b'],false,true,3);return}
   if(mode==='shop'){
     camp.sel.forEach((hi,i)=>btn(HEROES[hi].n,()=>{shopH=i;sfx('sel');render()},[String(i+1)],false,i===shopH));for(let i=camp.sel.length%3;i%3;i++)btn('·',null);

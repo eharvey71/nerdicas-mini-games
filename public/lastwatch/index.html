@@ -603,12 +603,20 @@ function drawHint(){const h=$('hint');let t='';
     else if(!u.ap)t=`${u.name} has no actions left. Tap another soldier, or END TURN.`;
     else t=`${u.name}, ${K(u).n}: ${u.ap} action${u.ap>1?'s':''}. Tap blue to move`+(u.ap>1?', yellow to dash':'')+', a hostile to aim. Numbers over hostiles are the chance to hit.'}
   h.textContent=t}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function drawPad(){const pad=$('pad');pad.textContent='';
   const btn=(t,f,hot,span)=>{const e=mk('button',hot?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else e.onclick=()=>{wake();e.blur();f()};pad.appendChild(e);return e};
   if(mode!=='play'){let sv=false;try{sv=!!localStorage.getItem('lastwatch.save')}catch(e){}
-    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('lastwatch.rank',rank)}catch(e){}sfx('sel');refresh()},false,2);btn('MISSION: '+OBN[objSel],()=>{objSel=(objSel+1)%6;try{localStorage.setItem('lastwatch.obj',objSel)}catch(e){}sfx('sel');refresh()},false,2);btn('START',()=>{if(objSel===5)newCamp();else{camp=null;saveCamp()}newMission()},true,2);
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('lastwatch.rank',rank)}catch(e){}sfx('sel');refresh()},false,2);btn('MISSION: '+OBN[objSel],()=>{objSel=(objSel+1)%6;try{localStorage.setItem('lastwatch.obj',objSel)}catch(e){}sfx('sel');refresh()},false,2);
     let cs=null;try{cs=JSON.parse(localStorage.getItem('lastwatch.camp')||'null')}catch(e){}
-    btn(cs&&!sv?`CONTINUE M${cs.n+1}/${CAMPN}`:'CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('lastwatch.save'));rank=S.rank;camp=S.ci?cs:null;mode='play';lines=[];logN=-1;sel=(live(0)[0]||{id:0}).id;look();lookAt(S.units[sel].x,S.units[sel].y-2);say('Mission resumed.','gold');show(null);refresh()}catch(e){localStorage.removeItem('lastwatch.save');refresh()}}:cs?()=>{camp=cs;rank=camp.rank;newMission()}:null,false,2);return}
+    const has=sv||!!cs;{const [t,f]=newOver(has,'START',()=>{if(objSel===5)newCamp();else{camp=null;saveCamp()}newMission()},()=>{if(mode==='title')refresh()});btn(t,f,!has,2)}
+    btn(cs&&!sv?`CONTINUE M${cs.n+1}/${CAMPN}`:'CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('lastwatch.save'));rank=S.rank;camp=S.ci?cs:null;mode='play';lines=[];logN=-1;sel=(live(0)[0]||{id:0}).id;look();lookAt(S.units[sel].x,S.units[sel].y-2);say('Mission resumed.','gold');show(null);refresh()}catch(e){localStorage.removeItem('lastwatch.save');refresh()}}:cs?()=>{camp=cs;rank=camp.rank;newMission()}:null,has,2);return}
   if(S.over){if(S.ci&&camp&&!S.campDone)btn(`NEXT MISSION (${camp.n+1} OF ${CAMPN})`,()=>newMission(),true,4);else btn(S.ci?'BACK TO THE TITLE':'NEW MISSION',()=>{mode='title';show([['LASTWATCH','big'],['Four soldiers, one wreck, and a way home.']]);refresh()},true,4);return}
   const u=me(),can=u&&u.ap>0&&!busy,od=tgt>=0?cache.aims[tgt]:null,left=live(0).filter(s=>s.ap>0).length;
   btn(od?`FIRE ${od.p}%`:'FIRE',can&&od?()=>run(()=>doFire(u,S.units[tgt])):null,!!od);

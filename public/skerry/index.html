@@ -386,6 +386,13 @@ function log(s){lines.push(s);if(lines.length>300){lines.splice(0,100);logN=-1}}
 function packBits(a){let s='';for(let i=0;i<a.length;i+=8){let b=0;for(let j=0;j<8;j++)b|=(a[i+j]?1:0)<<j;s+=String.fromCharCode(b)}return btoa(s)}
 function unpackBits(t,n){const s=atob(t),a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=(s.charCodeAt(i>>3)>>(i&7))&1;return a}
 function save(){if(lair||mode!=='play')return;try{localStorage.setItem('skerry.save',JSON.stringify(S.adv?{S,e:packBits(exps[0]),e2:packBits(exps[1])}:{S,e:packBits(explored)}));localStorage.setItem('skerry.when',Date.now())}catch(e){}}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 const hasSave=()=>{try{return !!localStorage.getItem('skerry.save')}catch(e){return false}};
 function loadGame(){
   try{const o=JSON.parse(localStorage.getItem('skerry.save'));S=o.S;isles=[genWorld(S.seed)];exps=[unpackBits(o.e,WN*WN)];if(S.adv){isles[1]=genWorld(S.seed2,true);exps[1]=unpackBits(o.e2,WN*WN)}world=isles[S.isle||0];explored=exps[S.isle||0];lair=null;lairF=[];menu=null;mode='play';lines=[];logN=-1;show(null);log('You wake on the island, the fog a little closer.');quest()}
@@ -659,7 +666,7 @@ function ui(){
   const btn=(t,f,keys,dis,hot)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e)};
   const modeBtn=()=>btn(adv?'MODE: ADVANCED':'MODE: CLASSIC',()=>{adv=!adv;try{localStorage.setItem('skerry.adv',adv?1:0)}catch(e){}sfx('step');log(adv?'ADVANCED: a second island and beacon reached by boat, lairs with several floors, and town jobs.':'CLASSIC: one island, three lairs, one beacon.');render()},['v']);
   const fresh=()=>{if(mode==='play'&&Date.now()>sure){sure=Date.now()+3000;render();setTimeout(()=>render(),3100)}else if(mode==='play'){sure=0;if(!lair)save();S=null;lair=null;menu=null;showMap=false;mode='title';show([['SKERRY','big'],['Pick the mode, then NEW ISLAND.'],['CONTINUE returns to the island you left.']]);log('Back at the start. MODE switches between CLASSIC and ADVANCED.');render()}else{sure=0;newGame()}};
-  if(mode==='title'){btn('NEW ISLAND',newGame,['n','Enter']);btn('CONTINUE',hasSave()?loadGame:null,['c']);modeBtn();return}
+  if(mode==='title'){const sv=hasSave(),[t,f]=newOver(sv,'NEW ISLAND',newGame,()=>{if(mode==='title')render()});btn(t,f,sv?['n']:['n','Enter']);btn('CONTINUE',sv?loadGame:null,sv?['c','Enter']:['c'],false,sv);modeBtn();return}
   if(mode==='dead'||mode==='won'){btn('NEW ISLAND',newGame,['n','Enter'],false,true);btn('·',null);modeBtn();return}
   if(menu){menu.forEach((m,i)=>btn(m.t,m.f,m.hot?['Escape','l']:[String(i+1)],m.dis,m.hot));return}
   const k=siteHere(),s=k>=0?world.sites[k]:null,lt=lair?lair.t[S.y*lair.w+S.x]:-1,onExit=lt===EXIT||lt===UP||lt===DOWN;

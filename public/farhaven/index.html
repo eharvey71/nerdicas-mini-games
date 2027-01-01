@@ -450,10 +450,17 @@ function drawHint(){const h=$('hint');let t='';
     else{const L=legOf(S.at,S.to),rem=Math.max(0,L.dist-S.prog),dd=Math.ceil(rem/P.v);t=`${P.n}: about ${dd} more day${dd===1?'':'s'} on this leg, using ${Math.ceil(dd*P.f)} fuel. Food lasts ${fd} days. `+(dl<need?`You are BEHIND: ${Math.ceil(need)} days to fly, ${dl} left. BURN to catch up.`:`${dl-Math.ceil(need)} days in hand.`)}}
   h.textContent=t}
 let pads=[];
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function drawPad(){const pad=$('pad');pad.textContent='';pads=[];
   const btn=(t,f,keys,hot,span)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('farhaven.save')}catch(e){}
-    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('farhaven.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);btn('NEW VOYAGE',newGame,['n','Enter'],true);btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('farhaven.save'));rank=S.rank;mode='play';lines=[];logN=-1;going=false;course=false;showMap=false;say(`You take the helm again on day ${S.day}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('farhaven.save');refresh()}}:null,['c']);return}
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('farhaven.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'NEW VOYAGE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('farhaven.save'));rank=S.rank;mode='play';lines=[];logN=-1;going=false;course=false;showMap=false;say(`You take the helm again on day ${S.day}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('farhaven.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){btn('NEW VOYAGE',()=>{mode='title';S=null;show([['FARHAVEN','big'],['A hundred sleepers. Nine jumps. One window.']]);refresh()},['n','Enter'],true,3);return}
   if(S.ev){S.ev.opts.forEach((o,i)=>btn(o.t,o.dis?null:()=>choose(i),[String(i+1)],i===0,S.ev.opts.length===2&&i===1?2:0));return}
   const rat=()=>btn(S.ration?'RATIONS: HALF':'RATIONS: FULL',()=>{S.ration=1-S.ration;sfx('sel');say(S.ration?'Half rations: food lasts twice as long, but the crew weaken and heal slowly.':'Full rations again.','');after()},['h']);

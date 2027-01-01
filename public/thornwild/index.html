@@ -498,13 +498,20 @@ function drawHint(){const h=$('hint');h.textContent='';
   if(info)h.appendChild(mk('div','',info));
   else if(S.msg)h.appendChild(mk('div',S.msg[1],S.msg[0]));
   else h.appendChild(mk('div','',S.held?'You are pinned down. STAY to end the turn.':S.ph==='start'?'ROLL TO MOVE, or STAY where you are. The die decides how well you can steer this turn.':S.mp<2?'No moves left. END TURN.':'Tap a lit hex to walk there, then END TURN.'))}
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
   const btn=(t,f,keys,hot,span)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
   const title=()=>{mode='title';S=null;sheet='';dirty=true;show([['THORNWILD','big'],['Lost, on foot, in the wilderness.']]);refresh()};
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('thornwild.save')}catch(e){}pad.className='c2';
     btn('SCENARIO: '+SCEN[scen].n,()=>{scen=(scen+1)%SCEN.length;try{localStorage.setItem('thornwild.scen',scen)}catch(e){}sfx('sel');refresh()},['g'],false,2);
     btn(fog?'FOG: ON':'FOG: OFF',()=>{fog=1-fog;try{localStorage.setItem('thornwild.fog',fog)}catch(e){}sfx('sel');refresh()},['o']);btn(enc?'ENCOUNTERS: ON':'ENCOUNTERS: OFF',()=>{enc=1-enc;try{localStorage.setItem('thornwild.enc',enc)}catch(e){}sfx('sel');refresh()},['e']);
-    btn('SET OUT',()=>{newGame();centre()},['n','Enter'],true);btn('CONTINUE',sv?()=>{try{load();mode='play';lines=[];logN=-1;seenN=0;info='';say(`You take it up again on turn ${S.turn}.`,'gold');show(null);centre();refresh()}catch(e){localStorage.removeItem('thornwild.save');refresh()}}:null,['c']);return}
+    {const [t,f]=newOver(sv,'SET OUT',()=>{newGame();centre()},()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}btn('CONTINUE',sv?()=>{try{load();mode='play';lines=[];logN=-1;seenN=0;info='';say(`You take it up again on turn ${S.turn}.`,'gold');show(null);centre();refresh()}catch(e){localStorage.removeItem('thornwild.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW JOURNEY',title,['n','Enter'],true);return}
   pad.className=ph?'c5':'c3';
   if(S.ph==='start'){btn(ph?'ROLL':'ROLL TO MOVE',S.held?null:()=>{info='';rollMove()},['r','Enter'],true);btn('STAY',camp_,['c'],!!S.held)}

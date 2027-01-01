@@ -58,7 +58,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 #log div:last-child::before{content:"> "}
 #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px 2px;min-height:46px;cursor:pointer}
-button:active{background:var(--fg);color:var(--bg)}
+button:active,button.hot{background:var(--fg);color:var(--bg)}
 button:focus-visible{outline:2px dashed var(--fg);outline-offset:2px}
 button:disabled{border-style:dotted;opacity:.35;cursor:default}
 #side{display:contents}#side>*{flex-shrink:0}
@@ -632,6 +632,13 @@ function banner(l){
 }
 
 /* ---------- UI ---------- */
+/* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
+   Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
+let askT=0;
+function newOver(saved,label,go,redraw){
+  return [saved&&Date.now()<askT?'REPLACE SAVE?':label,!saved?go:()=>{const now=Date.now();
+    if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
+}
 function buttons(){
   if(help)return[{t:'CLOSE',k:['Escape','h','x'],f:()=>{help=false;render()}}];
   if(codeUI){
@@ -646,7 +653,7 @@ function buttons(){
     return[many?{t:'\u25C0 LEVEL',k:['ArrowLeft','ArrowUp','a','w'],f:go(-1)}:null,{t:'CLOSE MAP',k:['m','Escape','x',' ','Enter'],f:()=>{showMap=false;render()}},many?{t:'LEVEL \u25B6',k:['ArrowRight','ArrowDown','d','s'],f:go(1)}:null];
   }
   const helpB={t:'HELP',k:['h'],f:()=>{help=true;render()}},hueB={t:'TONE',k:['u'],f:hue},mapB={t:'MAP',k:['m'],f:()=>{showMap=true;mapD=g.depth;render()}};
-  if(mode==='title')return[{t:'NEW DELVE',k:['n'],f:newGame},hasSave()?{t:'CONTINUE',k:['c','Enter'],f:loadGame}:null,hueB,{t:'ENTER CODE',k:['k'],f:()=>{codeUI='enter';render()}},null,helpB];
+  if(mode==='title'){const sv=hasSave(),[t,f]=newOver(sv,'NEW DELVE',newGame,()=>{if(mode==='title')render()});return[{t,k:['n'],f},sv?{t:'CONTINUE',k:['c','Enter'],f:loadGame,hot:1}:null,hueB,{t:'ENTER CODE',k:['k'],f:()=>{codeUI='enter';render()}},null,helpB]}
   if(mode==='create')return[{t:'FIGHTER',k:['f'],f:()=>accept('F')},{t:'MAGE',k:['m'],f:()=>accept('M')},{t:'THIEF',k:['t'],f:()=>accept('T')},{t:'REROLL',k:['r'],f:newGame},null,helpB];
   if(mode==='inn')return[{t:'DESCEND',k:['Enter',' ','ArrowDown'],f:enterDungeon},{t:'TRADE GOLD',k:['t'],f:trade},{t:'SHOP',k:['b'],f:shop},mapB,{t:'SAVE & QUIT',k:['q'],f:()=>{save();g=null;mon=null;showMap=false;mode='title';lines=[];render()}},{t:'SAVE CODE',k:['k'],f:()=>{save();codeUI='show';render()}},hueB,helpB];
   if(mode==='dead')return[{t:'NEW DELVE',k:['n','Enter'],f:newGame},hueB,helpB];
@@ -740,7 +747,7 @@ function render(){
   for(const s of(mode==='title'?['Somewhere below, gold. Somewhere below that, worse.','Twenty levels down, a dead king wears a crown.']:showMap?['U up   D down   F fountain   T throne','A altar  P pit  X teleporter  C cube  K king','Gaps in walls are doors. The arrow is you.']:lines)){const e=document.createElement('div');e.textContent=s;lg.appendChild(e)}
   // pad
   cur=buttons();const pad=$('pad');pad.textContent='';
-  cur.forEach(b=>{const e=document.createElement('button');e.type='button';if(b){e.textContent=b.t;e.onclick=()=>{if(busy)return;wake();e.blur();b.f()}}else{e.disabled=true;e.textContent='·'}pad.appendChild(e)});
+  cur.forEach(b=>{const e=document.createElement('button');e.type='button';if(b){e.textContent=b.t;if(b.hot)e.className='hot';e.onclick=()=>{if(busy)return;wake();e.blur();b.f()}}else{e.disabled=true;e.textContent='·'}pad.appendChild(e)});
   if(g&&mode==='inn')save();
   if(winB){winB=false;lvUp=null;banner({stay:1,lines:[['VICTORY'],['THE CROWN','big'],[`Level ${g.lvl} ${kit().n}. ${g.kills} kills. ${g.steps} steps.`],['The deep is yours. Tap to go on.']]})}
   else if(lvUp){const l=lvUp;lvUp=null;banner(l)}

@@ -46,6 +46,8 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
   (see `SAVED` in the script of `public/index.html`) and shows nothing when there is nothing to resume.
   A game's `save()` also stores the time under `<slug>.when`. A new game that saves needs both to be listed.
   Its links end in `#continue`; each game checks for that at the end of its script and goes straight into the save.
+- With a save, a game's title screen highlights CONTINUE, and its new-game button asks REPLACE SAVE? before starting over
+  (`newOver` in each game). With no save the title screen is as it always was.
 - TONE (green, amber or white) is one setting for the whole site, stored in the browser as `nmg.tone`.
   The landing page and every game have a TONE key and read the same value.
 - A custom domain is added in the Firebase console under Hosting.
