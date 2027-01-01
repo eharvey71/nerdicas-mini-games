@@ -11,12 +11,12 @@ public/
   404.html               not-found page
   hollowdeep/index.html  Hollowdeep, a wireframe dungeon crawl
   regolith/index.html    Regolith, a vector moon lander
-  marchlands/index.html  Marchlands, a turn-based territory war
+  marchlands/index.html  Gamblelands, a turn-based territory war (was Marchlands; the address and setting names stay marchlands)
   skerry/index.html      Lumenor, a tiny top-down island quest (was Skerry; the address and save names stay skerry)
-  farlane/index.html     Farlane, a space trading run with wireframe combat and docking
+  farlane/index.html     Mercanova, a space trading run with wireframe combat and docking (was Farlane; the address and save names stay farlane)
   longshot/index.html    Longshot, an artillery duel for one or two players
   underdeck/index.html   Underdeck, a first-person maze shooter (work in progress)
-  cryptward/index.html   Cryptward, a dungeon board game
+  cryptward/index.html   Champion Quest, a dungeon board game (was Cryptward; the address and save names stay cryptward)
   stoppress/index.html   Stop the Press, a point-and-click adventure (work in progress)
 ```
 
