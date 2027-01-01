@@ -448,7 +448,7 @@ const PH=()=>!WIDE.matches;
 const C={sea:'#6cb8ff',sand:'#ffd866',leaf:'#2fe05a',wood:'#e0b56a',fire:'#ff9a9a',gold:'#ffdc6b',white:'#fff',grey:'#b3b3b3',dim:'#6a6a6a'};
 /* two looks: pixel art (pixel.js), or the glowing line drawing below, after the old monitors. LOOKS holds the names players see.
    The choice stays on this device, apart from the save */
-const LOOKS={pixel:'PIXEL ART',lines:'PHOSPHOR'};
+const LOOKS={pixel:'PIXEL ART',lines:'GREEN PHOSPHOR'};
 let look='pixel',pxLast=0;try{if(localStorage.getItem('castaway.look')==='lines')look='lines'}catch(e){}
 const ART=typeof CastawayArt==='undefined'?null:CastawayArt,PIX=()=>!!ART&&look==='pixel',OTHER=()=>LOOKS[PIX()?'lines':'pixel'];
 const STILL=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
