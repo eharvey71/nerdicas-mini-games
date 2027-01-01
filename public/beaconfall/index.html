@@ -346,7 +346,10 @@ function win(){
   show([['THE LIGHT IS LIT','big'],[S.limit?`The ship turns for the harbour with ${left} minutes to spare.`:`It took you ${S.t} minutes. Try it against the clock.`],[S.limit?(isBest?`A new best for ${k}.`:`Best for ${k}: ${best[k]} minutes to spare.`):'']]);render();
 }
 function lose(){mode='lost';sfx('die');wipe();say('Out in the dark, timber breaks on rock.','bad');show([['TOO LATE','big'],['The ship came in with no light to steer by.'],[`You were at ${PLACE[S.at].toLowerCase()}. The island will be different next time.`]]);render()}
-function save(){if(mode==='play')try{localStorage.setItem('beaconfall.save',JSON.stringify(S));localStorage.setItem('beaconfall.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(mode==='play')try{localStorage.setItem('beaconfall.save',JSON.stringify(Object.assign({},S,{log:recent()})));localStorage.setItem('beaconfall.when',Date.now())}catch(e){}}
 function wipe(){try{localStorage.removeItem('beaconfall.save')}catch(e){}}
 
 /* ---------- log, status, notebook ---------- */
@@ -358,7 +361,7 @@ const clock=m=>{const t=16*60+m;return `${Math.floor(t/60)}:${String(t%60).padSt
 let sure=0;
 function render(){
   const lg=$('log');if(logN<0){lg.textContent='';logN=0}
-  for(;logN<lines.length;logN++){const e=mkE('div','new '+lines[logN][1],lines[logN][0]);lg.appendChild(e)}lg.scrollTop=lg.scrollHeight;
+  for(;logN<lines.length;logN++){const e=mkE('div',(logN<(lines.old||0)?'':'new ')+lines[logN][1],lines[logN][0]);lg.appendChild(e)}lg.scrollTop=lg.scrollHeight;
   const st=$('stat');st.textContent='';const now=Date.now();
   const grp=l=>{const g=mkE('div','grp');g.appendChild(mkE('span','gl',l));st.appendChild(g);return g};
   const it=(g,k,label,val,num,cls)=>{val=String(val);const p=prevS[k];if(p&&p.val!==val)flashT[k]={until:now+900,dUntil:now+1900,d:typeof num==='number'&&typeof p.num==='number'?num-p.num:0};prevS[k]={val,num};
@@ -520,7 +523,7 @@ if(!still)setInterval(()=>{if(!document.hidden)draw()},110);
 try{const v=localStorage.getItem('beaconfall.vol');if(v!==null)vol=clamp(+v||0,0,2);const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%HUES.length;best=JSON.parse(localStorage.getItem('beaconfall.best')||'{}')||{}}catch(e){best={}}
 setTone();setSnd();
 {let old=null;try{old=JSON.parse(localStorage.getItem('beaconfall.save')||'null')}catch(e){}
- if(old&&old.at&&PLACE[old.at]){S=old;mode='play';show(null);say(`You pick up where you left off, at ${PLACE[S.at].toLowerCase()}.`,'gold');resize();render()}else{resize();title()}}
+ if(old&&old.at&&PLACE[old.at]){S=old;mode='play';show(null);recall(S,()=>say(`You pick up where you left off, at ${PLACE[S.at].toLowerCase()}.`,'gold'));resize();render()}else{resize();title()}}
 /* full screen, where the browser has it (not on iPhone) */
 {const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
   const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};

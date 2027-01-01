@@ -298,7 +298,10 @@ function newRun(goal){
 }
 const here=()=>S.sys[S.at];
 function see(){const s=here();s.seen={day:S.day,pr:GOODS.map((_,g)=>price(S.at,g))}}
-function save(){try{localStorage.setItem('farlane.save',JSON.stringify(S));localStorage.setItem('farlane.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){try{localStorage.setItem('farlane.save',JSON.stringify(Object.assign({},S,{log:recent()})));localStorage.setItem('farlane.when',Date.now())}catch(e){}}
 /* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
    Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
 let askT=0;
@@ -307,7 +310,7 @@ function newOver(saved,label,go,redraw){
     if(now<askT){if(now>askT-3600){askT=0;go()}}else{askT=now+4000;redraw();setTimeout(redraw,4050)}}];
 }
 function hasSave(){try{return !!localStorage.getItem('farlane.save')}catch(e){return false}}
-function loadRun(){try{S=JSON.parse(localStorage.getItem('farlane.save'))}catch(e){S=null}if(!S)return;lines=[];logN=-1;prevS={};flashT={};F=null;meet=null;sub='';mode='dock';show(null);say(`DOCKED AT ${here().n}.`);render()}
+function loadRun(){try{S=JSON.parse(localStorage.getItem('farlane.save'))}catch(e){S=null}if(!S)return;lines=[];logN=-1;prevS={};flashT={};F=null;meet=null;sub='';mode='dock';show(null);recall(S,()=>say(`DOCKED AT ${here().n}.`));render()}
 function wipe(){try{localStorage.removeItem('farlane.save')}catch(e){}}
 function buy(g,n){
   let k=0;for(;k<n;k++){const p=price(S.at,g);if(S.cr<p||used()>=up('car'))break;S.cr-=p;S.cost[g]=(S.cost[g]*S.cargo[g]+p)/(S.cargo[g]+1);S.cargo[g]++;here().adj[g]*=1.015}
@@ -673,7 +676,7 @@ function drawStatus(){
 let pads=[];
 function ui(){
   const lg=$('log');if(logN<0||lines.length<logN){lg.textContent='';logN=0}
-  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className='new '+lines[logN][1];e.textContent=lines[logN][0];lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
+  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className=(logN<(lines.old||0)?'':'new ')+lines[logN][1];e.textContent=lines[logN][0];lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
   const pad=$('pad'),fly=mode==='fly';pad.hidden=fly;$('fly').hidden=!fly;lg.hidden=fly;$('help').hidden=fly;$('how').hidden=fly;if(tall!==fly){resize();if(fly)scrollTo(0,0)}$('bfire').disabled=!!(F&&F.kind==='dock');
   pad.textContent='';pads=[];if(fly)return;
   const mkB=(t,f,keys,dis,hot)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};if(keys)pads.push({keys,f})}return e};

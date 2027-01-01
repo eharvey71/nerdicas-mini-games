@@ -405,7 +405,10 @@ function end(k){S.over=k;const R=RANKS[S.rank],key='castaway.best'+S.rank;let be
     say(`Day ${S.day}. ${why}`,'bad');sfx('lose');show([['MAROONED','big'],[why],[`You lasted ${S.day} days.`+(best?` Best as ${R.n}: ${best}.`:'')]])}
   try{localStorage.removeItem('castaway.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('castaway.save',JSON.stringify(S));localStorage.setItem('castaway.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('castaway.save',JSON.stringify(Object.assign({},S,{log:recent()})));localStorage.setItem('castaway.when',Date.now())}catch(e){}}
 
 /* ---------- the island, drawn one place at a time ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=230,DPR=1,info='',sheet='',logFrom=-1,sure=0,pads=[],sub='';
@@ -541,7 +544,7 @@ function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='
   const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();info='';f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('castaway.save')}catch(e){}pad.className='c3';
     btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('castaway.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'WASH ASHORE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}
-    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('castaway.save'));if(!S.par)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;sub='';say(`You wake on day ${S.day} at the ${PLACES[S.at].n}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('castaway.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('castaway.save'));if(!S.par)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;sub='';recall(S,()=>say(`You pick up where you left off, on day ${S.day} at the ${PLACES[S.at].n.toLowerCase()}.`,'gold'));seenN=lines.length;show(null);refresh()}catch(e){localStorage.removeItem('castaway.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW ISLAND',title,['n','Enter'],true);return}
   pad.className='c4';const a=S.acts>0,p=a?'':'poor',at=S.at;let n=0;const act=(...x)=>{n++;return btn(...x)};
   if(sub==='build'){for(const k of Object.keys(BUILDS)){const B=BUILDS[k];if(B.at!==at)continue;const why=canBuild(k),c=cost(k),done=why==='done';

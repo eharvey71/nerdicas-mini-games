@@ -283,7 +283,10 @@ let g=null,mode='title',mon=null,menu=null,showMap=false,mapD=1,help=false,lvUp=
 function log(s){lines.push(s);if(lines.length>5)lines.shift()}
 const need=()=>g.lvl<=9?200*Math.pow(2,g.lvl-1):Math.round(51200*Math.pow(1.3,g.lvl-9));
 function hasSave(){try{return !!localStorage.getItem('hollowdeep.save')}catch(e){return false}}
-function save(){try{const s={};for(const k in seen)s[k]=Array.from(seen[k]).join('');localStorage.setItem('hollowdeep.save',JSON.stringify({g,seen:s,inn:mode==='inn'}));localStorage.setItem('hollowdeep.when',Date.now())}catch(e){}}
+/* The newest 5 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-5);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>typeof l==='string').slice(-5);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){try{const s={};for(const k in seen)s[k]=Array.from(seen[k]).join('');localStorage.setItem('hollowdeep.save',JSON.stringify({g,seen:s,inn:mode==='inn',log:recent()}));localStorage.setItem('hollowdeep.when',Date.now())}catch(e){}}
 function packSeen(a){let s='';for(let i=0;i<a.length;i+=8){let b=0;for(let j=0;j<8;j++)b|=(a[i+j]?1:0)<<j;s+=String.fromCharCode(b)}return btoa(s)}
 function unpackSeen(t){const s=atob(t),a=new Uint8Array(N*N);for(let i=0;i<a.length;i++)a[i]=(s.charCodeAt(i>>3)>>(i&7))&1;return a}
 function makeCode(){const s={};for(const k in seen)s[k]=packSeen(seen[k]);return 'HD1.'+btoa(JSON.stringify({g,s}))}
@@ -299,7 +302,7 @@ function loadCode(){
 function loadGame(){
   try{const o=JSON.parse(localStorage.getItem('hollowdeep.save'));g=o.g;seen={};levels={};
     for(const k in o.seen)seen[k]=Uint8Array.from(o.seen[k],c=>+c);
-    mode=o.inn?'inn':'explore';lines=[];log(o.inn?'You wake at the Inn.':'You wake in the dark, torch guttering.');
+    mode=o.inn?'inn':'explore';lines=[];recall(o,()=>log(o.inn?'You wake at the Inn.':'You wake in the dark, torch guttering.'));
   }catch(e){log('The save could not be read.')}
   render();
 }

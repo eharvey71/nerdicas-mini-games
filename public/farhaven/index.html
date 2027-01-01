@@ -357,7 +357,10 @@ function repair(){if(S.parts<1||S.hull>=100){sfx('no');return after()}S.parts--;
 function setCourse(id){if(S.over||S.to>=0||!node(S.at).next.includes(id))return;const L=legOf(S.at,id);S.to=id;S.prog=0;L.half=false;S.did={};showMap=false;going=true;
   say(`Day ${S.day}: you break orbit for ${node(id).name}. ${L.dist} days at cruise${L.haz?', through '+(L.haz==='belt'?'an ':'a ')+HAZ[L.haz].toLowerCase():''}.`,'gold');sfx('arrive');after()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S)return;try{localStorage.setItem('farhaven.save',JSON.stringify(S,(k,v)=>k==='ev'?null:v));localStorage.setItem('farhaven.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(FAST||!S)return;try{localStorage.setItem('farhaven.save',JSON.stringify(Object.assign({},S,{log:recent()}),(k,v)=>k==='ev'?null:v));localStorage.setItem('farhaven.when',Date.now())}catch(e){}}
 
 /* ---------- drawing ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let W=320,H=200,DPR=1,course=false;
@@ -460,7 +463,7 @@ function newOver(saved,label,go,redraw){
 function drawPad(){const pad=$('pad');pad.textContent='';pads=[];
   const btn=(t,f,keys,hot,span)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('farhaven.save')}catch(e){}
-    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('farhaven.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'NEW VOYAGE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('farhaven.save'));rank=S.rank;mode='play';lines=[];logN=-1;going=false;course=false;showMap=false;say(`You take the helm again on day ${S.day}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('farhaven.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
+    btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('farhaven.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'NEW VOYAGE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('farhaven.save'));rank=S.rank;mode='play';lines=[];logN=-1;going=false;course=false;showMap=false;recall(S,()=>say(`You take the helm again on day ${S.day}.`,'gold'));show(null);refresh()}catch(e){localStorage.removeItem('farhaven.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){btn('NEW VOYAGE',()=>{mode='title';S=null;show([['FARHAVEN','big'],['A hundred sleepers. Nine jumps. One window.']]);refresh()},['n','Enter'],true,3);return}
   if(S.ev){S.ev.opts.forEach((o,i)=>btn(o.t,o.dis?null:()=>choose(i),[String(i+1)],i===0,S.ev.opts.length===2&&i===1?2:0));return}
   const rat=()=>btn(S.ration?'RATIONS: HALF':'RATIONS: FULL',()=>{S.ration=1-S.ration;sfx('sel');say(S.ration?'Half rations: food lasts twice as long, but the crew weaken and heal slowly.':'Full rations again.','');after()},['h']);

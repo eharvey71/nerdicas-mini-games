@@ -320,7 +320,10 @@ function end(k){S.over=k;const R=RANKS[S.rank],s=S.sol,key='gravenhall.best'+S.r
   else{say(k==='late'?`${clock(S.time)}. The constable arrives to find you still asking questions. ${truth}`:`You are wrong, and the real killer walks out into the night. ${truth}`,'bad');sfx('lose');if(typeof show==='function')show([[k==='late'?'OUT OF TIME':'WRONG','big'],[truth]])}
   try{localStorage.removeItem('gravenhall.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('gravenhall.save',JSON.stringify(S));localStorage.setItem('gravenhall.when',Date.now())}catch(e){}}
+/* The newest 150 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-150);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-150);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('gravenhall.save',JSON.stringify(Object.assign({},S,{log:recent()})));localStorage.setItem('gravenhall.when',Date.now())}catch(e){}}
 /* every answer that still fits what you have seen and heard (used by the scripted testers and the end-of-game note) */
 function worlds(){const out=[],Q=S.asked,st=S.stmt;for(let c=0;c<NW;c++)for(let m=0;m<NR;m++){let ok=true;
     for(const r of S.searched)if((r===S.sol.m)!==(r===m)){ok=false;break}
@@ -385,7 +388,7 @@ function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='
   const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('gravenhall.save')}catch(e){}pad.className='c3';
     btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('gravenhall.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'TAKE THE CASE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}
-    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('gravenhall.save'));if(!S.sol||!S.stmt)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;for(const r of S.searched)say(found(r),'',true);for(const i of S.asked)say(told(i),'',true);say(`${clock(S.t)}. You are in the ${ROOM[S.me].n}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('gravenhall.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('gravenhall.save'));if(!S.sol||!S.stmt)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;recall(S,()=>{for(const r of S.searched)say(found(r),'',true);for(const i of S.asked)say(told(i),'',true);say(`${clock(S.t)}. You are in the ${ROOM[S.me].n}.`,'gold')});seenN=lines.length;show(null);refresh()}catch(e){localStorage.removeItem('gravenhall.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW CASE',title,['n','Enter'],true);return}
   pad.className='c3';const here=[];for(let i=0;i<NW;i++)if(S.now[i]===S.me)here.push(i);let n=1;
   btn(S.searched.includes(S.me)?'SEARCHED':'SEARCH',search,['s'],!S.searched.includes(S.me));

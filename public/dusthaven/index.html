@@ -414,7 +414,10 @@ function endMonth(){
 function best(v){try{const k='dusthaven.best.'+S.goal,b=+localStorage.getItem(k)||0;if(!b||v<b)localStorage.setItem(k,v);return +localStorage.getItem(k)}catch(e){return v}}
 function win(t){mode='won';wipe();sfx('win');const b=best(S.month);show([['COLONY SECURE','big'],[t],[`Month ${S.month}. ${S.pop} colonists. ${S.dead} lost along the way.`],[`Quickest so far: month ${b}.`]]);render()}
 function lose(big,t){mode='dead';wipe();sfx('die');show([[big,'big'],[t],[`Month ${S.month}. ${S.dead} lost.`]]);render()}
-function save(){try{localStorage.setItem('dusthaven.save',JSON.stringify(S,(k,v)=>v instanceof Uint8Array?Array.from(v):v));localStorage.setItem('dusthaven.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){try{localStorage.setItem('dusthaven.save',JSON.stringify(Object.assign({},S,{log:recent()}),(k,v)=>v instanceof Uint8Array?Array.from(v):v));localStorage.setItem('dusthaven.when',Date.now())}catch(e){}}
 /* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
    Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
 let askT=0;
@@ -425,7 +428,7 @@ function newOver(saved,label,go,redraw){
 function hasSave(){try{return !!localStorage.getItem('dusthaven.save')}catch(e){return false}}
 function wipe(){try{localStorage.removeItem('dusthaven.save')}catch(e){}}
 function load(){try{S=JSON.parse(localStorage.getItem('dusthaven.save'))}catch(e){S=null}if(!S)return;S.ter=Uint8Array.from(S.ter);S.tube=Uint8Array.from(S.tube);begin(true)}
-function begin(old){lastSup=null;zoom=1;mode='play';tool='';lines=[];logN=-1;armed=-1;pick=-1;show(null);setZoom();say(old?`MONTH ${S.month} AT DUSTHAVEN.`:`GOAL: ${GOALS[S.goal].d.toUpperCase()}`,'gold');if(!old)say('THE LANDER KEEPS SIX ALIVE. TO GROW YOU NEED BEDS, THEN MORE AIR, WATER, FOOD AND POWER. FOOD RUNS OUT FIRST.');snap();render()}
+function begin(old){lastSup=null;zoom=1;mode='play';tool='';lines=[];logN=-1;armed=-1;pick=-1;show(null);setZoom();if(old)recall(S,()=>say(`MONTH ${S.month} AT DUSTHAVEN.`,'gold'));else say(`GOAL: ${GOALS[S.goal].d.toUpperCase()}`,'gold');if(!old)say('THE LANDER KEEPS SIX ALIVE. TO GROW YOU NEED BEDS, THEN MORE AIR, WATER, FOOD AND POWER. FOOD RUNS OUT FIRST.');snap();render()}
 function tap(c){
   if(mode!=='play')return;const b=S.b[c];
   if(tool==='X')return clearAt(c);
@@ -532,7 +535,7 @@ function drawStatus(){
 $('log').onclick=()=>{const lg=$('log');lg.classList.toggle('big');lg.scrollTop=lg.scrollHeight};
 function ui(){
   const lg=$('log');if(logN<0||lines.length<logN){lg.textContent='';logN=0}
-  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className='new '+lines[logN][1];if(lines[logN][2]&&!/hdr/.test(lines[logN][1]))e.appendChild(mkE('span','mo','M'+lines[logN][2]+' '));e.appendChild(document.createTextNode(lines[logN][0]));lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
+  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className=(logN<(lines.old||0)?'':'new ')+lines[logN][1];if(lines[logN][2]&&!/hdr/.test(lines[logN][1]))e.appendChild(mkE('span','mo','M'+lines[logN][2]+' '));e.appendChild(document.createTextNode(lines[logN][0]));lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
   const pad=$('pad');pad.textContent='';pad.classList.remove('bar4');if(mode!=='play')sheet=false;$('app').classList.toggle('play',mode==='play');$('app').classList.toggle('sheet',sheet);{const st=$('stat'),on=mode==='play'&&!wantLand()&&!sheet;if(on&&st.parentNode!==$('view')){$('view').insertBefore(st,$('pal'));st.classList.add('ov')}else if(!on&&st.parentNode===$('view')){$('app').insertBefore(st,$('log'));st.classList.remove('ov')}}
   if(wantLand()!==land||$('tick').hidden!==!(mode==='play'&&!land)||$('pal').hidden!==!(mode==='play'&&!land&&!sheet&&drawer))resize();
   const btn=(t,f,dis,hot,span,sel)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(sel)e.classList.add('sel');if(span)e.classList.add('s'+span);if(dis||!f)e.disabled=true;else e.onclick=()=>{wake();e.blur();f()};pad.appendChild(e)};

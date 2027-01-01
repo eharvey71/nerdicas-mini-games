@@ -310,7 +310,10 @@ function end(k){S.over=k;const R=RANKS[S.rank],key='reedmark.best'+S.rank;let be
   else{say(k==='deposed'?`Year ${S.year}. Nearly half your people starved in a single year. They drag you from the palace.`:'No one is left to rule.','bad');sfx('lose');if(typeof show==='function')show([[k==='deposed'?'DEPOSED':'AN EMPTY LAND','big'],[`Year ${S.year} of ${YEARS}.`]])}
   try{localStorage.removeItem('reedmark.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('reedmark.save',JSON.stringify(S));localStorage.setItem('reedmark.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('reedmark.save',JSON.stringify(Object.assign({},S,{log:recent()})));localStorage.setItem('reedmark.when',Date.now())}catch(e){}}
 
 /* ---------- the land, drawn ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=200,DPR=1,sheet='',logFrom=-1,sure=0,pads=[];
@@ -369,7 +372,7 @@ function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='
   const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('reedmark.save')}catch(e){}pad.className='c3';
     btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('reedmark.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'TAKE THE THRONE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}
-    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('reedmark.save'));if(!S.pop||!S.price)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;say(`Year ${S.year} of your reign.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('reedmark.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('reedmark.save'));if(!S.pop||!S.price)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;recall(S,()=>say(`Year ${S.year} of your reign.`,'gold'));seenN=lines.length;show(null);refresh()}catch(e){localStorage.removeItem('reedmark.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW REIGN',title,['n','Enter'],true);return}
   pad.className='c3';
   btn(S.granary?'GRANARY \u2713':`GRANARY ${GRANARY}`,S.granary?null:()=>build('granary'),['g'],false,0,left()<GRANARY?'poor':'');

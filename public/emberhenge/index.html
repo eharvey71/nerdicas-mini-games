@@ -352,7 +352,10 @@ function wonDuel(){S.total+=S.round;if(S.duel>=2){S.over='win';const R=RANKS[S.r
 function pick(k){if(!S||S.phase!=='draft'||!S.offer.includes(k))return;S.w[0].book.push(k);say(`You learn ${SP[k].n}.`,'good',true);S.duel++;newDuel()}
 function lost(){S.over='lose';busy=false;say(`${RIVALS[S.duel].n} strikes you down in duel ${S.duel+1}.`,'bad');sfx('lose');if(typeof show==='function')show([['STRUCK DOWN','big'],[`${RIVALS[S.duel].n} wins duel ${S.duel+1} of 3.`]]);try{localStorage.removeItem('emberhenge.save')}catch(e){}}
 function after(){if(typeof refresh==='function')refresh();save()}
-function save(){if(FAST||!S||S.over||busy||(S.phase==='play'&&S.turn!==0))return;try{localStorage.setItem('emberhenge.save',JSON.stringify(S));localStorage.setItem('emberhenge.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(FAST||!S||S.over||busy||(S.phase==='play'&&S.turn!==0))return;try{localStorage.setItem('emberhenge.save',JSON.stringify(Object.assign({},S,{log:recent()})));localStorage.setItem('emberhenge.when',Date.now())}catch(e){}}
 
 /* ---------- how a wizard thinks (the rival, and the scripted testers) ---------- */
 const nextMana=i=>{const w=S.w[i];return Math.min(MAXM,w.mana+2+(S.well.includes(w.at)?1:0)+(w.idle?1:0))};
@@ -459,7 +462,7 @@ function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='
   const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('emberhenge.save')}catch(e){}pad.className='c3';
     btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('emberhenge.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'ENTER THE CIRCLE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}
-    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('emberhenge.save'));if(!S.w||!S.rock)throw 0;rank=S.rank;mode='play';busy=false;lines=[];logN=-1;seenN=0;FX=[];say(`Duel ${S.duel+1} of 3, round ${S.round}. Your turn.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('emberhenge.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
+    btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('emberhenge.save'));if(!S.w||!S.rock)throw 0;rank=S.rank;mode='play';busy=false;lines=[];logN=-1;seenN=0;FX=[];recall(S,()=>say(`Duel ${S.duel+1} of 3, round ${S.round}. Your turn.`,'gold'));seenN=lines.length;show(null);refresh()}catch(e){localStorage.removeItem('emberhenge.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW GAME',title,['n','Enter'],true);return}
   if(S.phase==='draft'){pad.className='c3';S.offer.forEach((k,n)=>btn(`${SP[k].n} ${SP[k].c}`,()=>{if(draftSel===k){draftSel='';info='';pick(k)}else{draftSel=k;info=`${SP[k].n} (${SP[k].c} mana): ${SP[k].t} Tap again to take it.`;sfx('sel');refresh()}},[String(n+1)],draftSel===k));return}
   pad.className='c3';const me=S.w[0],mine=S.turn===0&&!busy;

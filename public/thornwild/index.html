@@ -403,7 +403,10 @@ function end(k){S.over=k;const key=`thornwild.best${S.scen}`;let best=0;try{best
   else{const why=S.wi>=4?'Thirst ends it.':S.fi>=8?'Hunger ends it.':'Your strength gives out.';say(`Turn ${S.turn}. ${why}`,'bad');sfx('lose');show([['LOST TO THE WILD','big'],[why+` You lasted ${S.turn} turns.`],[best?`Fewest turns for ${SCEN[S.scen].n}: ${best}.`:'']])}
   try{localStorage.removeItem('thornwild.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{const o=Object.assign({},S,{seen:S.seen.join('')});localStorage.setItem('thornwild.save',JSON.stringify(o));localStorage.setItem('thornwild.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>Array.isArray(l)&&typeof l[0]==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(FAST||!S||S.over)return;try{const o=Object.assign({},S,{seen:S.seen.join(''),log:recent()});localStorage.setItem('thornwild.save',JSON.stringify(o));localStorage.setItem('thornwild.when',Date.now())}catch(e){}}
 function load(){const o=JSON.parse(localStorage.getItem('thornwild.save'));if(!('ll' in o)||!('wi' in o))throw new Error('old save');o.seen=o.seen.split('').map(Number);S=o;scen=S.scen;look()}
 
 /* ---------- the map on screen ---------- */
@@ -511,7 +514,7 @@ function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='
   if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('thornwild.save')}catch(e){}pad.className='c2';
     btn('SCENARIO: '+SCEN[scen].n,()=>{scen=(scen+1)%SCEN.length;try{localStorage.setItem('thornwild.scen',scen)}catch(e){}sfx('sel');refresh()},['g'],false,2);
     btn(fog?'FOG: ON':'FOG: OFF',()=>{fog=1-fog;try{localStorage.setItem('thornwild.fog',fog)}catch(e){}sfx('sel');refresh()},['o']);btn(enc?'ENCOUNTERS: ON':'ENCOUNTERS: OFF',()=>{enc=1-enc;try{localStorage.setItem('thornwild.enc',enc)}catch(e){}sfx('sel');refresh()},['e']);
-    {const [t,f]=newOver(sv,'SET OUT',()=>{newGame();centre()},()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}btn('CONTINUE',sv?()=>{try{load();mode='play';lines=[];logN=-1;seenN=0;info='';say(`You take it up again on turn ${S.turn}.`,'gold');show(null);centre();refresh()}catch(e){localStorage.removeItem('thornwild.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
+    {const [t,f]=newOver(sv,'SET OUT',()=>{newGame();centre()},()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}btn('CONTINUE',sv?()=>{try{load();mode='play';lines=[];logN=-1;seenN=0;info='';recall(S,()=>say(`You take it up again on turn ${S.turn}.`,'gold'));seenN=lines.length;show(null);centre();refresh()}catch(e){localStorage.removeItem('thornwild.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW JOURNEY',title,['n','Enter'],true);return}
   pad.className=ph?'c5':'c3';
   if(S.ph==='start'){btn(ph?'ROLL':'ROLL TO MOVE',S.held?null:()=>{info='';rollMove()},['r','Enter'],true);btn('STAY',camp_,['c'],!!S.held)}

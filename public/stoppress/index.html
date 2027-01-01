@@ -197,7 +197,10 @@ function say(t,q){lines.push({t,q});if(lines.length>300){lines.splice(0,100);log
 const quote=t=>say(t,1);
 const progress=()=>['mug','coffeeMade','key','coin','film','cam','loaded','bdoor','met','sciss','freed','shot','photo','plate'].filter(k=>G.f[k]).length;
 const clock=()=>{const m=40+Math.min(19,Math.floor(progress()*19/14));return `11:${m} PM`};
-function save(){try{localStorage.setItem('stoppress.save',JSON.stringify(G));localStorage.setItem('stoppress.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>l&&typeof l.t==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){try{localStorage.setItem('stoppress.save',JSON.stringify(Object.assign({},G,{log:recent()})));localStorage.setItem('stoppress.when',Date.now())}catch(e){}}
 const hasSave=()=>{try{return !!localStorage.getItem('stoppress.save')}catch(e){return false}};
 /* a save that is readable and not already finished */
 const canResume=()=>{try{const o=JSON.parse(localStorage.getItem('stoppress.save'));return !!ROOMN[o.room]&&!o.f.won}catch(e){return false}};
@@ -214,7 +217,7 @@ function newGame(){
   say("11:40 PM, the newsroom of THE WEEKLY PECULIAR. An hour ago you invented tomorrow's front page: MOON MAN LIVES IN OUR BASEMENT.");
   say('The page locks at midnight. Somewhere below, something goes clank.');save();render();
 }
-function loadGame(){try{G=JSON.parse(localStorage.getItem('stoppress.save'));verb=held=topics=null;lines=[];logN=-1;show(null);say(`You are back in ${ROOMN[G.room].toLowerCase()}. It is ${clock()}.`)}catch(e){return newGame()}render()}
+function loadGame(){try{G=JSON.parse(localStorage.getItem('stoppress.save'));verb=held=topics=null;lines=[];logN=-1;show(null);recall(G,()=>say(`You are back in ${ROOMN[G.room].toLowerCase()}. It is ${clock()}.`))}catch(e){return newGame()}render()}
 
 /* ---------- rooms: what can be tapped, and where you stand to do it ---------- */
 const HOT={
@@ -640,7 +643,7 @@ function render(){
     if(!G.inv.length)iv.appendChild(document.createTextNode('empty'));
     for(const i of G.inv)iv.appendChild(mkB(itemName(i),()=>tapInv(i),(held===i?'on':'')+(newItem===i?' new':'')));newItem=null}
   const lg=$('log');if(logN<0||lines.length<logN){lg.textContent='';logN=0}
-  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className='new'+(lines[logN].q?' q':'');e.textContent=lines[logN].t;lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
+  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className=(logN<(lines.old||0)?'':'new')+(lines[logN].q?' q':'');e.textContent=lines[logN].t;lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
   const mo=$('more');mo.textContent='';
   if(G){mo.appendChild(mkB('HINT',hint));mo.appendChild(mkB(labels?'LABELS: ON':'LABELS: OFF',()=>{labels=!labels;render()}));
     mo.appendChild(mkB(G.f.won?'NEW GAME':Date.now()<sure?'SURE?':'NEW GAME',()=>{if(G.f.won||Date.now()<sure){sure=0;newGame()}else{sure=Date.now()+3000;render();setTimeout(render,3100)}}))}

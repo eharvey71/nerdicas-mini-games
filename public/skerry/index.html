@@ -385,7 +385,10 @@ function log(s){lines.push(s);if(lines.length>300){lines.splice(0,100);logN=-1}}
 /* ---------- saving ---------- */
 function packBits(a){let s='';for(let i=0;i<a.length;i+=8){let b=0;for(let j=0;j<8;j++)b|=(a[i+j]?1:0)<<j;s+=String.fromCharCode(b)}return btoa(s)}
 function unpackBits(t,n){const s=atob(t),a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=(s.charCodeAt(i>>3)>>(i&7))&1;return a}
-function save(){if(lair||mode!=='play')return;try{localStorage.setItem('skerry.save',JSON.stringify(S.adv?{S,e:packBits(exps[0]),e2:packBits(exps[1])}:{S,e:packBits(explored)}));localStorage.setItem('skerry.when',Date.now())}catch(e){}}
+/* The newest 60 lines of the log go into the save and come back with it. A save from before that has none, and then none() says where things stand. */
+const recent=()=>lines.slice(-60);
+function recall(o,none){const old=(Array.isArray(o.log)?o.log:[]).filter(l=>typeof l==='string').slice(-60);delete o.log;if(old.length){lines.push(...old);lines.old=old.length}else none()}
+function save(){if(lair||mode!=='play')return;try{localStorage.setItem('skerry.save',JSON.stringify(S.adv?{S,e:packBits(exps[0]),e2:packBits(exps[1]),log:recent()}:{S,e:packBits(explored),log:recent()}));localStorage.setItem('skerry.when',Date.now())}catch(e){}}
 /* On the title screen a new game asks first when it would replace a save: the button reads REPLACE SAVE? for four seconds and only a second press starts over.
    Gives the button's label and action. A press within .4 s of the first is taken as part of a double tap and ignored. */
 let askT=0;
@@ -395,7 +398,7 @@ function newOver(saved,label,go,redraw){
 }
 const hasSave=()=>{try{return !!localStorage.getItem('skerry.save')}catch(e){return false}};
 function loadGame(){
-  try{const o=JSON.parse(localStorage.getItem('skerry.save'));S=o.S;isles=[genWorld(S.seed)];exps=[unpackBits(o.e,WN*WN)];if(S.adv){isles[1]=genWorld(S.seed2,true);exps[1]=unpackBits(o.e2,WN*WN)}world=isles[S.isle||0];explored=exps[S.isle||0];lair=null;lairF=[];menu=null;mode='play';lines=[];logN=-1;show(null);log('You wake on the island, the fog a little closer.');quest()}
+  try{const o=JSON.parse(localStorage.getItem('skerry.save'));S=o.S;isles=[genWorld(S.seed)];exps=[unpackBits(o.e,WN*WN)];if(S.adv){isles[1]=genWorld(S.seed2,true);exps[1]=unpackBits(o.e2,WN*WN)}world=isles[S.isle||0];explored=exps[S.isle||0];lair=null;lairF=[];menu=null;mode='play';lines=[];logN=-1;show(null);recall(o,()=>{log('You pick up where you left off, the fog a little closer.');quest()})}
   catch(e){log('The save could not be read.')}
   render();
 }
@@ -661,7 +664,7 @@ function drawStatus(){
 let pads=[];
 function ui(){
   const lg=$('log');if(logN<0||lines.length<logN){lg.textContent='';logN=0}
-  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className='new';e.textContent=lines[logN];lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
+  if(lines.length>logN){for(;logN<lines.length;logN++){const e=document.createElement('div');e.className=logN<(lines.old||0)?'':'new';e.textContent=lines[logN];lg.appendChild(e)}lg.scrollTop=lg.scrollHeight}
   const pad=$('pad');pad.textContent='';pads=[];
   const btn=(t,f,keys,dis,hot)=>{const e=document.createElement('button');e.type='button';e.textContent=t;if(hot&&!dis)e.className='hot';if(dis||!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();f()};pads.push({keys:keys||[],f})}pad.appendChild(e)};
   const modeBtn=()=>btn(adv?'MODE: ADVANCED':'MODE: CLASSIC',()=>{adv=!adv;try{localStorage.setItem('skerry.adv',adv?1:0)}catch(e){}sfx('step');log(adv?'ADVANCED: a second island and beacon reached by boat, lairs with several floors, and town jobs.':'CLASSIC: one island, three lairs, one beacon.');render()},['v']);
