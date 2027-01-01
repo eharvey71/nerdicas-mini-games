@@ -163,15 +163,17 @@ function pictures(){for(const cv of document.querySelectorAll('canvas[data-slug]
 document.getElementById('tone').onclick=()=>{hue=(hue+1)%HUES.length;try{localStorage.setItem('nmg.tone',hue)}catch(e){}setTone()};
 /* Draws one picture. It is painted at 160 by 110 and enlarged by a whole number, so that every square is the same size on any screen.
    sec: seconds since it started moving, 0 for the still, which is in shades of the tone colour. */
-const small=document.createElement('canvas');small.width=160;small.height=110;
 function preview(cv,slug,sec){
-  const w=Math.max(cv.clientWidth,cv.clientHeight*160/110),k=Math.min(5,Math.max(2,Math.ceil(w*(window.devicePixelRatio||1)/160)));
-  if(cv.width!==160*k){cv.width=160*k;cv.height=110*k}
+  const w=Math.max(cv.clientWidth,cv.clientHeight*160/110),k=Math.min(5,Math.max(2,Math.ceil(w*(window.devicePixelRatio||1)/160))),W=160*k,H=110*k;
   if(typeof PIXEL==='undefined'||!PIXEL[slug])return;
   const p=new Px();try{PIXEL[slug](p,sec||0)}catch(e){console.error(slug,e);return}
   if(!sec)toTone(p.d,C);
-  const q=small.getContext('2d'),im=q.createImageData(160,110),g=cv.getContext('2d');im.data.set(p.d);q.putImageData(im,0,0);
-  g.imageSmoothingEnabled=false;g.drawImage(small,0,0,cv.width,cv.height);
+  if(cv.width!==W){cv.width=W;cv.height=H}
+  /* enlarged here and put straight onto its own canvas. Going through one canvas shared by all cards let some browsers
+     show a card the picture that was painted after it */
+  const g=cv.getContext('2d',{willReadFrequently:true}),im=g.createImageData(W,H),from=new Uint32Array(p.d.buffer),to=new Uint32Array(im.data.buffer);
+  for(let y=0;y<110;y++){const o=y*k*W;for(let x=0;x<160;x++)to.fill(from[y*160+x],o+x*k,o+x*k+k);for(let r=1;r<k;r++)to.copyWithin(o+r*W,o,o+W)}
+  g.putImageData(im,0,0);
 }
 /* A still is only drawn once its card is near the screen, one at a time, so that the page opens at once. */
 const due=new Set(),seen=new WeakSet();let busy=false;
@@ -257,6 +259,6 @@ setTone();
 let wide=innerWidth;addEventListener('resize',()=>{if(innerWidth===wide)return;wide=innerWidth;pictures()});
 </script>
 <!-- the pictures; the lists above do not wait for them. Raise the number when art.js changes, so that browsers fetch the new one -->
-<script src="/art.js?v=1" onload="pictures()"></script>
+<script src="/art.js?v=2" onload="pictures()"></script>
 </body>
 </html>
