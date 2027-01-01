@@ -6,6 +6,8 @@ A static site for Firebase Hosting. No build step.
 firebase.json            hosting config
 public/
   index.html             landing page (the list of games)
+  art.js                 the landing page's pictures, in pixel art (one function for each game)
+  fonts/                 Press Start 2P and Archivo, with their licences
   404.html               not-found page
   hollowdeep/index.html  Hollowdeep, a wireframe dungeon crawl
   regolith/index.html    Regolith, a vector moon lander
@@ -34,9 +36,10 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
 
 1. Put the game in its own folder under `public/`, with its page named `index.html`.
 2. Add an entry to the `GAMES` list near the top of the script in `public/index.html`:
-   `slug` is the folder name; `title`, `blurb` and `tags` are the card text;
-   `art` is an optional function that draws the 280x192 1-bit preview.
-3. Deploy again.
+   `slug` is the folder name; `title`, `blurb` and `tags` are the card text.
+3. Add its picture to `PIXEL` in `public/art.js` under the same slug (160x110, see the notes at the top of that file),
+   and raise the `v=` number where `index.html` loads `art.js`. Without a picture the card gets a blank screen.
+4. Deploy again.
 
 ## Notes
 
@@ -50,4 +53,5 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
   (`newOver` in each game). With no save the title screen is as it always was.
 - TONE (green, amber or white) is one setting for the whole site, stored in the browser as `nmg.tone`.
   The landing page and every game have a TONE key and read the same value.
+  On the landing page it colours the title, game names, buttons and still pictures. Pictures turn to full colour while they move.
 - A custom domain is added in the Firebase console under Hosting.
