@@ -683,6 +683,9 @@ setTone();setSnd();resize();
 world=genWorld(20261124);S=null;
 show([['SKERRY','big'],['The beacon is dark. The fog is coming.'],['Find three shards. Light it again.']]);
 render();
+/* opened from CONTINUE on the home page: press this game's own CONTINUE, so it starts in the saved game. With nothing to resume, the title screen stays.
+   Sound is held off for that press, because browsers only allow it after a real tap. */
+if(location.hash==='#continue'){const b=[...document.querySelectorAll('button')].find(e=>e.textContent.startsWith('CONTINUE')&&!e.disabled),q=vol;vol=0;if(b)b.click();vol=q}
 </script>
 </body>
 </html>

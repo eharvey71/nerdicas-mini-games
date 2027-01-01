@@ -45,6 +45,7 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
 - The landing page has a CONTINUE section that lists games in progress. It reads each game's own save
   (see `SAVED` in the script of `public/index.html`) and shows nothing when there is nothing to resume.
   A game's `save()` also stores the time under `<slug>.when`. A new game that saves needs both to be listed.
+  Its links end in `#continue`; each game checks for that at the end of its script and goes straight into the save.
 - TONE (green, amber or white) is one setting for the whole site, stored in the browser as `nmg.tone`.
   The landing page and every game have a TONE key and read the same value.
 - A custom domain is added in the Firebase console under Hosting.

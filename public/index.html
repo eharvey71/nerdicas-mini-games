@@ -522,7 +522,7 @@ function showConts(){
   box.hidden=document.getElementById('rest').hidden=!list.length;ul.textContent='';
   for(const {gm,line,t} of list.slice(0,n)){
     const li=document.createElement('li'),a=document.createElement('a'),w=document.createElement('span'),b=document.createElement('b'),go=document.createElement('span');
-    a.href=gm.slug+'/';w.className='what';b.textContent=gm.title;w.appendChild(b);
+    a.href=gm.slug+'/#continue';w.className='what';b.textContent=gm.title;w.appendChild(b);
     for(const s of [line,ago(t)])if(s){const e=document.createElement('span');e.textContent=s;w.appendChild(e)}
     go.className='go';go.textContent='CONTINUE';a.append(w,go);li.appendChild(a);ul.appendChild(li)}
   more.hidden=n===list.length;more.textContent=`SHOW ${list.length-n} MORE`;

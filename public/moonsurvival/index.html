@@ -528,6 +528,9 @@ loop();
   const lab=()=>{fb.hidden=!can||!(WIDE.matches||on());fb.textContent=on()?'EXIT FULL SCREEN':'FULL SCREEN'};
   fb.onclick=()=>{fb.blur();try{(on()?document.exitFullscreen():de.requestFullscreen()).catch(()=>{})}catch(e){}};
   document.addEventListener('fullscreenchange',()=>{lab();dispatchEvent(new Event('resize'))});addEventListener('resize',lab);lab()}
+/* opened from CONTINUE on the home page: press this game's own CONTINUE, so it starts in the saved game. With nothing to resume, the title screen stays.
+   Sound is held off for that press, because browsers only allow it after a real tap. */
+if(location.hash==='#continue'){const b=[...document.querySelectorAll('button')].find(e=>e.textContent.startsWith('CONTINUE')&&!e.disabled),q=vol;vol=0;if(b)b.click();vol=q}
 </script>
 </body>
 </html>
