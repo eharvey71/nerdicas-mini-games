@@ -38,6 +38,7 @@ button:disabled{opacity:.6;cursor:default}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .or{display:flex;align-items:center;gap:12px;color:var(--dim)}.or:before,.or:after{content:"";flex:1;height:4px;background:repeating-linear-gradient(90deg,var(--n2) 0 8px,transparent 0 16px)}
 .line{margin-top:10px}
+.note{font-size:14px;color:var(--dim);margin-top:4px}
 #msg{background:var(--n2);clip-path:var(--step);padding:16px;color:#fff}
 #wait{color:var(--dim)}
 #who{font-size:18px;color:#fff;overflow-wrap:anywhere;margin-top:-12px}
@@ -60,7 +61,7 @@ button:disabled{opacity:.6;cursor:default}
       <div class="two"><button type="submit">SIGN IN</button><button id="new" type="button">NEW ACCOUNT</button></div>
       <button id="forgot" type="button">FORGOT PASSWORD</button>
     </form>
-    <!-- The privacy note goes here once Nerdica has approved its wording. -->
+    <p class="note">If you sign in, this site keeps your email address and a copy of your game saves. Signing in with Google also adds the name and picture link from your Google account. All of it is stored with Google Firebase, which also logs basic sign-in details such as times and IP addresses. It is used only to sign you in and carry your saves between devices. DELETE ACCOUNT removes your sign-in and your saves.</p>
   </section>
 
   <section id="in" hidden>
