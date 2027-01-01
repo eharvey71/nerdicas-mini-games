@@ -4,484 +4,207 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nerdica's mini-games</title>
+<meta name="theme-color" content="#2a2450">
 <meta name="description" content="Small browser games by Nerdica: Hollowdeep, a wireframe dungeon crawl; Regolith, a vector moon lander; Marchlands, a turn-based territory war; Lumenor, a tiny island quest; Farlane, a space trading run. Cryptward, a dungeon board game; Longshot, an artillery duel. Work in progress: Underdeck, Stop the Press.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
 <style>
-/* layout: one column on phones, a grid of game cabinets on wider screens; 1-bit phosphor on black */
+/* pixel art: filled panels with stepped corners on a night ground. Sections are separate grounds with a dithered edge; nothing is outlined.
+   --fg is the TONE colour: the title, game names and buttons, and the pictures while they are still */
+@font-face{font-family:"Press Start 2P";src:url(/fonts/pressstart2p-latin.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Archivo;src:url(/fonts/archivo-latin.woff2) format("woff2");font-weight:600 700;font-display:swap}
 :root{
   --fg:#33ff66;
-  --bg:#000000;
-  --font-display:"Courier New",ui-monospace,Menlo,Consolas,monospace;
-  --font-body:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  --n0:#0d0b1a;--n1:#1b1735;--n2:#2a2450;--ink:#efeaff;--dim:#c9c0f2;
+  --font-display:"Press Start 2P","Courier New",ui-monospace,Menlo,monospace;
+  --font-body:Archivo,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  /* corners cut in two steps of 4px, and in one */
+  --step:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px));
+  --notch:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body)}
-main{max-width:960px;margin:0 auto;padding:24px 16px 40px;display:flex;flex-direction:column;gap:20px}
+html,body{margin:0;background:var(--n0);color:var(--ink);font:600 16px/1.42 var(--font-body)}
+main{display:flow-root}
+/* a band runs the full width; its content keeps to the middle. .c is the ground it sits on */
+.band{position:relative;background:var(--c);padding:44px max(16px,calc((100% - 928px)/2)) 30px}
+.band::after{content:"";position:absolute;z-index:1;left:0;right:0;top:100%;height:20px;pointer-events:none;background:linear-gradient(var(--c) 0 4px,transparent 0),conic-gradient(var(--c) 25%,transparent 0 50%,var(--c) 0 75%,transparent 0) 0 0/8px 8px}
+.band[hidden]{display:none}
+.top{--c:var(--n2);padding-top:26px;padding-bottom:22px}
+#cont,#asks{--c:var(--n1)}#list{--c:var(--n0)}#rough{--c:var(--n1)}
+.foot{--c:var(--n0);padding-bottom:38px}.foot::after{content:none}
 header{display:flex;align-items:center;gap:12px}
-h1{font-family:var(--font-display);font-size:clamp(18px,5vw,28px);letter-spacing:.2em;margin:0;text-transform:uppercase;text-wrap:balance;flex:1}
-#tone{font:inherit;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:6px 10px;cursor:pointer}
-#tone:active{background:var(--fg);color:var(--bg)}
-#tone:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
-.lead{margin:0;font-size:14px;line-height:1.5;max-width:60ch}
+h1{font:400 clamp(20px,5.2vw,34px)/1.45 var(--font-display);margin:0;text-transform:uppercase;color:var(--fg);text-shadow:0 4px 0 var(--n0);flex:1}
+h1 span{white-space:nowrap}
+.lead{margin:14px 0 0;font-size:16.5px;max-width:60ch}
+.sec{font:400 16px/1.4 var(--font-display);margin:0 0 16px;text-transform:uppercase;color:#fff}
+.sec+.lead{margin:0 0 18px}
+/* buttons: a lit top edge and a shaded foot */
+#tone,#more,#acct,.go,.play,.keep{font:400 14px/1 var(--font-display);text-transform:uppercase;text-align:center;text-decoration:none;color:var(--n0);background:var(--fg);border:0;border-radius:0;clip-path:var(--notch);box-shadow:inset 0 4px 0 rgba(255,255,255,.5),inset 0 -6px 0 rgba(0,0,0,.28);padding:18px 12px 20px;cursor:pointer}
+#tone,#acct,.go{font-size:10px;padding:16px 10px 18px}
+#more{display:block;width:100%;margin-top:12px;font-size:12px;line-height:1.4;color:var(--fg);background:var(--n2);box-shadow:inset 0 4px 0 rgba(255,255,255,.14),inset 0 -6px 0 rgba(0,0,0,.28)}
+#tone:hover,#more:hover,#acct:hover,.keep:enabled:hover,.play:hover,.conts a:hover .go{filter:brightness(1.15)}
+#tone:active,#more:active,#acct:active,.keep:enabled:active,.play:active,.conts a:active .go{box-shadow:inset 0 6px 0 rgba(0,0,0,.28);padding-top:20px;padding-bottom:16px}
+#tone:active,#acct:active,.conts a:active .go{padding-top:18px;padding-bottom:16px}
+#tone:focus-visible,#more:focus-visible,#acct:focus-visible,.keep:focus-visible,.pick:focus-visible,.play:focus-visible{outline:0;box-shadow:inset 0 0 0 4px #fff}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;list-style:none;margin:0;padding:0}
-.sec{font-family:var(--font-display);font-size:16px;letter-spacing:.2em;margin:12px 0 0;text-transform:uppercase;border-top:2px solid var(--fg);padding-top:16px}
-.cab.wip{border-style:dashed}
-.cab{border:2px solid var(--fg);display:flex;flex-direction:column}
-.cab canvas{width:100%;aspect-ratio:280/192;display:block;image-rendering:pixelated;image-rendering:crisp-edges;border-bottom:2px solid var(--fg)}
-.cab .body{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
-.cab h2{font-family:var(--font-display);font-size:18px;letter-spacing:.2em;margin:0}
-.cab p{margin:0;font-size:13px;line-height:1.45}
-.cab .tags{font-size:11px;letter-spacing:.08em}
+.cab{background:var(--n1);clip-path:var(--step);display:flex;flex-direction:column}
+#rough .cab{background:var(--n2)}
+.cab canvas{width:100%;aspect-ratio:160/110;display:block;background:#07060f}
+.cab .body{padding:16px 16px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.cab h2{font:400 16px/1.4 var(--font-display);color:var(--fg);margin:0}
+.cab p{margin:0}
+.cab .tags{font-size:14.5px;color:var(--dim);margin-bottom:6px}
+.play{margin-top:auto;display:block}
 /* games in progress: one row each, the whole row is the link */
 .conts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;list-style:none;margin:0;padding:0}
-.conts a{display:flex;align-items:center;gap:12px;height:100%;border:2px solid var(--fg);padding:10px 12px;color:var(--fg);text-decoration:none}
-.conts .what{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35}
-.conts b{font-size:16px;letter-spacing:.12em}
-.conts .go{background:var(--fg);color:var(--bg);font-weight:700;font-size:14px;letter-spacing:.06em;padding:12px 10px}
-.conts a:hover .go,.conts a:active .go{background:var(--bg);color:var(--fg);outline:2px solid var(--fg);outline-offset:-2px}
-.conts a:focus-visible,#more:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
-#more,.keep{font:inherit;font-size:14px;font-weight:700;letter-spacing:.1em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px;cursor:pointer}
-#cont,#asks{display:flex;flex-direction:column;gap:12px}
-#cont[hidden],#asks[hidden],#more[hidden],#rest[hidden]{display:none}
-.play{margin-top:auto;display:block;text-align:center;font-weight:700;letter-spacing:.15em;font-size:15px;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:12px;text-decoration:none}
-.play:hover,.play:active{background:var(--fg);color:var(--bg)}
-.play:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
-/* optional account: one line under the lead */
-.acct{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:14px;line-height:1.5}
-.acct a{color:var(--fg);border:2px solid var(--fg);padding:8px 12px;font-weight:700;letter-spacing:.08em;text-decoration:none}
-.acct a:active{background:var(--fg);color:var(--bg)}
-.acct span{flex:1 1 200px}
-/* two saves of one game: pick one, then confirm */
-.two{border:2px solid var(--fg);padding:12px;display:flex;flex-direction:column;gap:10px}
-.pick{font:inherit;text-align:left;color:var(--fg);background:var(--bg);border:2px dotted var(--fg);border-radius:0;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35}
-.pick[aria-pressed=true]{background:var(--fg);color:var(--bg);border-style:solid}
-.pick b{font-size:14px;letter-spacing:.08em}
-.keep:disabled{opacity:.6;border-style:dotted;cursor:default}
-.acct a:focus-visible,.pick:focus-visible,.keep:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
-footer{font-size:12px;line-height:1.5;border-top:2px solid var(--fg);padding-top:12px}
+.conts a{display:flex;align-items:center;gap:10px;height:100%;background:var(--n2);clip-path:var(--step);padding:12px;color:var(--ink);text-decoration:none}
+.conts a:focus-visible{outline:0;background:#4a4090}
+.conts canvas{width:66px;height:72px;object-fit:cover;flex:none;display:block;background:#07060f}
+.conts .what{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.25}
+.conts b{font:400 12px/1.4 var(--font-display);color:var(--fg)}
+/* with room for columns they line up with the game cards, and CONTINUE goes under the text */
+@media(min-width:600px){
+  .conts{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .conts a{display:grid;grid-template-columns:66px minmax(0,1fr);grid-template-rows:1fr auto;gap:12px;align-items:start}
+  .conts .go{grid-column:1/-1;font-size:12px}
+}
+#more[hidden],#rest[hidden]{display:none}
+/* optional account: one line under the lead, and the choice between two saves of one game */
+.acct{margin:16px 0 0;display:flex;align-items:center;gap:12px;font-size:15px;line-height:1.3}
+.acct span{flex:1;min-width:0;max-width:52ch;color:var(--dim)}
+#asks{padding-bottom:10px}
+.conts .two{background:var(--n2);clip-path:var(--step);padding:16px;display:flex;flex-direction:column;gap:10px}
+.pick{font:inherit;font-size:15px;line-height:1.3;text-align:left;color:var(--ink);background:var(--n1);border:0;border-radius:0;clip-path:var(--notch);padding:14px;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.pick b{font-size:10px;color:inherit}
+.pick[aria-pressed=true]{color:var(--n0);background:var(--fg)}
+.keep{font-size:11px;line-height:1.5;margin-top:auto}
+.keep:disabled{color:var(--dim);background:var(--n1);box-shadow:none;cursor:default}
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Nerdica's mini-games</h1><button id="tone" type="button">TONE</button></header>
-  <p class="lead">Small games that run in the browser. No downloads, and no account needed. Progress is kept on the device you play on. TONE sets the screen colour for the whole site.</p>
-  <p class="acct"><a id="acct" href="account/">SIGN IN</a><span id="said" role="status">Optional. Carries your saves to your other devices.</span></p>
-  <section id="asks" hidden><h2 class="sec">Which save?</h2><p class="lead">These were played on two devices. Pick the one to keep. Nothing changes until you do.</p><ul id="two" class="conts"></ul></section>
-  <section id="cont" hidden><h2 class="sec">Continue</h2><ul id="conts" class="conts"></ul><button id="more" type="button" hidden></button></section>
-  <h2 class="sec" id="rest" hidden>Games</h2>
-  <ul id="games" class="games"></ul>
-  <h2 class="sec">Work in progress</h2>
-  <p class="lead">Playable, but unfinished and still changing. Saves in these may not carry over between updates.</p>
-  <ul id="wip" class="games"></ul>
-  <footer>More cabinets will be wheeled in as they are built.</footer>
+  <div class="band top">
+    <header><h1>Nerdica's <span>mini-games</span></h1><button id="tone" type="button">TONE</button></header>
+    <p class="lead">Small games that run in the browser. No downloads, and no account needed. Progress is kept on the device you play on. TONE sets the screen colour for the whole site.</p>
+    <p class="acct"><a id="acct" href="account/">SIGN IN</a><span id="said" role="status">Optional. Carries your saves to your other devices.</span></p>
+  </div>
+  <section id="asks" class="band" hidden><h2 class="sec">Which save?</h2><p class="lead">These were played on two devices. Pick the one to keep. Nothing changes until you do.</p><ul id="two" class="conts"></ul></section>
+  <section id="cont" class="band" hidden><h2 class="sec">Continue</h2><ul id="conts" class="conts"></ul><button id="more" type="button" hidden></button></section>
+  <section id="list" class="band"><h2 class="sec" id="rest" hidden>Games</h2>
+    <ul id="games" class="games"></ul></section>
+  <section id="rough" class="band"><h2 class="sec">Work in progress</h2>
+    <p class="lead">Playable, but unfinished and still changing. Saves in these may not carry over between updates.</p>
+    <ul id="wip" class="games"></ul></section>
+  <footer class="band foot">More cabinets will be wheeled in as they are built.</footer>
 </main>
 <script>
 "use strict";
-/* To add a game: put it in its own folder beside this file (its page named index.html),
-   then add an entry here. `art` draws the 280x192 1-bit preview; leave it out for a blank screen.
-   `art` gets a second argument, seconds since the pointer arrived (0 when still), so the picture can move on hover.
-   While it moves, g.ink(n) colours the lines that follow (see INKS below). */
+/* To add a game: put it in its own folder beside this file (its page named index.html), then add an entry here
+   and a picture under the same slug in art.js. A game with no picture there gets a blank screen.
+   The stills are in the tone colour; a picture moves, in full colour, while the mouse is over its card. */
 const GAMES=[
   {slug:'hollowdeep',title:'HOLLOWDEEP',
    blurb:'A wireframe dungeon crawl. Twenty levels down, a dead king wears a crown. Pick fighter, mage or thief, haul gold back to the Inn, and bring the crown home. Death is permanent.',
-   tags:'DUNGEON CRAWL · 1 PLAYER · TOUCH OR KEYS',
-   art:(g,s)=>{
-     const sc=k=>.7/(k+.7),P=(x,y,k)=>[139.5+x*139.5*sc(k),95.5+(1-y)*95.5*sc(k)],L=(a,b)=>g.line(a[0],a[1],b[0],b[1]);
-     for(let i=0;i<6;i++)for(const s of[-1,1]){
-       if((i+(s>0?1:0))%3===1){const xo=s*sc(i)/sc(i+1);L(P(s,0,i+1),P(xo,0,i+1));L(P(s,2,i+1),P(xo,2,i+1));L(P(s,0,i+1),P(s,2,i+1))}
-       else{L(P(s,0,i),P(s,0,i+1));L(P(s,2,i),P(s,2,i+1));L(P(s,0,i+1),P(s,2,i+1));L(P(s,0,i),P(s,2,i))}
-     }
-     L(P(-1,0,6),P(1,0,6));L(P(1,0,6),P(1,2,6));L(P(1,2,6),P(-1,2,6));L(P(-1,2,6),P(-1,0,6));
-     const sk="8,17 8,20 12,20 12,17 11,16 9,16 8,17;9,18 9,19;11,18 11,19;10,16 10,8;7,14 13,14;7,12 13,12;8,10 12,10;6,15 14,15;6,15 4,10 5,7;14,15 16,10 17,13;17,13 19,19;8,8 12,8;8,8 7,4 8,0 6,0;12,8 13,4 12,0 14,0";
-     sk.split(';').forEach((pl,pi)=>{g.ink(pi===1||pi===2?3:7);const q=pl.split(' ').map(c=>{const[x,y]=c.split(',').map(Number);return P((x-10)/10*.75+Math.sin(s*3)*.06,y/10*.85,1.4-.45*(.5-.5*Math.cos(s*1.6)))});for(let i=0;i<q.length-1;i++)L(q[i],q[i+1])});
-   }},
+   tags:'DUNGEON CRAWL · 1 PLAYER · TOUCH OR KEYS'},
   {slug:'regolith',title:'REGOLITH',
    blurb:'A vector moon lander. Feather the thrust, cancel the drift and set down on a pad before the fuel runs out. Narrow pads pay more.',
-   tags:'ARCADE \u00B7 1 PLAYER \u00B7 TOUCH OR KEYS',
-   art:(g,s)=>{
-     const ys=[150,142,128,133,118,118,118,118,131,146,158,151,163,170,170,170,159,141,124,112,121,137,149,149,149,149,149,140,127,135,148,156,144,139,147,150];
-     for(let i=0;i<35;i++)g.line(i*8,ys[i],i*8+8,ys[i+1]);
-     g.ink(2);for(const [a,b,y] of [[32,56,119],[104,120,171],[176,208,150]])g.line(a,y,b,y);
-     g.ink(4);for(const [x,y] of [[20,18],[61,40],[96,12],[133,55],[171,24],[214,47],[247,15],[262,70],[38,77],[228,96]])g.line(x,y,x,y);
-     g.ink(7);const ph=(s*.2)%1,cx=112,cy=s?(ph<.82?34+ph/.82*122:156):96,fl=s&&ph>=.82?0:1,k=2.4,P=(x,y)=>[cx+x*k,cy+y*k],L=(p,q)=>g.line(p[0],p[1],q[0],q[1]);
-     const body=[[-3,-5],[3,-5],[5,-1],[5,2],[-5,2],[-5,-1]];body.forEach((p,i)=>L(P(p[0],p[1]),P(body[(i+1)%6][0],body[(i+1)%6][1])));
-     [[[-4,2],[-6,6]],[[4,2],[6,6]],[[-7,6],[-5,6]],[[5,6],[7,6]],[[-2,2],[-1,4]],[[2,2],[1,4]],[[-1.5,4],[0,4+6*fl*(s?.6+.4*Math.abs(Math.sin(s*23)):1)]],[[0,4+6*fl*(s?.6+.4*Math.abs(Math.sin(s*23)):1)],[1.5,4]]].forEach(([p,q],i)=>{g.ink(i>5?9:7);L(P(p[0],p[1]),P(q[0],q[1]))});
-   }},
+   tags:'ARCADE \u00B7 1 PLAYER \u00B7 TOUCH OR KEYS'},
   {slug:'marchlands',title:'MARCHLANDS',
    blurb:'A turn-based war over a random map. Place armies, attack your neighbours with dice, shift your forces, and take every country from one to three computer rivals.',
-   tags:'STRATEGY \u00B7 1 TO 3 BOTS \u00B7 TOUCH',
-   art:(g,s)=>{
-     const M=["....aaabb.....","..aaaaabbbcc..",".ddaaeebbbccc.",".dddeeeeffccc.","ddddeeefffggg.",".dddhhhfffggg.","..hhhhhiiigg..","...hhh.iii...."];
-     const R=M.length,Cn=M[0].length,at=(r,c)=>r<0||c<0||r>=R||c>=Cn?'.':M[r][c];
-     const Y=r=>34+r*(13+r*.9),X=(c,r)=>140+(c-Cn/2)*17*(.72+.28*r/(R-1));
-     for(let r=0;r<R;r++)for(let c=0;c<Cn;c++){
-       const t=at(r,c);if(t==='.')continue;const x0=X(c,r),x1=X(c+1,r),y0=Y(r),y1=Y(r+1);
-       if(at(r,c-1)!==t)g.line(x0,y0,x0,y1);if(at(r,c+1)!==t)g.line(x1,y0,x1,y1);if(at(r-1,c)!==t)g.line(x0,y0,x1,y0);
-       if(at(r+1,c)!==t){g.line(x0,y1,x1,y1);if(at(r+1,c)==='.'){g.ink(4);for(let x=x0;x<=x1;x+=2)g.line(x,y1,x,y1+4);g.ink(1)}}
-     }
-     [[1,4,3],[2,8,2],[3,2,1],[3,5,4],[4,9,2],[5,11,3],[6,4,2],[6,8,1],[2,11,1]].forEach(([r,c,n],gi)=>{
-       g.ink([3,4,2,7,8,2,4,3,8][gi]);const mv=s&&gi===3?(.5-.5*Math.cos(s*1.5))*52:0,hop=s&&Math.floor(s*3)%9===gi?3:0,x=(X(c,r)+X(c+1,r))/2-n*3+mv,y=(Y(r)+Y(r+1))/2-hop-mv*.25;for(let i=0;i<n;i++)for(let k=0;k<4;k++)g.line(x+i*6,y-2+k,x+i*6+3,y-2+k);
-     });
-   }},
+   tags:'STRATEGY \u00B7 1 TO 3 BOTS \u00B7 TOUCH'},
   {slug:'skerry',title:'LUMENOR',
    blurb:'A tiny top-down quest on a random island. The beacon is dark and the fog is coming. Take a shard from the cave, the ruin and the barrow, then relight it. Short, hard, different every time. ADVANCED mode adds a second island across the water, deeper lairs and town jobs.',
-   tags:'QUEST \u00B7 1 PLAYER \u00B7 TOUCH OR KEYS',
-   art:(g,s)=>{
-     const P=(pts,close)=>{for(let i=0;i<pts.length-1;i++)g.line(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);if(close)g.line(pts[pts.length-1][0],pts[pts.length-1][1],pts[0][0],pts[0][1])};
-     P([[52,96],[66,70],[92,58],[118,44],[150,40],[184,48],[212,62],[232,86],[236,112],[222,136],[196,150],[160,156],[124,150],[96,154],[70,140],[56,120]],1);
-     g.ink(4);for(const [x,y] of [[20,40],[34,150],[60,24],[246,40],[254,140],[220,168],[130,176],[18,96],[262,96],[176,20]]){const w=Math.round(Math.sin(s*2.5+x)*3),u=Math.sin(s*2.5+x)>0?2:-2;P([[x+w,y],[x+4+w,y-u],[x+8+w,y],[x+12+w,y-u],[x+16+w,y]])}
-     g.ink(6);for(const [x,y] of [[130,70],[146,64],[160,74],[176,68]])P([[x-9,y+12],[x,y-6],[x+9,y+12]]);
-     g.ink(1);for(const [x,y] of [[84,92],[98,84],[92,106],[110,100]]){P([[x,y+8],[x,y-2]]);P([[x-5,y+2],[x,y-8],[x+5,y+2]],1)}
-     g.ink(7);P([[200,110],[200,84],[196,84],[204,74],[212,84],[208,84],[208,110]],1);{g.ink(2);const fk=s?1.1+.5*Math.abs(Math.sin(s*5)):1.5;for(const [a,b] of [[-10,-6],[0,-12],[10,-6],[-13,4],[13,4]])g.line(204+a*.6,76+b*.6,204+a*fk,76+b*fk)}
-     g.ink(9);P([[108,128],[108,120],[114,116],[120,120],[120,128]],1);P([[124,128],[124,122],[128,118],[132,122],[132,128]],1);
-     {g.ink(8);const wx=152+Math.round(Math.sin(s*1.2)*16),lg=s?Math.round(Math.sin(s*9)*3):3;P([[wx,118],[wx,126]]);P([[wx-3,121],[wx+3,121]]);P([[wx,126],[wx-lg,132]]);P([[wx,126],[wx+lg,132]]);g.line(wx-1,115,wx+1,115);g.line(wx-1,116,wx+1,116)}
-     g.ink(7);P([[160,134],[172,134],[176,140],[156,140]],1);P([[166,134],[166,128]]);
-   }},
+   tags:'QUEST \u00B7 1 PLAYER \u00B7 TOUCH OR KEYS'},
   {slug:'farlane',title:'FARLANE',
    blurb:'A short space trading run across ten random stars. Buy low, sell high, fight raiders from a wireframe cockpit and dock by hand. Clear a debt, kill the raider flagship, or win renown.',
-   tags:'TRADE AND COMBAT · 1 PLAYER · TOUCH OR KEYS',
-   art:(g,s)=>{
-     const P=(pts,close)=>{for(let i=0;i<pts.length-1;i++)g.line(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);if(close)g.line(pts[pts.length-1][0],pts[pts.length-1][1],pts[0][0],pts[0][1])};
-     const oc=(cx,cy,r)=>{const a=[];for(let i=0;i<8;i++){const t=Math.PI/8+i*Math.PI/4;a.push([cx+Math.cos(t)*r,cy+Math.sin(t)*r])}return a};
-     const f=oc(176,92,52),b=oc(196,84,40);P(f,1);P(b,1);for(let i=0;i<8;i++)g.line(f[i][0],f[i][1],b[i][0],b[i][1]);
-     P([[156,84],[196,84],[196,100],[156,100]],1);P([[166,86],[194,86],[194,96],[166,96]],1);g.line(156,84,166,86);g.line(196,100,194,96);g.line(156,100,166,96);g.line(196,84,194,86);
-     for(const k of [1.5,2.3])P([[176-20*k*1.4,92-8*k*1.4],[176+20*k*1.4,92-8*k*1.4],[176+20*k*1.4,92+8*k*1.4],[176-20*k*1.4,92+8*k*1.4]].map(([x,y])=>[x-18*k,y+10*k]),1);
-     {g.ink(3);const dx=s?((s*26)%150)-20:0,dy=s?Math.sin(s*1.3)*14+dx*.35:0,M=a=>a.map(([x,y])=>[x+dx,y+dy]);P(M([[40,60],[78,52],[58,44],[40,60],[20,48],[58,44]]));P(M([[20,48],[52,54],[78,52]]));P(M([[52,54],[40,60]]))}
-     g.ink(7);for(const [x,y] of [[14,18],[60,12],[110,30],[250,20],[262,150],[20,150],[90,170],[130,8],[236,176],[8,100]])if(!s||Math.sin(s*4+x)>-.6)g.line(x,y,x,y);
-     {g.ink(2);const q=s&&Math.floor(s*2)%2?2:0;g.line(128-q,150,136-q,150);g.line(144+q,150,152+q,150);g.line(140,138-q,140,146-q);g.line(140,154+q,140,162+q)}
-   }},
+   tags:'TRADE AND COMBAT · 1 PLAYER · TOUCH OR KEYS'},
   {slug:'cryptward',title:'CRYPTWARD',
    blurb:'A dungeon board game for one to four heroes. Roll to move, fight with skull-and-shield dice, search the furniture, find keys and clues, and take the same party through quest after quest.',
-   tags:'BOARD GAME · 1 TO 4 HEROES · TOUCH OR MOUSE',
-   art:(g,sec)=>{
-     const P=(x,y)=>[140+(x-y)*18,50+(x+y)*9],L=(a,b)=>g.line(a[0],a[1],b[0],b[1]),up=(p,h)=>[p[0],p[1]-h];
-     /* floor, and low walls along the two far edges with a doorway */
-     for(let x=0;x<=6;x++)L(P(x,0),P(x,5));for(let y=0;y<=5;y++)L(P(0,y),P(6,y));
-     for(let x=0;x<=6;x++)L(P(x,0),up(P(x,0),10));for(let y=1;y<=5;y++)L(P(0,y),up(P(0,y),10));
-     for(let x=0;x<6;x++)if(x!==3)L(up(P(x,0),10),up(P(x+1,0),10));for(let y=0;y<5;y++)L(up(P(0,y),10),up(P(0,y+1),10));
-     L(up(P(3,0),14),up(P(3,0),10));L(up(P(4,0),14),up(P(4,0),10));
-     const box=(c,r,h,hatch)=>{const l=[c[0]-r,c[1]],rr=[c[0]+r,c[1]],b=[c[0],c[1]+r/2],tp=[c[0],c[1]-r/2];L(l,b);L(b,rr);L(l,up(l,h));L(b,up(b,h));L(rr,up(rr,h));L(up(l,h),up(b,h));L(up(b,h),up(rr,h));L(up(rr,h),up(tp,h));L(up(tp,h),up(l,h));
-       if(hatch)for(let k=2;k<r;k+=2){const q=[l[0]+k,l[1]+k/2];L(q,up(q,h))}};
-     const pawn=(x,y,hero,bob)=>{g.ink(hero?2:3);const c=P(x+.5,y+.5);c[1]-=bob||0;box(c,8,13,hero);box(up(c,13),4.5,5,hero);if(!hero){const t2=up(c,18);g.line(t2[0]-4,t2[1],t2[0]-7,t2[1]-5);g.line(t2[0]+4,t2[1],t2[0]+7,t2[1]-5)}};
-     const mark=(x,y)=>{g.ink(8);const c=P(x+.5,y+.5);g.line(c[0]-4,c[1],c[0],c[1]-2);g.line(c[0],c[1]-2,c[0]+4,c[1]);g.line(c[0]+4,c[1],c[0],c[1]+2);g.line(c[0],c[1]+2,c[0]-4,c[1])};
-     /* a hero walks to a monster, they clash, the hero walks back: one loop every six seconds */
-     const path=[[1,3],[2,3],[3,3],[3,2],[3,1],[4,1]],t=sec%6,n=path.length-1;
-     let k=t<2.1?t/.42:t<2.9?n:t<5?n-(t-2.9)/.42:0;k=Math.max(0,Math.min(n,k));
-     const i=Math.min(n-1,Math.floor(k)),f=k-i,hx=path[i][0]+(path[i+1][0]-path[i][0])*f,hy=path[i][1]+(path[i+1][1]-path[i][1])*f;
-     if(t<2.1)for(let j=Math.ceil(k)+(k%1?0:1);j<=n;j++)mark(path[j][0],path[j][1]);
-     const alive=t<2.9||t>5.3,things=[[1,0.2,()=>{g.ink(9);const c=P(1.5,.7);box(c,9,7);g.line(c[0]-9,c[1]-4,c[0],c[1]+1);g.line(c[0],c[1]+1,c[0]+9,c[1]-4)}],[hx,hy,()=>pawn(hx,hy,true,(k%1)>.1&&(k%1)<.9?2:0)]];
-     if(alive)things.push([5,1,()=>pawn(5,1,false,Math.sin(sec*4)>0?1:0)]);
-     things.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1]));for(const th of things)th[2]();
-     if(t>2.1&&t<2.9){g.ink(7);const c=P(5,1.5);c[1]-=12;for(let a=0;a<8;a++){const r=8+((sec*14|0)%2)*6;g.line(c[0]+Math.cos(a*.785)*3,c[1]+Math.sin(a*.785)*3,c[0]+Math.cos(a*.785)*r,c[1]+Math.sin(a*.785)*r)}}
-     /* the two movement dice, re-rolled each loop */
-     g.ink(7);const roll=Math.floor(sec/6),pips=[[],[[2,2]],[[1,1],[3,3]],[[1,1],[2,2],[3,3]],[[1,1],[3,1],[1,3],[3,3]],[[1,1],[3,1],[2,2],[1,3],[3,3]],[[1,1],[3,1],[1,2],[3,2],[1,3],[3,3]]];
-     [[10,(roll*7+3)%6+1],[36,(roll*5+1)%6+1]].forEach(([x0,v])=>{const y0=164;g.line(x0,y0,x0+20,y0);g.line(x0+20,y0,x0+20,y0+20);g.line(x0+20,y0+20,x0,y0+20);g.line(x0,y0+20,x0,y0);for(const [px,py] of pips[v]){g.line(x0+px*5-1,y0+py*5-1,x0+px*5+1,y0+py*5-1);g.line(x0+px*5-1,y0+py*5,x0+px*5+1,y0+py*5);g.line(x0+px*5-1,y0+py*5+1,x0+px*5+1,y0+py*5+1)}});
-   }},
+   tags:'BOARD GAME · 1 TO 4 HEROES · TOUCH OR MOUSE'},
   {slug:'longshot',title:'LONGSHOT',
    blurb:'An artillery duel across a ridge. Set the barrel and the powder, read the wind from the clouds, and fire before the clock runs out. Play the computer or a friend.',
-   tags:'ARTILLERY · 1 OR 2 PLAYERS · TOUCH OR KEYS',
-   art:(g,s)=>{
-     const h=x=>Math.round(140-40*Math.exp(-((x-150)*(x-150))/(2*45*45))-10*Math.sin(x/37)-4*Math.sin(x/11));
-     for(let x=0;x<279;x++)g.line(x,h(x),x+1,h(x+1));
-     for(let y=150;y<192;y+=6)for(let x=(y%12?3:0);x<280;x+=6)if(y>h(x)+4)g.line(x,y,x,y);
-     const tank=(x,d)=>{const y=h(x);g.line(x-8,y-1,x+8,y-1);g.line(x-8,y-1,x-6,y-5);g.line(x+8,y-1,x+6,y-5);g.line(x-6,y-5,x+6,y-5);g.line(x-3,y-5,x-2,y-9);g.line(x+3,y-5,x+2,y-9);g.line(x-2,y-9,x+2,y-9);g.line(x,y-9,x+d*10,y-18)};
-     g.ink(8);tank(34,1);g.ink(3);tank(246,-1);
-     {g.ink(7);const pr=s?Math.min(1,(s%3.2)/2.2):1,at=t=>[44+t*196,h(34)-18-150*t*(1-t)*1.6];for(let i=0;i<=40*pr;i++){const [x,y]=at(i/40);if(i%2)g.line(x,y,x,y)}
-      if(s&&pr<1){const [x,y]=at(pr);g.line(x-1,y-1,x+1,y-1);g.line(x-1,y,x+1,y);g.line(x-1,y+1,x+1,y+1)}
-      if(s&&pr>=1){g.ink(9);const [x,y]=at(1),r=4+((s%3.2)-2.2)*16;for(let a=0;a<10;a++)g.line(x+Math.cos(a*.63)*r*.5,y+Math.sin(a*.63)*r*.5,x+Math.cos(a*.63)*r,y+Math.sin(a*.63)*r)}}
-     g.ink(4);for(const [cx0,cy,w] of [[70,26,22],[190,40,28]]){const cx=s?((cx0+s*9+40)%360)-40:cx0;g.line(cx-w,cy,cx+w,cy);g.line(cx-w+5,cy-3,cx+w-5,cy-3);g.line(cx-w+4,cy+3,cx+w-6,cy+3)}
-     g.ink(2);g.line(128,10,152,10);g.line(152,10,147,6);g.line(152,10,147,14);
-     g.ink(1);for(const x of [100,128,184,206]){const y=h(x);g.line(x,y,x,y-6);g.line(x-3,y-8,x+3,y-8);g.line(x-2,y-10,x+2,y-10);g.line(x-2,y-6,x+2,y-6)}
-   }},
+   tags:'ARTILLERY · 1 OR 2 PLAYERS · TOUCH OR KEYS'},
   {slug:'funrunner',title:'F.U.N. RUNNER',
    blurb:'A wireframe tunnel racer. Ride the walls, hit the boost pads, thread the gates and beat the clock through four random tunnels. Stars charge a shock ring that clears the way.',
-   tags:'RACER · 1 PLAYER · TOUCH OR KEYS',
-   art:(g,s)=>{
-     const ph=s?(s*4)%1:0,bend=s?Math.sin(s*.7)*1.1:.8,th=s?Math.sin(s*1.6)*1.1:.35,roll=Math.sin(th)*.35;
-     const C=z=>[140+bend*(z*z*.42-6),92],V=(z,a,r)=>{const c=C(z),k=96/z;return [c[0]+Math.sin(a-roll)*r*k,c[1]+Math.cos(a-roll)*r*k]},L=(p,q)=>g.line(p[0],p[1],q[0],q[1]);
-     let prev=null;
-     for(let i=9;i>=0;i--){const z=.75+i-ph;if(z<.7)continue;const rg=[];for(let j=0;j<12;j++)rg.push(V(z,(j+.5)*Math.PI/6,1));
-       for(let j=0;j<12;j++){L(rg[j],rg[(j+1)%12]);if(prev)L(prev[j],rg[j])}prev=rg}
-     {const rg=[];for(let j=0;j<12;j++)rg.push(V(.62,(j+.5)*Math.PI/6,1));for(let j=0;j<12;j++)L(prev[j],rg[j])}
-     /* a boost pad and a star coming up the tube */
-     {const z=4.2-((s*1.9)%3.4);if(z>.9){g.ink(2);const a=-.9,q=[V(z,a-.3,.97),V(z,a+.3,.97),V(z+.5,a+.3,.97),V(z+.5,a-.3,.97)];for(let i=0;i<4;i++)L(q[i],q[(i+1)%4]);L(q[0],V(z+.25,a,.97));L(q[1],V(z+.25,a,.97))}}
-     {const z=5-((s*1.9+1.6)%4);if(z>.9){g.ink(8);const a=.8,q=[V(z,a,.92),V(z,a-.08,.8),V(z,a,.68),V(z,a+.08,.8)];for(let i=0;i<4;i++)L(q[i],q[(i+1)%4])}}
-     /* the sled */
-     g.ink(7);{const z=1.55,n=V(z+.5,th,.94),l=V(z-.1,th-.2,.96),r=V(z-.1,th+.2,.96),t=V(z-.05,th,.8);L(n,l);L(l,r);L(r,n);L(n,t);L(t,l);L(t,r);
-       if(s){g.ink(9);const f=V(z-.25-.1*Math.abs(Math.sin(s*20)),th,.9);L(V(z-.1,th-.08,.92),f);L(f,V(z-.1,th+.08,.92))}}
-   }},
+   tags:'RACER · 1 PLAYER · TOUCH OR KEYS'},
   {slug:'underdeck',title:'UNDERDECK',wip:true,
    blurb:'A first-person maze shooter. Five random floors of doors, rooms and wireframe guards. Find the keycard, reach the lift, and kill the Warden at the bottom.',
-   tags:'SHOOTER · 1 PLAYER · TWIN STICK OR KEYS',
-   art:(g,s)=>{
-     const P=(pts,close)=>{for(let i=0;i<pts.length-1;i++)g.line(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);if(close)g.line(pts[pts.length-1][0],pts[pts.length-1][1],pts[0][0],pts[0][1])};
-     const R=(x0,y0,x1,y1)=>P([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],1);
-     R(0,0,279,191);R(50,34,230,158);R(96,66,184,126);R(120,82,160,110);
-     g.line(0,0,120,82);g.line(279,0,160,82);g.line(0,191,120,110);g.line(279,191,160,110);
-     g.line(140,82,140,110);g.line(120,92,160,92);
-     {g.ink(3);const o=Math.round(Math.sin(s*1.8)*14),w=s?Math.round(Math.sin(s*8)*4):0;R(128+o,96,152+o,128);R(134+o,84,146+o,96);g.line(132+o,128,130+o-w,156);g.line(148+o,128,150+o+w,156);g.line(128+o,100,120+o,124);g.line(152+o,100,160+o,112);g.line(160+o,112,176+o,112)}
-     {g.ink(2);const hw=s?Math.max(1,Math.round(12*Math.abs(Math.cos(s*3)))):12,by=112+Math.round(Math.sin(s*4)*3);P([[208-hw,by],[208,by-12],[208+hw,by],[208,by+12]],1);g.line(208,by-12,208,by+12);g.line(208-hw,by,208+hw,by)}
-     g.ink(7);g.line(132,96,136,96);g.line(144,96,148,96);g.line(140,88,140,92);g.line(140,100,140,104);
-     {g.ink(6);const k=s&&(s%1.2)<.15?6:0;P([[130,191],[134,166+k],[146,166+k],[150,191]]);if(k){g.ink(9);for(let a=0;a<6;a++)g.line(140,160,140+Math.cos(a*1.05)*9,160+Math.sin(a*1.05)*9)}}
-   }},
+   tags:'SHOOTER · 1 PLAYER · TWIN STICK OR KEYS'},
   {slug:'stoppress',title:'STOP THE PRESS',wip:true,
    blurb:'A short point-and-click adventure at a small-town newspaper. Look, take, use and talk your way to the front page before the presses roll. Some things hide in a new place each time.',
-   tags:'ADVENTURE · 1 PLAYER · TOUCH OR MOUSE',
-   art:(g,s)=>{
-     const R=(x0,y0,x1,y1)=>{g.line(x0,y0,x1,y0);g.line(x1,y0,x1,y1);g.line(x1,y1,x0,y1);g.line(x0,y1,x0,y0)};
-     g.line(0,150,279,150);R(20,40,90,100);g.line(55,40,55,100);g.line(20,70,90,70);
-     R(120,96,220,150);R(132,70,184,96);g.line(140,78,176,78);g.line(140,84,170,84);g.line(140,90,176,90);
-     R(196,84,214,96);g.line(214,88,220,88);g.line(220,88,220,94);g.line(214,94,220,94);
-     R(236,60,264,150);g.line(258,104,258,108);
-     R(130,160,150,180);R(156,160,176,180);R(182,160,202,180);R(208,160,228,180);
-     g.line(40,150,40,120);g.line(40,120,70,120);g.line(70,120,70,150);g.line(46,120,46,108);g.line(46,108,64,108);g.line(64,108,64,120);
-     for(let x=24;x<88;x+=8)g.line(x,24,x+4,24);
-     if(s){g.ink(8);const v=Math.floor(s*.8)%4,x0=130+v*26;for(let y=163;y<180;y+=3)g.line(x0+3,y,x0+17,y);
-       g.ink(2);const spots=[[55,70],[158,84],[205,90],[250,104]],a=spots[v],b=spots[(v+1)%4],f=Math.min(1,((s*.8)%1)*1.6),cx=a[0]+(b[0]-a[0])*f,cy=a[1]+(b[1]-a[1])*f;g.line(cx-6,cy,cx-2,cy);g.line(cx+2,cy,cx+6,cy);g.line(cx,cy-6,cx,cy-2);g.line(cx,cy+2,cx,cy+6)}
-   }},
+   tags:'ADVENTURE · 1 PLAYER · TOUCH OR MOUSE'},
   {slug:'dusthaven',title:'DUSTHAVEN',
    blurb:'Build an outpost on a dusty world, one month at a time. Keep power, air, water and food ahead of the colonists, link it all with tubes, and ride out the storms. New ground every run.',
-   tags:'BUILDER · 1 PLAYER · TOUCH OR MOUSE',
-   art:(g,s)=>{
-     const P=(x,y)=>[140+(x-y)*22,52+(x+y)*11],L=(a,b)=>g.line(a[0],a[1],b[0],b[1]);
-     for(let i=0;i<=6;i++){L(P(i,0),P(i,6));L(P(0,i),P(6,i))}
-     const B=(x,y,h)=>{const c=P(x+.5,y+.5),l=[c[0]-13,c[1]],r=[c[0]+13,c[1]],b=[c[0],c[1]+6.5],t=[c[0],c[1]-6.5],u=p=>[p[0],p[1]-h];
-       L(l,b);L(b,r);L(l,u(l));L(b,u(b));L(r,u(r));L(u(l),u(b));L(u(b),u(r));L(u(r),u(t));L(u(t),u(l))};
-     const T=(x0,y0,x1,y1)=>L(P(x0+.5,y0+.5),P(x1+.5,y1+.5));
-     T(1,2,2,2);T(3,2,4,2);T(2,3,2,4);
-     const n=s?Math.floor(s*1.2)%5:4;
-     g.ink(4);B(1,2,12);g.ink(5);B(2,2,30);g.ink(2);B(4,2,10);g.ink(7);B(2,4,16);
-     if(n>=1){g.ink(1);T(4,2,4,3);g.ink(8);B(4,3,14)}if(n>=2){g.ink(1);T(2,4,3,4);g.ink(2);B(3,4,10)}if(n>=3){g.ink(1);T(1,2,1,3);g.ink(7);B(1,3,18)}if(n>=4){g.ink(1);T(4,3,5,3);g.ink(4);B(5,3,8)}
-     g.ink(9);if(s)for(let i=0;i<14;i++){const x=(i*47+s*60*(1+i%3))%300-10,y=14+(i*29)%160;g.line(x,y,x+5,y)}
-   }},
+   tags:'BUILDER · 1 PLAYER · TOUCH OR MOUSE'},
   {slug:'grimhold',title:'GRIMHOLD',
    blurb:'You are the dungeon. Eight bands of heroes are coming for the hoard. Fill the passages with rats, skeletons, ogres, imps, spikes, snares and fire, then watch them walk in. Keep the gold.',
-   tags:'DUNGEON DEFENCE · 1 PLAYER · TAP OR CLICK',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),R=(x,y,w,h)=>{L(x,y,x+w,y);L(x+w,y,x+w,y+h);L(x+w,y+h,x,y+h);L(x,y+h,x,y)};
-     /* passages */
-     L(120,8,120,40);L(160,8,160,40);L(120,40,40,40);L(160,40,240,40);L(40,40,40,150);L(240,40,240,150);L(40,150,110,150);L(240,150,170,150);L(110,150,110,184);L(170,150,170,184);L(110,184,170,184);
-     R(80,72,120,46);
-     /* the way in */
-     g.ink(3);L(140,10,140,30);L(132,22,140,32);L(148,22,140,32);
-     /* the hoard */
-     g.ink(2);R(126,160,28,18);L(126,160,131,152);L(131,152,149,152);L(149,152,154,160);L(137,168,143,168);
-     /* spikes and a vent */
-     g.ink(2);for(let k=0;k<3;k++){const x=52+k*8;L(x-4,64,x,52);L(x,52,x+4,64)}L(46,64,74,64);
-     {const f=s?Math.round(Math.abs(Math.sin(s*5))*5):3;for(let k=-1;k<=1;k++)L(218+k*7,132,218+k*7,120-f)}L(206,134,230,134);
-     /* your monsters */
-     g.ink(8);R(52,104,18,16);L(52,104,49,96);L(70,104,73,96);L(57,110,60,110);L(63,110,66,110);
-     {const x=224,y=84;for(let k=0;k<8;k++){const a=k*Math.PI/4,b=(k+1)*Math.PI/4;L(x+Math.cos(a)*6,y+Math.sin(a)*6,x+Math.cos(b)*6,y+Math.sin(b)*6)}L(x,y+6,x,y+20);L(x-6,y+11,x+6,y+11);L(x-5,y+16,x+5,y+16)}
-     /* heroes walking in */
-     g.ink(3);const man=(x,y)=>{for(let k=0;k<6;k++){const a=k*Math.PI/3,b=(k+1)*Math.PI/3;L(x+Math.cos(a)*4,y-9+Math.sin(a)*4,x+Math.cos(b)*4,y-9+Math.sin(b)*4)}L(x,y-5,x,y+4);L(x-5,y-2,x+5,y-2);const q=s?Math.round(Math.sin(s*8+x)*2):0;L(x,y+4,x-4-q,y+12);L(x,y+4,x+4+q,y+12);L(x+5,y-2,x+9,y-13)};
-     const t=s?(s*14)%60:20;man(140-Math.min(t,40)*1.2,54);man(140-Math.max(0,Math.min(t-12,30))*1.2,54);
-     if(s&&Math.floor(s*3)%2){g.ink(8);L(70,108,86,62)}
-   }},
+   tags:'DUNGEON DEFENCE · 1 PLAYER · TAP OR CLICK'},
   {slug:'castaway',title:'CASTAWAY',
    blurb:'Washed ashore alone. Walk an island of seven places for food, water and wood, keep a signal fire burning for passing ships, or build a raft and take your chances. Off the island in 26 days, or not at all.',
-   tags:'SURVIVAL · 1 PLAYER · TAP OR CLICK',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),C=(x,y,r,n)=>{for(let k=0;k<n;k++){const a=k*2*Math.PI/n,b=(k+1)*2*Math.PI/n;L(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r)}};
-     /* sun, horizon, waves */
-     g.ink(2);C(232,34,13,12);
-     g.ink(4);L(0,84,280,84);for(let k=0;k<5;k++){const x=((k*61+(s?s*14:0))%300)-10,y=96+(k%3)*9;L(x,y,x+6,y-4);L(x+6,y-4,x+12,y)}
-     /* a sail, passing */
-     {g.ink(7);const x=s?40+(s*9)%150:96;L(x-9,83,x+9,83);L(x,83,x,66);L(x,66,x+10,79);L(x+10,79,x,79)}
-     /* the beach */
-     g.ink(2);L(0,128,70,118);L(70,118,170,124);L(170,124,280,112);
-     /* palms */
-     const palm=(x,y,h)=>{g.ink(2);L(x,y,x+5,y-h*.5);L(x+5,y-h*.5,x+1,y-h);g.ink(1);const X=x+1,Y=y-h;L(X,Y,X-12,Y-9);L(X-12,Y-9,X-22,Y+3);L(X,Y,X-4,Y-18);L(X,Y,X+12,Y-12);L(X+12,Y-12,X+22,Y-3);L(X,Y,X+14,Y+2);L(X+14,Y+2,X+19,Y+10)};
-     palm(38,178,58);palm(66,184,44);
-     /* shelter */
-     g.ink(2);L(98,182,124,146);L(124,146,150,182);L(124,146,124,182);L(108,168,140,168);
-     /* fire and smoke */
-     L(176,182,200,182);L(180,182,188,175);L(196,182,188,175);
-     {g.ink(9);const f=s?Math.round(Math.sin(s*9)*3):0;L(182,176,188,154-f);L(188,154-f,194,176);L(185,176,188,164-f);L(188,164-f,191,176)}
-     if(s){g.ink(6);for(let k=0;k<3;k++){const y=146-k*14-((s*10)%14),x=188+Math.round(Math.sin(s*2+k)*4);L(x-3,y,x+3,y-5);L(x+3,y-5,x-2,y-10)}}
-     /* raft */
-     g.ink(2);for(let k=0;k<3;k++)L(222,168+k*6,268,168+k*6);L(228,164,228,184);L(262,164,262,184);L(245,168,245,138);g.ink(7);L(245,140,261,160);L(261,160,245,160);
-     /* you */
-     g.ink(7);C(162,160,4,6);L(162,164,162,174);L(162,174,158,183);L(162,174,166,183);{const w=s?Math.round(Math.sin(s*7)*3):0;L(162,167,170,160-w);L(162,167,154,160+w)}
-   }},
+   tags:'SURVIVAL · 1 PLAYER · TAP OR CLICK'},
   {slug:'beaconfall',title:'BEACONFALL',wip:true,
    blurb:'A dark lighthouse on a small island and a ship on its way. Explore nine places, read the clues, and get the lamp lit before it arrives. The codes and hiding places change every game.',
-   tags:'PUZZLE · 1 PLAYER · TAP OR CLICK',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d);
-     /* sea, island and tower */
-     L(0,120,280,120);L(120,120,170,92);L(170,92,230,84);L(230,84,279,96);
-     L(190,88,196,36);L(214,86,208,36);L(192,36,212,36);L(194,36,194,24);L(210,36,210,24);L(194,24,210,24);L(192,24,202,14);L(202,14,212,24);
-     L(198,86,198,74);L(198,74,206,74);L(206,74,206,86);
-     /* jetty */
-     L(96,150,150,128);L(104,158,156,134);for(let i=0;i<4;i++)L(104+i*14,154-i*6,98+i*14,146-i*6);
-     /* waves */
-     g.ink(4);for(let i=0;i<14;i++){const x=(i*37+s*14*(1+i%3))%270,y=128+(i*23)%58;if(x>90&&x<165&&y<162)continue;L(x,y,x+7,y)}
-     /* the ship comes in from the left while the picture moves */
-     g.ink(7);{const x=s?12+((s*9)%96):22;L(x-8,118,x+8,118);L(x-8,118,x-5,122);L(x+8,118,x+5,122);L(x-5,122,x+5,122);L(x,118,x,108)}
-     /* the lamp: dark when still, sweeping when it moves */
-     if(s){g.ink(2);const a=s*1.6;for(const k of [0,Math.PI]){L(202,30,202+Math.cos(a+k)*110,30+Math.sin(a+k)*34)}L(196,27,208,27);L(196,33,208,33)}
-     /* storm cloud and rain */
-     g.ink(1);for(let i=0;i<3;i++){const x=20+i*70+(s*5)%30,y=20+i*9;L(x,y,x+26,y);L(x+6,y-4,x+20,y-4)}
-     if(s)for(let i=0;i<16;i++){const x=(i*41+s*50)%280,y=(i*29+s*130)%110;L(x,y,x-2,y+6)}
-   }},
+   tags:'PUZZLE · 1 PLAYER · TAP OR CLICK'},
   {slug:'lastwatch',title:'LASTWATCH',wip:true,
    blurb:'Four soldiers, a random map and hostiles you cannot see yet. Move from cover to cover, set overwatch, and get the job done: fetch a core, sweep the map, disarm a device or hold the landing zone. Or take one squad through a five-mission campaign.',
-   tags:'SQUAD TACTICS · 1 PLAYER · TAP OR CLICK',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),P=(u,v)=>[140+(u-v)*20,38+(u+v)*10];
-     const seg=(a,b)=>L(a[0],a[1],b[0],b[1]);
-     /* the board */
-     for(let i=0;i<=7;i++){seg(P(i,0),P(i,7));seg(P(0,i),P(7,i))}
-     /* walls and a crate */
-     const cube=(u,v,h)=>{const a=P(u,v),b=P(u+1,v),c=P(u+1,v+1),d=P(u,v+1),up=p=>[p[0],p[1]-h];
-       seg(d,c);seg(c,b);seg(d,up(d));seg(c,up(c));seg(b,up(b));seg(up(a),up(b));seg(up(b),up(c));seg(up(c),up(d));seg(up(d),up(a))};
-     cube(2,1,16);cube(3,1,16);cube(4,4,16);cube(1,4,6);cube(5,2,6);
-     /* a token: a ring on a stem */
-     const tok=(u,v,sq)=>{const p=P(u+.5,v+.5),x=p[0],y=p[1]-12,r=6;L(x,p[1],x,y+r);
-       if(sq){L(x,y-r,x+r,y+r);L(x+r,y+r,x-r,y+r);L(x-r,y+r,x,y-r)}
-       else for(let k=0;k<8;k++){const a=k*Math.PI/4,b=(k+1)*Math.PI/4;L(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r)}
-       return [x,y]};
-     const step=s?Math.floor(s*1.2)%4:0;
-     g.ink(8);const a=tok(1+(step>0?1:0),5,0);tok(3,6,0);tok(5,5,0);
-     g.ink(3);const h=tok(4,2,1);tok(6,1,1);
-     /* the selected soldier's box, and a shot when the picture moves */
-     g.ink(7);{const u=1+(step>0?1:0),q=[P(u,5),P(u+1,5),P(u+1,6),P(u,6)];for(let k=0;k<4;k++){seg(q[k],q[(k+1)%4]);L(q[k][0],q[k][1],q[k][0],q[k][1]-20);seg([q[k][0],q[k][1]-20],[q[(k+1)%4][0],q[(k+1)%4][1]-20])}}
-     if(s&&step>=2){g.ink(2);L(a[0],a[1],h[0],h[1])}
-   }},
+   tags:'SQUAD TACTICS · 1 PLAYER · TAP OR CLICK'},
   {slug:'farhaven',title:'FARHAVEN',wip:true,
    blurb:'A long road between the stars. Captain an ark with five crew and a hundred sleeping colonists across nine jumps to a new world before the window closes. Choose the route, the pace and the rations, and decide what to risk when trouble comes.',
-   tags:'VOYAGE · 1 PLAYER · TOUCH OR KEYS',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),ring=(cx,cy,rx,ry,a0,a1)=>{for(let k=0;k<24;k++){const a=a0+(a1-a0)*k/24,b=a0+(a1-a0)*(k+1)/24;L(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry,cx+Math.cos(b)*rx,cy+Math.sin(b)*ry)}};
-     /* stars drifting past */
-     g.ink(7);for(const [x,y,v] of [[20,22,1],[66,150,2],[120,16,1],[150,170,3],[250,26,1],[262,160,2],[200,12,2],[36,104,3],[96,60,1],[180,140,1]]){const q=s?((x-s*v*9)%280+280)%280:x;L(q,y,q,y)}
-     /* the world ahead: a banded giant with a ring */
-     g.ink(2);ring(214,74,40,40,0,Math.PI*2);for(const [dy,w] of [[-20,34],[-6,39],[8,39],[22,33]])L(214-w,74+dy,214+w,74+dy);ring(214,74,64,13,-.3,Math.PI+.3);
-     /* the route still to fly */
-     g.ink(6);for(let k=0;k<5;k++){const x=30+k*26,y=176-(k%2)*8;L(x-2,y-2,x+2,y-2);L(x+2,y-2,x+2,y+2);L(x+2,y+2,x-2,y+2);L(x-2,y+2,x-2,y-2);if(k<4)L(x+4,y,30+(k+1)*26-4,176-((k+1)%2)*8)}
-     /* the ark */
-     const by=s?Math.round(Math.sin(s*1.6)*3):0,x=44,y=104+by;g.ink(8);
-     L(x,y-8,x+70,y-8);L(x+70,y-8,x+84,y);L(x+84,y,x+70,y+8);L(x+70,y+8,x,y+8);L(x,y+8,x,y-8);
-     for(let k=1;k<6;k++)L(x+k*10,y-8,x+k*10,y+8);
-     ring(x+62,y,6,17,0,Math.PI*2);L(x,y-11,x-8,y-11);L(x-8,y-11,x-8,y+11);L(x-8,y+11,x,y+11);
-     if(s){g.ink(2);const f=10+Math.round(Math.abs(Math.sin(s*7))*8);L(x-8,y-7,x-8-f,y);L(x-8-f,y,x-8,y+7)}
-   }},
+   tags:'VOYAGE · 1 PLAYER · TOUCH OR KEYS'},
   {slug:'moonsurvival',title:'MOON SURVIVAL',wip:true,
    blurb:'Crash-landed on the Moon with 400 minutes, a little oxygen and a little power. A text adventure written in BASIC by Stewart Rush in 1981, played as he wrote it, with a picture for every place.',
-   tags:'TEXT ADVENTURE · 1 PLAYER · TAP OR TYPE',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),C=(x,y,r,n,ry)=>{for(let k=0;k<n;k++){const a=k*2*Math.PI/n,b=(k+1)*2*Math.PI/n;L(x+Math.cos(a)*r,y+Math.sin(a)*(ry||r),x+Math.cos(b)*r,y+Math.sin(b)*(ry||r))}};
-     g.ink(7);for(let k=0;k<22;k++){const x=(k*67)%280,y=(k*41)%80;if(!s||Math.sin(s*3+k)>-.6)L(x,y,x+1,y)}
-     g.ink(4);C(214,34,12,12);L(204,30,222,28);L(204,40,220,42);
-     g.ink(2);L(0,100,40,100);L(40,100,70,62);L(70,62,96,100);L(96,100,150,100);L(150,100,176,84);L(176,84,200,100);L(200,100,280,100);
-     C(60,150,26,10,8);C(214,138,18,10,6);
-     /* the crashed ship */
-     g.ink(1);L(96,132,170,112);L(170,112,178,130);L(178,130,104,150);L(104,150,96,132);L(170,112,194,116);L(194,116,178,130);L(96,132,84,128);L(84,128,90,156);L(90,156,104,150);
-     g.ink(6);L(150,144,214,150);
-     /* you, in a suit */
-     {g.ink(7);const x=s?128+Math.round(Math.sin(s*1.5)*10):128,y=160;C(x,y-14,5,8);L(x,y-9,x,y+2);L(x-6,y-5,x+6,y-5);L(x,y+2,x-4,y+12);L(x,y+2,x+4,y+12);g.ink(4);L(x+5,y-8,x+8,y-8);L(x+8,y-8,x+8,y);}
-     g.ink(3);if(!s||Math.floor(s*2)%2)L(244,170,264,170);
-   }},
+   tags:'TEXT ADVENTURE · 1 PLAYER · TAP OR TYPE'},
   {slug:'gravenhall',title:'GRAVENHALL',wip:true,
    blurb:'A body at the foot of the stairs, six people, nine rooms. Search, question, and catch the one who lies. Name who, how and where before the constable comes. A new case every time.',
-   tags:'DEDUCTION · 1 PLAYER · TAP OR CLICK',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),C=(x,y,r,n)=>{for(let k=0;k<n;k++){const a=k*2*Math.PI/n,b=(k+1)*2*Math.PI/n;L(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r)}};
-     const ox=38,oy=14,w=68,h=54;g.ink(2);
-     for(let r=0;r<3;r++)for(let c=0;c<3;c++){const x=ox+c*w,y=oy+r*h;L(x+3,y+3,x+w-3,y+3);L(x+w-3,y+3,x+w-3,y+h-3);L(x+w-3,y+h-3,x+3,y+h-3);L(x+3,y+h-3,x+3,y+3)}
-     g.ink(1);for(const[c,r]of[[0,0],[1,0],[1,1],[0,2]]){const x=ox+c*w+w,y=oy+r*h+h/2;L(x-3,y-7,x+3,y-7);L(x-3,y+7,x+3,y+7)}for(const[c,r]of[[0,0],[2,0],[1,1],[2,1]]){const x=ox+c*w+w/2,y=oy+r*h+h;L(x-8,y-3,x-8,y+3);L(x+8,y-3,x+8,y+3)}
-     const man=(x,y,n)=>{g.ink(n);C(x,y-8,3.5,6);L(x,y-4,x,y+3);L(x-5,y-1,x+5,y-1);L(x,y+3,x-4,y+10);L(x,y+3,x+4,y+10)};
-     man(ox+w*.5,oy+h*.55,3);man(ox+w*2.35,oy+h*.55,3);man(ox+w*2.65,oy+h*.55,3);man(ox+w*1.5,oy+h*2.55,3);
-     {const t=s?(s*.6)%3:1,c=Math.min(2,Math.floor(t));man(ox+w*(c+.5),oy+h*1.55,4)}
-     /* the magnifying glass */
-     g.ink(2);{const x=ox+w*.5+(s?Math.round(Math.sin(s*2)*8):0),y=oy+h*2.5;C(x,y,10,10);L(x+7,y+7,x+16,y+16)}
-   }},
+   tags:'DEDUCTION · 1 PLAYER · TAP OR CLICK'},
   {slug:'reedmark',title:'REEDMARK',wip:true,
    blurb:'Ten years as ruler of a small river kingdom. Three orders a year: land, bread and seed. Then the harvest, the rats, the raiders and the plague have their say.',
-   tags:'RULING · 1 PLAYER · TAP OR CLICK',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),C=(x,y,r,n)=>{for(let k=0;k<n;k++){const a=k*2*Math.PI/n,b=(k+1)*2*Math.PI/n;L(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r)}};
-     g.ink(2);C(238,30,12,12);
-     g.ink(6);L(0,60,40,46);L(40,46,90,58);L(90,58,140,42);L(140,42,200,56);L(200,56,280,48);
-     g.ink(4);for(let x=0;x<280;x+=20){const y=82+Math.round(Math.sin(x/40+(s?s*2:0))*3);L(x,y,x+20,82+Math.round(Math.sin((x+20)/40+(s?s*2:0))*3))}
-     for(let k=0;k<6;k++){const x=10+k*24,y=100;g.ink(k<4?1:6);L(x,y,x+20,y);L(x+20,y,x+20,y+40);L(x+20,y+40,x,y+40);L(x,y+40,x,y);if(k<4)for(let q=0;q<4;q++){const sw=s?Math.round(Math.sin(s*5+q+k)*1.5):0;L(x+4+q*4,y+36,x+4+q*4+sw,y+8)}}
-     g.ink(2);for(let k=0;k<8;k++){const x=166+(k%4)*26,y=104+Math.floor(k/4)*26;L(x,y+14,x,y+6);L(x,y+6,x+8,y);L(x+8,y,x+16,y+6);L(x+16,y+6,x+16,y+14);L(x+16,y+14,x,y+14)}
-     g.ink(2);L(166,168,270,168);L(270,168,270,176);L(270,176,166,176);L(166,176,166,168);{const f=s?.3+.6*Math.abs(Math.sin(s)):.6;for(let y=170;y<=174;y+=2)L(168,y,168+Math.round(100*f),y)}
-   }},
+   tags:'RULING · 1 PLAYER · TAP OR CLICK'},
   {slug:'emberhenge',title:'EMBERHENGE',wip:true,
    blurb:'A duel of wizards among standing stones. Walk, hide, and cast one spell a turn while the stones fall and the ring of fire closes in. Beat three rivals in a row, taking a spell from each.',
-   tags:'TACTICS · 1 PLAYER · TAP OR CLICK',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),C=(x,y,r,n)=>{for(let k=0;k<n;k++){const a=k*2*Math.PI/n,b=(k+1)*2*Math.PI/n;L(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r)}};
-     const q=32,ox=44,oy=16,cx=i=>ox+i*q+q/2,cy=j=>oy+j*q+q/2;
-     g.ink(6);for(let i=0;i<=6;i++)L(ox+i*q,oy,ox+i*q,oy+5*q);for(let j=0;j<=5;j++)L(ox,oy+j*q,ox+6*q,oy+j*q);
-     const stone=(i,j)=>{const x=ox+i*q+5,y=oy+j*q+5,w=q-10;g.ink(2);L(x,y,x+w,y);L(x+w,y,x+w,y+w);L(x+w,y+w,x,y+w);L(x,y+w,x,y);L(x,y+7,x+w,y+7);L(x,y+15,x+w,y+15);L(x+w/2,y,x+w/2,y+7);L(x+w/2,y+15,x+w/2,y+w)};
-     stone(1,1);stone(4,3);stone(2,3);stone(3,1);
-     /* the ring of fire */
-     g.ink(3);for(let k=0;k<6;k++){const f=s?Math.round(Math.sin(s*8+k)*2):0;for(const j of [0,4]){const x=ox+k*q+8,y=oy+j*q+q-3;L(x,y,x+2,y-8-f);L(x+8,y,x+9,y-11+f);L(x+16,y,x+15,y-7-f)}}
-     const wiz=(x,y,n,d)=>{g.ink(n);L(x-8,y+12,x,y-2);L(x,y-2,x+8,y+12);L(x+8,y+12,x-8,y+12);C(x,y-5,3.5,6);L(x-6,y-9,x,y-17);L(x,y-17,x+6,y-9);L(x+6,y-9,x-6,y-9);L(x+d*11,y+12,x+d*11,y-10)};
-     wiz(cx(1),cy(3),4,1);wiz(cx(4),cy(1),3,-1);
-     /* a bolt across the stones */
-     {g.ink(7);const a=[cx(1)+12,cy(3)-10],b=[cx(4)-12,cy(1)+4];if(s){const t=(s*1.2)%1,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;L(x-8,y+5,x,y);L(x,y,x+6,y-4)}else{L(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}}
-   }},
+   tags:'TACTICS · 1 PLAYER · TAP OR CLICK'},
   {slug:'thornwild',title:'THORNWILD',wip:true,
    blurb:'Lost on foot in a wilderness of hexes. Each turn a die decides how well you can steer, and each turn you need water and food. Watch your life level slide along the index card, and get out before it runs off the end.',
-   tags:'SURVIVAL · 1 PLAYER · TAP OR KEYS',
-   art:(g,s)=>{
-     const L=(a,b,c,d)=>g.line(a,b,c,d),R=17,SQ=Math.sqrt(3);
-     const hex=(x,y)=>{for(let k=0;k<6;k++){const a=k*Math.PI/3,b=(k+1)*Math.PI/3;L(x+R*Math.cos(a),y+R*Math.sin(a),x+R*Math.cos(b),y+R*Math.sin(b))}};
-     const at=(q,r)=>[52+q*R*1.5,40+(r+.5*(q&1))*R*SQ];
-     const land=[[0,0,'w'],[1,0,'w'],[2,0,'h'],[3,0,'m'],[4,0,'m'],[0,1,'p'],[1,1,'w'],[2,1,'p'],[3,1,'h'],[4,1,'p'],[5,1,'r'],[0,2,'r'],[1,2,'p'],[2,2,'p'],[3,2,'p'],[4,2,'r'],[5,0,'p'],[6,1,'d'],[6,0,'d'],[5,2,'p'],[6,2,'d']];
-     for(const [q,r,t] of land){const [x,y]=at(q,r);g.ink(1);hex(x,y);
-       if(t==='w'){g.ink(4);L(x-6,y+5,x,y-6);L(x,y-6,x+6,y+5);L(x-6,y+5,x+6,y+5)}
-       else if(t==='h'){g.ink(2);for(let k=0;k<5;k++){const a=Math.PI+k*Math.PI/5,b=Math.PI+(k+1)*Math.PI/5;L(x+7*Math.cos(a),y+4+7*Math.sin(a),x+7*Math.cos(b),y+4+7*Math.sin(b))}}
-       else if(t==='m'){g.ink(7);L(x-9,y+6,x-2,y-7);L(x-2,y-7,x+2,y-1);L(x+2,y-1,x+5,y-5);L(x+5,y-5,x+10,y+6)}
-       else if(t==='r'){g.ink(6);const w=s?Math.round(Math.sin(s*3+q)*2):0;L(x-8,y-3+w,x-3,y-5+w);L(x-3,y-5+w,x+3,y-1+w);L(x+3,y-1+w,x+8,y-3+w);L(x-8,y+4+w,x-3,y+2+w);L(x-3,y+2+w,x+3,y+6+w);L(x+3,y+6+w,x+8,y+4+w)}
-       else if(t==='d'){g.ink(2);L(x-5,y-3,x-5,y-3);L(x+4,y-5,x+4,y-5);L(x,y+3,x,y+3);L(x+6,y+4,x+6,y+4)}}
-     /* the walker, stepping along a straight line */
-     const k=s?Math.floor((s*1.2)%3):0,[px,py]=at(1+k,2-(k?((1+k)&1?0:1):0)+0);
-     const [ax,ay]=at(1,2),[bx,by]=at(3,2);g.ink(3);if(s)L(ax,ay,bx,by);
-     g.ink(8);const mx=s?ax+(bx-ax)*((s*.5)%1):ax,my=s?ay+(by-ay)*((s*.5)%1):ay;
-     for(let i=0;i<6;i++){const a=i*Math.PI/3,b=(i+1)*Math.PI/3;L(mx+3*Math.cos(a),my-7+3*Math.sin(a),mx+3*Math.cos(b),my-7+3*Math.sin(b))}L(mx,my-4,mx,my+2);L(mx-4,my-2,mx+4,my-2);L(mx,my+2,mx-3,my+7);L(mx,my+2,mx+3,my+7);
-     /* the life level index */
-     g.ink(1);for(let i=0;i<11;i++){const x=40+i*19;L(x,150,x+15,150);L(x+15,150,x+15,164);L(x+15,164,x,164);L(x,164,x,150)}
-     const lv=s?Math.floor((s*.8)%6):1;g.ink(4);{const x=40+lv*19;for(let y=152;y<=162;y+=2)L(x+2,y,x+13,y)}
-     g.ink(6);for(let i=0;i<9;i++){const x=40+i*23;L(x,170,x+19,170);L(x+19,170,x+19,180);L(x+19,180,x,180);L(x,180,x,170)}
-     const wv=s?Math.floor((s*1.6)%4):0;{const x=40+wv*23;for(let y=172;y<=178;y+=2)L(x+2,y,x+17,y)}
-   }},
+   tags:'SURVIVAL · 1 PLAYER · TAP OR KEYS'},
 ];
 const HUES=[[51,255,102],[255,176,0],[255,255,255]];
 let hue=0;try{const tv=localStorage.getItem('nmg.tone');hue=(+(tv!==null?tv:localStorage.getItem('hollowdeep.hue'))||0)%HUES.length}catch(e){}
 let C=HUES[hue];const shots=[];
-function setTone(){C=HUES[hue];document.documentElement.style.setProperty('--fg',`rgb(${C[0]},${C[1]},${C[2]})`);for(const [cv,art] of shots)preview(cv,art,0)}
+function setTone(){C=HUES[hue];document.documentElement.style.setProperty('--fg',`rgb(${C[0]},${C[1]},${C[2]})`);pictures()}
+function pictures(){for(const cv of document.querySelectorAll('canvas[data-slug]'))if(seen.has(cv))draw(cv)}   // draw again those drawn so far
 document.getElementById('tone').onclick=()=>{hue=(hue+1)%HUES.length;try{localStorage.setItem('nmg.tone',hue)}catch(e){}setTone()};
-/* g.ink(n) picks a colour for the lines that follow. It only takes effect while the picture is moving; the still is all in the tone colour.
-   1 tone, 2 gold, 3 red, 4 blue, 5 magenta, 6 grey, 7 white, 8 cyan, 9 orange */
-const INKS=[0,0,[255,210,74],[255,90,90],[130,190,255],[255,90,255],[140,140,140],[255,255,255],[74,224,224],[255,154,60]];
-function preview(cv,art,sec){
-  const W=280,H=192,ctx=cv.getContext('2d'),img=ctx.createImageData(W,H),buf=new Uint8Array(W*H);
-  let ink=1;const g={ink(n){ink=sec?n:1},line(x0,y0,x1,y1){
-    x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);
-    const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx-dy,n=0;
-    while(n++<3000){if(x0>=0&&x0<W&&y0>=0&&y0<H)buf[y0*W+x0]=ink;if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>-dy){e-=dy;x0+=sx}if(e2<dx){e+=dx;y0+=sy}}
-  }};
-  if(art)art(g,sec||0);
-  for(let i=0;i<W*H;i++){const o=i*4,v=buf[i],q=v>1?INKS[v]:C;img.data[o]=v?q[0]:0;img.data[o+1]=v?q[1]:0;img.data[o+2]=v?q[2]:0;img.data[o+3]=255}
-  ctx.putImageData(img,0,0);
+/* Draws one picture. It is painted at 160 by 110 and enlarged by a whole number, so that every square is the same size on any screen.
+   sec: seconds since it started moving, 0 for the still, which is in shades of the tone colour. */
+function preview(cv,slug,sec){
+  const w=Math.max(cv.clientWidth,cv.clientHeight*160/110),k=Math.min(5,Math.max(2,Math.ceil(w*(window.devicePixelRatio||1)/160))),W=160*k,H=110*k;
+  if(typeof PIXEL==='undefined'||!PIXEL[slug])return;
+  const p=new Px();try{PIXEL[slug](p,sec||0)}catch(e){console.error(slug,e);return}
+  if(!sec)toTone(p.d,C);
+  if(cv.width!==W){cv.width=W;cv.height=H}
+  /* enlarged here and put straight onto its own canvas. Going through one canvas shared by all cards let some browsers
+     show a card the picture that was painted after it */
+  const g=cv.getContext('2d',{willReadFrequently:true}),im=g.createImageData(W,H),from=new Uint32Array(p.d.buffer),to=new Uint32Array(im.data.buffer);
+  for(let y=0;y<110;y++){const o=y*k*W;for(let x=0;x<160;x++)to.fill(from[y*160+x],o+x*k,o+x*k+k);for(let r=1;r<k;r++)to.copyWithin(o+r*W,o,o+W)}
+  g.putImageData(im,0,0);
 }
+/* A still is only drawn once its card is near the screen, one at a time, so that the page opens at once. */
+const due=new Set(),seen=new WeakSet();let busy=false;
+function draw(cv){due.add(cv);if(!busy){busy=true;setTimeout(next)}}
+function next(){const cv=due.values().next().value;if(!cv){busy=false;return}due.delete(cv);if(cv.isConnected){seen.add(cv);if(!shots.some(q=>q[0]===cv&&q[2]))preview(cv,cv.dataset.slug,0)}setTimeout(next)}
+const near=window.IntersectionObserver?new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){near.unobserve(e.target);draw(e.target)}},{rootMargin:'500px'}):null;
+function picture(slug){const cv=document.createElement('canvas');cv.width=160;cv.height=110;cv.dataset.slug=slug;if(near)near.observe(cv);else draw(cv);return cv}
 for(const gm of GAMES){
   const li=document.createElement('li');li.className='cab'+(gm.wip?' wip':'');const list=document.getElementById(gm.wip?'wip':'games');
-  const cv=document.createElement('canvas');cv.width=280;cv.height=192;cv.setAttribute('role','img');cv.setAttribute('aria-label',gm.title+' preview');
+  const cv=picture(gm.slug);cv.setAttribute('role','img');cv.setAttribute('aria-label',gm.title+' preview');
   const body=document.createElement('div');body.className='body';
   const h=document.createElement('h2');h.textContent=gm.title;
   const p=document.createElement('p');p.textContent=gm.blurb;
   const t=document.createElement('p');t.className='tags';t.textContent=gm.tags;
   const a=document.createElement('a');a.className='play';a.href=gm.slug+'/';a.textContent='PLAY';a.setAttribute('aria-label','Play '+gm.title);
   body.append(h,p,t,a);li.append(cv,body);list.appendChild(li);
-  const shot=[cv,gm.art,0];shots.push(shot);
+  const shot=[cv,gm.slug,0];shots.push(shot);
   /* the preview moves while the mouse is over the card or the PLAY link has focus; on a touch screen, tap the picture to play it for a while */
-  const on=()=>{if(!shot[2])shot[2]=performance.now();run()},off=()=>{shot[2]=0;preview(cv,gm.art,0)};
+  const on=()=>{if(!shot[2])shot[2]=performance.now();run()},off=()=>{if(shot[2]){shot[2]=0;draw(cv)}};
   li.addEventListener('mouseenter',on);li.addEventListener('mouseleave',off);a.addEventListener('focus',on);a.addEventListener('blur',off);
   cv.addEventListener('touchstart',()=>{on();clearTimeout(shot[3]);shot[3]=setTimeout(off,7000)},{passive:true});
 }
@@ -539,14 +262,17 @@ function showConts(){
     const li=document.createElement('li'),a=document.createElement('a'),w=document.createElement('span'),b=document.createElement('b'),go=document.createElement('span');
     a.href=gm.slug+'/#continue';w.className='what';b.textContent=gm.title;w.appendChild(b);
     for(const s of [line,ago(t)])if(s){const e=document.createElement('span');e.textContent=s;w.appendChild(e)}
-    go.className='go';go.textContent='CONTINUE';a.append(w,go);li.appendChild(a);ul.appendChild(li)}
+    go.className='go';go.textContent='CONTINUE';const pic=picture(gm.slug);pic.setAttribute('aria-hidden','true');a.append(pic,w,go);li.appendChild(a);ul.appendChild(li)}
   more.hidden=n===list.length;more.textContent=`SHOW ${list.length-n} MORE`;
 }
 document.getElementById('more').onclick=()=>{allConts=true;showConts()};
 addEventListener('pageshow',e=>{if(e.persisted)showConts()});   // coming back from a game with the back button
 showConts();
 setTone();
+let wide=innerWidth;addEventListener('resize',()=>{if(innerWidth===wide)return;wide=innerWidth;pictures()});
 </script>
+<!-- the pictures; the lists above do not wait for them. Raise the number when art.js changes, so that browsers fetch the new one -->
+<script src="/art.js?v=2" onload="pictures()"></script>
 <script>
 "use strict";
 /* ---------- optional account ----------

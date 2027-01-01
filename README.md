@@ -6,6 +6,8 @@ A static site for Firebase Hosting. No build step.
 firebase.json            hosting config
 public/
   index.html             landing page (the list of games)
+  art.js                 the landing page's pictures, in pixel art (one function for each game)
+  fonts/                 Press Start 2P and Archivo, with their licences
   404.html               not-found page
   sync.js                optional accounts: sign-in and copies of saves
   account/index.html     the sign-in page
@@ -36,9 +38,10 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
 
 1. Put the game in its own folder under `public/`, with its page named `index.html`.
 2. Add an entry to the `GAMES` list near the top of the script in `public/index.html`:
-   `slug` is the folder name; `title`, `blurb` and `tags` are the card text;
-   `art` is an optional function that draws the 280x192 1-bit preview.
-3. Deploy again.
+   `slug` is the folder name; `title`, `blurb` and `tags` are the card text.
+3. Add its picture to `PIXEL` in `public/art.js` under the same slug (160x110, see the notes at the top of that file),
+   and raise the `v=` number where `index.html` loads `art.js`. Without a picture the card gets a blank screen.
+4. Deploy again.
 
 ## Notes
 
@@ -50,6 +53,7 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
   Its links end in `#continue`; each game checks for that at the end of its script and goes straight into the save.
 - With a save, a game's title screen highlights CONTINUE, and its new-game button asks REPLACE SAVE? before starting over
   (`newOver` in each game). With no save the title screen is as it always was.
+- A save also holds the newest lines of the game's log (`recent` and `recall` in each game), so a resumed game shows what just happened.
 - Accounts are optional. `public/sync.js` holds sign-in (Firebase Authentication) and the copying of saves (Cloud Firestore);
   `public/account/` is the sign-in page. A visitor who has not signed in loads none of it. Games only ever write to the browser:
   the script at the end of each game sends that save when the player leaves, and at most once a minute. The home page compares the
@@ -58,4 +62,5 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
   or paste them in the console under Firestore, Rules.
 - TONE (green, amber or white) is one setting for the whole site, stored in the browser as `nmg.tone`.
   The landing page and every game have a TONE key and read the same value.
+  On the landing page it colours the title, game names, buttons and still pictures. Pictures turn to full colour while they move.
 - A custom domain is added in the Firebase console under Hosting.
