@@ -162,8 +162,22 @@ function setTone(){C=HUES[hue];document.documentElement.style.setProperty('--fg'
 function pictures(){for(const cv of document.querySelectorAll('canvas[data-slug]'))if(seen.has(cv))draw(cv)}   // draw again those drawn so far
 document.getElementById('tone').onclick=()=>{hue=(hue+1)%HUES.length;try{localStorage.setItem('nmg.tone',hue)}catch(e){}setTone()};
 /* Draws one picture. It is painted at 160 by 110 and enlarged by a whole number, so that every square is the same size on any screen.
-   sec: seconds since it started moving, 0 for the still, which is in shades of the tone colour. */
+   sec: seconds since it started moving, 0 for the still, which is in shades of the tone colour.
+   A game listed in REAL keeps its picture as the cover, and while it moves the card shows the game itself: a recorded game, drawn by
+   the game's own pixel.js, so it cannot differ from what the player gets. That file is fetched once the card is near the screen.
+   A touch screen has no rollover, so there the cover carries a small screen from the game, in full colour, and a tap plays the recording. */
+const REAL={castaway:{src:'castaway/pixel.js?v=1',art:()=>typeof CastawayArt==='undefined'?null:CastawayArt,best:8}};   // best: the moment shown when nothing may move
+const noHover=!!window.matchMedia&&matchMedia('(hover: none)').matches;
+function realArt(slug){const R=REAL[slug];if(!R)return null;if(!R.asked){R.asked=true;const e=document.createElement('script');e.src=R.src;e.onload=pictures;document.head.appendChild(e)}return R.art()}
+/* rows 5 to 225 of the game's 320 by 230, which is the shape of a card */
+function gamePic(d,A){const c=document.createElement('canvas');c.width=A.W;c.height=220;const g=c.getContext('2d'),im=g.createImageData(A.W,220);new Uint32Array(im.data.buffer).set(d.subarray(5*A.W,225*A.W));g.putImageData(im,0,0);return c}
+function playReal(cv,A,sec){const k=Math.min(3,Math.max(2,Math.ceil(cv.clientWidth*(window.devicePixelRatio||1)/A.W))),W=A.W*k,H=220*k;if(cv.width!==W){cv.width=W;cv.height=H}
+  const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=false;g.drawImage(gamePic(A.clip(sec),A),0,0,W,H);
+  g.font=`${8*k}px "Press Start 2P","Courier New",monospace`;const n=A.at(sec).n;g.fillStyle='#0d0b1a';g.fillRect(6*k,5*k,g.measureText(n).width+7*k,14*k);g.fillStyle='#ffdc6b';g.fillText(n,10*k,16*k)}
+function smallReal(cv,A,best){const g=cv.getContext('2d'),u=cv.width/160;g.fillStyle='#0d0b1a';g.fillRect(98*u,55*u,60*u,53*u);g.drawImage(gamePic(A.paint(A.CLIP[best],0),A),100*u,67.5*u,56*u,38.5*u);
+  g.font=`${4.5*u}px "Press Start 2P","Courier New",monospace`;g.fillStyle='#ffdc6b';g.textAlign='center';g.fillText('TAP TO WATCH',128*u,64*u);g.textAlign='left'}
 function preview(cv,slug,sec){
+  const A=realArt(slug);if(A&&sec)return playReal(cv,A,sec);
   const w=Math.max(cv.clientWidth,cv.clientHeight*160/110),k=Math.min(5,Math.max(2,Math.ceil(w*(window.devicePixelRatio||1)/160))),W=160*k,H=110*k;
   if(typeof PIXEL==='undefined'||!PIXEL[slug])return;
   const p=new Px();try{PIXEL[slug](p,sec||0)}catch(e){console.error(slug,e);return}
@@ -173,7 +187,7 @@ function preview(cv,slug,sec){
      show a card the picture that was painted after it */
   const g=cv.getContext('2d',{willReadFrequently:true}),im=g.createImageData(W,H),from=new Uint32Array(p.d.buffer),to=new Uint32Array(im.data.buffer);
   for(let y=0;y<110;y++){const o=y*k*W;for(let x=0;x<160;x++)to.fill(from[y*160+x],o+x*k,o+x*k+k);for(let r=1;r<k;r++)to.copyWithin(o+r*W,o,o+W)}
-  g.putImageData(im,0,0);
+  g.putImageData(im,0,0);if(A&&noHover&&!sec&&cv.closest('.cab'))smallReal(cv,A,REAL[slug].best);
 }
 /* A still is only drawn once its card is near the screen, one at a time, so that the page opens at once. */
 const due=new Set(),seen=new WeakSet();let busy=false;
@@ -192,9 +206,9 @@ for(const gm of GAMES){
   body.append(h,p,t,a);li.append(cv,body);list.appendChild(li);
   const shot=[cv,gm.slug,0];shots.push(shot);
   /* the preview moves while the mouse is over the card or the PLAY link has focus; on a touch screen, tap the picture to play it for a while */
-  const on=()=>{if(!shot[2])shot[2]=performance.now();run()},off=()=>{if(shot[2]){shot[2]=0;draw(cv)}};
+  const on=()=>{if(!shot[2])shot[2]=performance.now();run();const A=still&&realArt(gm.slug);if(A)playReal(cv,A,(REAL[gm.slug].best+.5)*A.length/A.CLIP.length)},off=()=>{if(shot[2]){shot[2]=0;draw(cv)}};
   li.addEventListener('mouseenter',on);li.addEventListener('mouseleave',off);a.addEventListener('focus',on);a.addEventListener('blur',off);
-  cv.addEventListener('touchstart',()=>{on();clearTimeout(shot[3]);shot[3]=setTimeout(off,7000)},{passive:true});
+  cv.addEventListener('touchstart',()=>{on();clearTimeout(shot[3]);shot[3]=setTimeout(off,REAL[gm.slug]&&realArt(gm.slug)?realArt(gm.slug).length*1000:7000)},{passive:true});
 }
 const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 let raf=0,lastDraw=0;
