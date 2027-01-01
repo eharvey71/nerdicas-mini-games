@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="px">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -161,11 +161,44 @@ body.ph #stat .tn{width:48px;font-size:10px}body.ph #stat .tb{min-height:23px}
 body.ph #pad button{min-height:40px;font-size:12px;padding:6px 1px}
 #sheet canvas.whole{max-width:520px;cursor:pointer;touch-action:manipulation}
 #sheet .sb.poor{opacity:.5}
+#pad .lk{order:1}body.ph #look{display:none}
+/* ---------- the pixel look: filled panels with stepped corners, as on the home page. The layout is the same in both looks.
+   --fg, the TONE colour, still colours the title, the buttons and the plain text; the picture keeps its own colours */
+@font-face{font-family:"Press Start 2P";src:url(../fonts/pressstart2p-latin.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Archivo;src:url(../fonts/archivo-latin.woff2) format("woff2");font-weight:600 700;font-display:swap}
+html.px{--bg:#0d0b1a;--n1:#1b1735;--n2:#2f2858;--ink:#efeaff;
+  --font-display:"Press Start 2P","Courier New",ui-monospace,Menlo,monospace;--font-body:Archivo,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --step:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px));
+  --notch:polygon(0 3px,3px 3px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px))}
+.px body{font-weight:600}
+.px h1{font-weight:400;letter-spacing:0;text-shadow:0 2px 0 #000}
+.px #top .tt{font-family:var(--font-display);font-weight:400;letter-spacing:0;font-size:13px}
+.px #view{border-color:transparent;clip-path:var(--step);background:transparent}
+.px #stat,.px #hint,.px #log,.px #help,.px #how{border-color:transparent;background:var(--n1);background-clip:border-box;clip-path:var(--notch)}
+.px .mini,.px #pad button,.px #sheet .sb{border-color:transparent;background:var(--n2);background-clip:border-box;background-origin:border-box;clip-path:var(--notch);box-shadow:inset 0 1px 0 1px rgba(255,255,255,.1),inset 0 -2px 0 1px rgba(0,0,0,.25);color:var(--fg);font-weight:700}
+.px #pad button{font-size:13px}
+.px #pad button.hot{background:var(--fg);color:#0d0b1a;box-shadow:inset 0 1px 0 1px rgba(255,255,255,.4),inset 0 -2px 0 1px rgba(0,0,0,.22)}
+.px .mini:active,.px #pad button:active,.px #sheet .sb:active{background:var(--fg);color:#0d0b1a}
+.px #pad button:disabled{border-color:transparent}
+.px #pad .logb.alert{color:var(--hp)}
+.px .mini:focus-visible,.px button:focus-visible{outline:0;box-shadow:inset 0 0 0 3px #fff}.px summary:focus-visible{outline-offset:-4px}
+.px #hint,.px #log{color:var(--ink)}
+.px #hint{font-size:13px}.px #log{font-size:13px}
+.px #stat .tb{border-color:transparent;background:var(--n2);background-clip:border-box}.px #stat .tb.on{background:var(--c)}
+.px #stat .tn{letter-spacing:0}.px #stat .ts{color:var(--ink)}
+.px #help[open] summary,.px #how[open] summary{border-bottom-color:var(--n2)}.px #how,.px #help{color:var(--ink)}.px summary,.px #how h2{color:var(--fg)}.px #how h2{border-bottom-color:#5a5090}
+.px #msg{background:var(--n1);border-color:transparent;background-clip:border-box;box-shadow:none;clip-path:var(--step);color:var(--ink);padding:14px 20px;font-size:14px}
+.px #msg .big{font-weight:400;letter-spacing:0;font-size:22px;line-height:1.5;color:var(--fg)}
+.px .ttl #msg{top:4%;transform:none;background:none;clip-path:none;padding:0;color:#fff4d6;text-shadow:0 2px 0 #1c1d4e,0 0 6px #1c1d4e;font-weight:700}
+.px .ttl #msg .big{font-size:30px;line-height:1.25;text-shadow:0 4px 0 #1c1d4e}
+.px #sheet{background:#0d0b1a;font-weight:600;color:var(--ink)}.px #sheet .sh{background:#0d0b1a;color:var(--fg);border-bottom-color:var(--n2);font-family:var(--font-display);font-weight:400;letter-spacing:0;font-size:14px}.px #sheet .sh .mini{font-family:var(--font-body)}
+.px #sheet canvas.whole{clip-path:var(--step)}
+@media (min-width:900px) and (min-height:500px){.px h1{font-size:18px}.px #hint,.px #log{font-size:15px}.px #pad button{font-size:14px}.px #msg{font-size:18px}.px #msg .big{font-size:30px}.px .ttl #msg .big{font-size:54px;text-shadow:0 6px 0 #1c1d4e}}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>CASTAWAY</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
+  <header><a class="mini" href="/" aria-label="Back to the games list">&#9664; GAMES</a><h1>CASTAWAY</h1><div id="top"></div><button class="mini" id="full" type="button" hidden>FULL SCREEN</button><button class="mini" id="look" type="button"></button><button class="mini" id="tone" type="button">TONE</button><button class="mini" id="snd" type="button">SOUND LOW</button><button class="mini" id="menu" type="button">MENU</button></header>
   <div id="view"><canvas id="cv"></canvas><div id="msg"></div></div>
   <div id="side">
   <div id="stat"></div>
@@ -236,6 +269,8 @@ body.ph #pad button{min-height:40px;font-size:12px;padding:6px 1px}
   <div id="sheet" hidden></div>
 </div>
 </div>
+<!-- the pixel art. Raise the number when pixel.js changes, here and in the home page -->
+<script src="pixel.js?v=1"></script>
 <script>
 "use strict";
 /* wide screens get a two-column layout; these help every sizing routine */
@@ -414,10 +449,34 @@ function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('castaway.sa
 const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=230,DPR=1,info='',sheet='',logFrom=-1,sure=0,pads=[],sub='';
 const PH=()=>!WIDE.matches;
 const C={sea:'#6cb8ff',sand:'#ffd866',leaf:'#2fe05a',wood:'#e0b56a',fire:'#ff9a9a',gold:'#ffdc6b',white:'#fff',grey:'#b3b3b3',dim:'#6a6a6a'};
+/* two looks: pixel art (pixel.js), or the glowing line drawing below, after the old monitors. LOOKS holds the names players see.
+   The choice stays on this device, apart from the save */
+const LOOKS={pixel:'PIXEL ART',lines:'GREEN PHOSPHOR'};
+let look='pixel',pxLast=0;try{if(localStorage.getItem('castaway.look')==='lines')look='lines'}catch(e){}
+const ART=typeof CastawayArt==='undefined'?null:CastawayArt,PIX=()=>!!ART&&look==='pixel',OTHER=()=>LOOKS[PIX()?'lines':'pixel'];
+const STILL=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+function setLook(v){look=v;try{localStorage.setItem('castaway.look',v)}catch(e){}cv.width=0;refresh()}
+$('look').onclick=()=>{$('look').blur();setLook(PIX()?'lines':'pixel')};
+/* the title screen is the camp at dusk with everything built, as on the home page */
+const COVER={title:true,at:'camp',wx:'clear',fire:4,b:{shelter:3,raft:5,rack:0,still:0,beacon:0},has:{},pose:'stand',haul:[],tom:-1};
+/* the picture follows the game: the figure walks, the rest fades in. With reduced motion it is simply redrawn */
+let stage=null;const roomy=()=>{if(!S)return()=>1;const pos=spots();return(a,b)=>{const d=pos[b][0]-pos[a][0];return Math.abs(d)>6?Math.sign(d):S.par[b]===a||b!=='camp'&&S.par[S.par[b]]===a?1:-1}};
+function drawPx(){const now=performance.now();if(cv.width&&now-pxLast<(stage&&stage.busy?30:80))return;pxLast=now;const w=ART.W,h=ART.H,k=clamp(Math.ceil(Math.min(VW_/w,VH_/h)*DPR),1,5);
+  if(cv.width!==w*k||cv.height!==h*k){cv.width=w*k;cv.height=h*k}
+  if(!STILL&&!stage)stage=new ART.Stage();
+  enlarge(ctx,STILL?ART.paint(S||COVER,0):stage.frame(S||COVER,now/1000+1,S||COVER,roomy()),w,h,k);const V=STILL?S:stage.v;if(!S||V.title)return;
+  ctx.setTransform(k,0,0,k,0,0);ctx.textBaseline='alphabetic';
+  const tag=(t,x,y,c,right)=>{ctx.font='8px "Press Start 2P","Courier New",monospace';ctx.textAlign='left';const n=ctx.measureText(t).width;if(right)x-=n;ctx.fillStyle='#0d0b1a';ctx.fillRect(x-4,y-11,n+7,14);ctx.fillStyle=c;ctx.fillText(t,x,y)};
+  tag(PLACES[V.at].n,10,21,C.gold);
+  if(V.at==='camp'){const sh=V.b.shelter,rf=V.b.raft;if(sh>0&&sh<3)tag(`SHELTER ${sh}/3`,102,151,'#fff4d6');if(rf>0&&rf<5)tag(`RAFT ${rf}/5`,312,169,'#fff4d6',true)}}
+/* every square of the picture becomes k by k dots, so that all are the same size */
+function enlarge(g,d,w,h,k){const im=g.createImageData(w*k,h*k),to=new Uint32Array(im.data.buffer),W=w*k;for(let y=0;y<h;y++){const o=y*k*W;for(let x=0;x<w;x++)to.fill(d[y*w+x],o+x*k,o+x*k+k);for(let r=1;r<k;r++)to.copyWithin(o+r*W,o,o+W)}g.putImageData(im,0,0)}
 function fit(){const v=$('view'),d=Math.min(3,window.devicePixelRatio||1);let w,h;
   if(WIDE.matches){w=Math.max(300,v.clientWidth-4);h=Math.max(220,v.clientHeight-4);if(h>w*.8)h=Math.round(w*.8)}
   else{const vh=(window.visualViewport&&visualViewport.height)||window.innerHeight||740;w=Math.max(240,(v.clientWidth||330)-4);h=clamp(Math.round(vh-452),150,Math.round(w*.72))}
-  if(w===VW_&&h===VH_&&d===DPR&&cv.width)return;VW_=w;VH_=h;DPR=d;cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px'}
+  if(w===VW_&&h===VH_&&d===DPR&&cv.width)return;VW_=w;VH_=h;DPR=d;pxLast=0;
+  if(PIX()){const K=Math.min(w/ART.W,h/ART.H);cv.width=0;cv.style.width=Math.round(ART.W*K)+'px';cv.style.height=Math.round(ART.H*K)+'px';return drawPx()}
+  cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.width=w+'px';cv.style.height=h+'px'}
 function P(...p){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
 function Q(x0,y0,cx,cy,x1,y1){ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(cx,cy,x1,y1);ctx.stroke()}
 function O(x,y,r,ry){ctx.beginPath();ctx.ellipse(x,y,r,ry===undefined?r:ry,0,0,6.3);ctx.stroke()}
@@ -493,7 +552,7 @@ const SCENE={
     ink(C.wood);P(26,214,60,214);P(26,208,60,208);ink(C.dim);for(let k=0;k<3;k++){const x=40+k*86+Math.sin(t/400+k)*8,y=24+k*7+Math.cos(t/300+k)*4;P(x-6,y-3,x,y,x+6,y-3)}
     man(s.pose==='rest'?44:160,s.pose==='rest'?206:208,s.pose,t)}
 };
-function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,VW_,VH_);
+function draw(){if(PIX())return drawPx();const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,VW_,VH_);
   const K=Math.min(VW_/320,VH_/230),ox=(VW_-320*K)/2,oy=(VH_-230*K)/2;ctx.translate(ox,oy);ctx.scale(K,K);ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=1.6;
   const s=S||{at:'camp',wx:'clear',fire:0,b:{shelter:0,raft:0,rack:0,still:0,beacon:0},has:{},pose:'stand',haul:[1,1,1,1],tom:-1};
   ctx.save();ctx.beginPath();ctx.rect(0,0,320,230);ctx.clip();(SCENE[s.at]||SCENE.camp)(s,t);ctx.restore();
@@ -501,7 +560,7 @@ function draw(){const t=Date.now();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillSty
 /* the island map: where each place lies, and what it costs to walk there */
 function spots(){const pos={camp:[160,206]},near=kids('camp'),slot=[[66,150],[160,128],[254,150]];near.forEach((k,i)=>pos[k]=slot[i]);
   for(const p of near){const c=kids(p);c.forEach((k,i)=>{const b=pos[p],dx=c.length===1?0:(i-(c.length-1)/2)*64;pos[k]=[clamp(b[0]+dx,34,286),b[1]-66-(i%2)*8]})}return pos}
-function drawMap(c){const w=Math.min(520,c.clientWidth||340),d=Math.min(3,window.devicePixelRatio||1),K=w/320,h=Math.round(240*K);c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.height=h+'px';const g=c.getContext('2d');if(!g)return;
+function drawMap(c){const w=Math.min(520,c.clientWidth||340),d=Math.min(3,window.devicePixelRatio||1),K=w/320,h=Math.round(240*K);c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.height=h+'px';const g=c.getContext('2d');if(!g)return;if(PIX())return mapPx(c,g,w,K,d);
   g.setTransform(d*K,0,0,d*K,0,0);g.fillStyle='#000';g.fillRect(0,0,320,240);g.lineCap='round';g.lineJoin='round';
   g.strokeStyle=C.sand;g.lineWidth=1.5;g.beginPath();g.moveTo(40,214);g.bezierCurveTo(-20,150,10,40,110,26);g.bezierCurveTo(190,6,320,30,300,130);g.bezierCurveTo(296,190,250,232,160,230);g.bezierCurveTo(110,232,70,232,40,214);g.stroke();
   const pos=spots();g.font='bold 9px "Courier New",monospace';g.textAlign='center';
@@ -510,6 +569,13 @@ function drawMap(c){const w=Math.min(520,c.clientWidth||340),d=Math.min(3,window
     g.fillStyle=me?C.gold:'#000';g.strokeStyle=known?(me?C.gold:FG):C.dim;g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,6.3);g.fill();g.stroke();
     g.fillStyle=me?'#000':known?FG:C.dim;g.font='bold 12px "Courier New",monospace';g.fillText(known?(me?'YOU':String(dist(S.at,k))):'?',x,y+4);
     g.font='bold 9px "Courier New",monospace';g.fillStyle=known?(me?C.gold:'#fff'):C.dim;g.fillText(known?PLACES[k].n:'UNKNOWN',x,y+26)}
+  c._pos=pos;c._k=K}
+function mapPx(c,g,w,K,d){const pos=spots(),W=ART.W,H=ART.MH,k=clamp(Math.ceil(K*d),1,5);c.width=W*k;c.height=H*k;c.style.height=Math.round(H*K)+'px';enlarge(g,ART.map(S,pos),W,H,k);
+  g.setTransform(k,0,0,k,0,0);g.textAlign='center';g.textBaseline='alphabetic';
+  const tag=(t,x,y,c,bg,f,n)=>{g.font=f;const m=g.measureText(t).width;x=clamp(x,m/2+5,W-m/2-5);g.fillStyle=bg;g.fillRect(x-m/2-3,y-n,m+6,n+3);g.fillStyle=c;g.fillText(t,x,y)};
+  for(const p in pos){const [x,y]=pos[p],known=S.found[p];if(!known&&!S.found[S.par[p]])continue;const me=p===S.at;
+    tag(known?PLACES[p].n:'UNKNOWN',x,y+24,me?'#0d0b1a':known?'#fff4d6':'#c9c0f2',me?C.gold:'#0d0b1a','700 10px Archivo,Arial,sans-serif',10);
+    tag(known?(me?'YOU':String(dist(S.at,p))):'?',x+(known?17:0),y+(known?-7:3),me?'#0d0b1a':'#ffffff',me?C.gold:known?'#4a3c90':'#4a4468','8px "Press Start 2P","Courier New",monospace',10)}
   c._pos=pos;c._k=K}
 
 /* ---------- panels ---------- */
@@ -542,7 +608,7 @@ function newOver(saved,label,go,redraw){
 }
 function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
   const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();info='';f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
-  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('castaway.save')}catch(e){}pad.className='c3';
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('castaway.save')}catch(e){}pad.className='c3';if(ART)btn('SWITCH TO '+OTHER(),()=>{sfx('sel');setLook(PIX()?'lines':'pixel')},['l'],false,3,'lk');
     btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('castaway.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'WASH ASHORE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}
     btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('castaway.save'));if(!S.par)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;sub='';recall(S,()=>say(`You pick up where you left off, on day ${S.day} at the ${PLACES[S.at].n.toLowerCase()}.`,'gold'));seenN=lines.length;show(null);refresh()}catch(e){localStorage.removeItem('castaway.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW ISLAND',title,['n','Enter'],true);return}
@@ -571,7 +637,7 @@ function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=
   const hd=mk('div','sh',sheet==='menu'?'MENU':sheet==='log'?'LOG':'THE ISLAND');const x=mk('button','mini','CLOSE');x.type='button';x.onclick=close;hd.appendChild(x);el.appendChild(hd);
   const b=(t,f,cls)=>{const e=mk('button','sb'+(cls?' '+cls:''),t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e);return e};
   if(sheet==='menu'){if(S&&mode==='play'){b('THE ISLAND MAP',()=>{sheet='island';refresh()});b('LOG',()=>{sheet='log';refresh()})}
-    b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(ART)b('SWITCH TO '+OTHER(),()=>{sheet='';setLook(PIX()?'lines':'pixel')});b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
     if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO GIVE UP':'GIVE UP THIS ISLAND',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
   else if(sheet==='log'){const box=mk('div','sl'),from=Math.max(0,lines.length-150);if(logFrom<0)logFrom=seenN;seenN=lines.length;for(let k=from;k<lines.length;k++){const l=lines[k];box.appendChild(mk('div',l[1]+(k>=logFrom&&logFrom>0?' fresh':''),l[0]))}el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}
   else if(S){const c=document.createElement('canvas');c.className='whole';el.appendChild(c);
@@ -586,7 +652,7 @@ function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=
     box.appendChild(mk('div','gold','WHAT YOU CAN BUILD'));for(const k of Object.keys(BUILDS)){const B=BUILDS[k],c=cost(k);box.appendChild(mk('div','',`${B.n} ${S.b[k]}/${B.max}, at the ${PLACES[B.at].n}${S.b[k]<B.max?` (next stage: ${c.w} wood${c.v?', '+c.v+' vine'+(c.v>1?'s':''):''}${c.extra?', and '+c.extra:''})`:''}: ${B.d}`))}
     el.appendChild(box)}
   else{sheet='';el.hidden=true}}
-function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S)}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S);document.documentElement.classList.toggle('px',PIX());$('look').hidden=!ART;$('look').textContent=OTHER()}
   if(S&&sub==='build'&&!Object.keys(BUILDS).some(k=>BUILDS[k].at===S.at))sub='';
   $('top').textContent='';$('top').appendChild(mk('span','tt','CASTAWAY'));tableau();drawPad();drawHint();drawSheet();drawLog();fit()}
 $('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
@@ -597,6 +663,7 @@ try{const tv=localStorage.getItem('nmg.tone');hueI=(+(tv!==null?tv:0)||0)%HUES.l
 setTone();setSnd();show([['CASTAWAY','big'],['One island. Two ways off.']]);refresh();
 function loop(){draw();if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop)}
 loop();
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>{if(sheet==='island'&&PIX())refresh()});   // the map's names wait for the lettering
 
 /* full screen, where the browser has it (not on iPhone) */
 {const fb=document.getElementById('full'),de=document.documentElement,can=!!(de.requestFullscreen&&document.fullscreenEnabled),on=()=>!!document.fullscreenElement;
