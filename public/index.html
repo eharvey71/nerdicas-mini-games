@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nerdica's mini-games</title>
 <meta name="theme-color" content="#2a2450">
-<meta name="description" content="Small browser games by Nerdica: Hollowdeep, a wireframe dungeon crawl; Regolith, a vector moon lander; Gamblelands, a turn-based territory war; Lumenor, a tiny island quest; Mercanova, a space trading run. Champion Quest, a dungeon board game; Longshot, an artillery duel. Work in progress: Underdeck, Stop the Press.">
+<meta name="description" content="Small browser games by Nerdica: Hollowdeep, a wireframe dungeon crawl; Regolith, a vector moon lander; Gamblelands, a turn-based territory war; Lumenor, a tiny island quest; Tradevector, a space trading run. Champion Quest, a dungeon board game; Longshot, an artillery duel. Work in progress: Underdeck, Stop the Press.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
 <style>
 /* pixel art: filled panels with stepped corners on a night ground. Sections are separate grounds with a dithered edge; nothing is outlined.
@@ -62,6 +62,7 @@ h1 span{white-space:nowrap}
 .conts canvas{width:66px;height:72px;object-fit:cover;flex:none;display:block;background:#07060f}
 .conts .what{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.25}
 .conts b{font:400 12px/1.4 var(--font-display);color:var(--fg)}
+@media(max-width:374px){.conts b{font-size:11px}}
 /* with room for columns they line up with the game cards, and CONTINUE goes under the text */
 @media(min-width:600px){
   .conts{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
@@ -103,7 +104,7 @@ const GAMES=[
   {slug:'skerry',title:'LUMENOR',
    blurb:'A tiny top-down quest on a random island. The beacon is dark and the fog is coming. Take a shard from the cave, the ruin and the barrow, then relight it. Short, hard, different every time. ADVANCED mode adds a second island across the water, deeper lairs and town jobs.',
    tags:'QUEST \u00B7 1 PLAYER \u00B7 TOUCH OR KEYS'},
-  {slug:'farlane',title:'MERCANOVA',
+  {slug:'farlane',title:'TRADEVECTOR',
    blurb:'A short space trading run across ten random stars. Buy low, sell high, fight raiders from a wireframe cockpit and dock by hand. Clear a debt, kill the raider flagship, or win renown.',
    tags:'TRADE AND COMBAT · 1 PLAYER · TOUCH OR KEYS'},
   {slug:'cryptward',title:'CHAMPION QUEST',

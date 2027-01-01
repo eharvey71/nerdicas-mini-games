@@ -13,7 +13,7 @@ public/
   regolith/index.html    Regolith, a vector moon lander
   marchlands/index.html  Gamblelands, a turn-based territory war (was Marchlands; the address and setting names stay marchlands)
   skerry/index.html      Lumenor, a tiny top-down island quest (was Skerry; the address and save names stay skerry)
-  farlane/index.html     Mercanova, a space trading run with wireframe combat and docking (was Farlane; the address and save names stay farlane)
+  farlane/index.html     Tradevector, a space trading run with wireframe combat and docking (was Farlane; the address and save names stay farlane)
   longshot/index.html    Longshot, an artillery duel for one or two players
   underdeck/index.html   Underdeck, a first-person maze shooter (work in progress)
   cryptward/index.html   Champion Quest, a dungeon board game (was Cryptward; the address and save names stay cryptward)
