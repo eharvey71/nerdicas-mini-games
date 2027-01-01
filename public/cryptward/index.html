@@ -447,8 +447,8 @@ function startQuest(){
 }
 function begin(){mode='play';show(null);S.turn=-1;nextHero()}
 const snap=()=>JSON.stringify(S,(k,v)=>k==='undo'?undefined:v instanceof Uint8Array?Array.from(v):v);
-function save(){try{localStorage.setItem('cryptward.save',snap())}catch(e){}}
-function saveCamp(){try{if(camp)localStorage.setItem('cryptward.camp',JSON.stringify(camp));else localStorage.removeItem('cryptward.camp')}catch(e){}}
+function save(){try{localStorage.setItem('cryptward.save',snap());localStorage.setItem('cryptward.when',Date.now())}catch(e){}}
+function saveCamp(){try{if(camp){localStorage.setItem('cryptward.camp',JSON.stringify(camp));localStorage.setItem('cryptward.when',Date.now())}else localStorage.removeItem('cryptward.camp')}catch(e){}}
 function undo(){if(busy||!S.undo)return;S=JSON.parse(S.undo);S.reg=Uint8Array.from(S.reg);S.vis=Uint8Array.from(S.vis);camp=S.camp;S.undo=null;menu='';aim=null;dice=null;sfx('sel');say(`${H().n}'S MOVE IS TAKEN BACK.`);focus(H().cell);render()}
 function hasSave(){try{return !!(localStorage.getItem('cryptward.save')||localStorage.getItem('cryptward.camp'))}catch(e){return false}}
 function wipe(){try{localStorage.removeItem('cryptward.save')}catch(e){}}

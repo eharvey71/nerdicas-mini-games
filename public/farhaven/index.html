@@ -357,7 +357,7 @@ function repair(){if(S.parts<1||S.hull>=100){sfx('no');return after()}S.parts--;
 function setCourse(id){if(S.over||S.to>=0||!node(S.at).next.includes(id))return;const L=legOf(S.at,id);S.to=id;S.prog=0;L.half=false;S.did={};showMap=false;going=true;
   say(`Day ${S.day}: you break orbit for ${node(id).name}. ${L.dist} days at cruise${L.haz?', through '+(L.haz==='belt'?'an ':'a ')+HAZ[L.haz].toLowerCase():''}.`,'gold');sfx('arrive');after()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S)return;try{localStorage.setItem('farhaven.save',JSON.stringify(S,(k,v)=>k==='ev'?null:v))}catch(e){}}
+function save(){if(FAST||!S)return;try{localStorage.setItem('farhaven.save',JSON.stringify(S,(k,v)=>k==='ev'?null:v));localStorage.setItem('farhaven.when',Date.now())}catch(e){}}
 
 /* ---------- drawing ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let W=320,H=200,DPR=1,course=false;

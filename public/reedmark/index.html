@@ -310,7 +310,7 @@ function end(k){S.over=k;const R=RANKS[S.rank],key='reedmark.best'+S.rank;let be
   else{say(k==='deposed'?`Year ${S.year}. Nearly half your people starved in a single year. They drag you from the palace.`:'No one is left to rule.','bad');sfx('lose');if(typeof show==='function')show([[k==='deposed'?'DEPOSED':'AN EMPTY LAND','big'],[`Year ${S.year} of ${YEARS}.`]])}
   try{localStorage.removeItem('reedmark.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('reedmark.save',JSON.stringify(S))}catch(e){}}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('reedmark.save',JSON.stringify(S));localStorage.setItem('reedmark.when',Date.now())}catch(e){}}
 
 /* ---------- the land, drawn ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=200,DPR=1,sheet='',logFrom=-1,sure=0,pads=[];

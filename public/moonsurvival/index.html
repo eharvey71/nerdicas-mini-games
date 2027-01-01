@@ -361,7 +361,7 @@ function command(raw){if(!S||S.over)return;const b=String(raw).toUpperCase().tri
   else out('INVALID COMMAND!');
   after()}
 function after(){if(typeof refresh==='function')refresh();save()}
-function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('moonsurvival.save',JSON.stringify({S,tx:tx.slice(-80)}))}catch(e){}}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('moonsurvival.save',JSON.stringify({S,tx:tx.slice(-80)}));localStorage.setItem('moonsurvival.when',Date.now())}catch(e){}}
 
 /* ---------- a picture for every place ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=180,DPR=1,sheet='',sure=0,txN=0;

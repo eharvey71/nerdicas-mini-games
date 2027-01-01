@@ -298,7 +298,7 @@ function newRun(goal){
 }
 const here=()=>S.sys[S.at];
 function see(){const s=here();s.seen={day:S.day,pr:GOODS.map((_,g)=>price(S.at,g))}}
-function save(){try{localStorage.setItem('farlane.save',JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem('farlane.save',JSON.stringify(S));localStorage.setItem('farlane.when',Date.now())}catch(e){}}
 function hasSave(){try{return !!localStorage.getItem('farlane.save')}catch(e){return false}}
 function loadRun(){try{S=JSON.parse(localStorage.getItem('farlane.save'))}catch(e){S=null}if(!S)return;lines=[];logN=-1;prevS={};flashT={};F=null;meet=null;sub='';mode='dock';show(null);say(`DOCKED AT ${here().n}.`);render()}
 function wipe(){try{localStorage.removeItem('farlane.save')}catch(e){}}

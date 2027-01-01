@@ -259,7 +259,7 @@ const OBK=['fetch','sweep','bomb','hold'],OBN=['FETCH','SWEEP','BOMB','HOLD','RA
 /* a campaign: five missions, the squad carries over. camp is null for a single mission */
 let camp=null;const CAMPN=5;
 function newCamp(){const nm=shuf(NAMES.slice());camp={rank,n:0,seq:shuf(OBK.slice()).concat(OBK[ri(4)]),squad:['rifle','scout','sniper','medic'].map((k,i)=>({k,name:nm[i],hp:0,xp:0})),pool:nm.slice(4),total:0,won:0,lostNames:[]};saveCamp()}
-function saveCamp(){if(FAST)return;try{if(camp)localStorage.setItem('lastwatch.camp',JSON.stringify(camp));else localStorage.removeItem('lastwatch.camp')}catch(e){}}
+function saveCamp(){if(FAST)return;try{if(camp){localStorage.setItem('lastwatch.camp',JSON.stringify(camp));localStorage.setItem('lastwatch.when',Date.now())}else localStorage.removeItem('lastwatch.camp')}catch(e){}}
 const OB=()=>S.obj||'fetch',LIM=()=>S.limit||RANKS[S.rank].turns;
 const NAMES=['VEGA','OKORO','LIND','MORROW','HALE','IBARRA','TANAKA','BRANDT','SOLEN','KEANE','ADEYEMI','RUIZ','QUILL','DRAKE'];
 const ix=(x,y)=>y*CW+x,inb=(x,y)=>x>=0&&y>=0&&x<CW&&y<CH;
@@ -431,7 +431,7 @@ async function doDisarm(u){undoS=null;u.ap=0;S.arm++;sfx('get');float(u,S.arm+'/
   if(S.arm>=2){say(`${u.name} disarms the device.`,'gold');end('won');return}
   say(`${u.name} works on the device: 1 of 2. One more DISARM finishes it.`,'gold');if(!S.hot){S.hot=true;S.dropC=1;say('An alarm sounds. More of them are coming.','bad')}}
 const GOLDC='#ffdc6b';
-function save(){if(FAST)return;try{localStorage.setItem('lastwatch.save',JSON.stringify(S))}catch(e){}}
+function save(){if(FAST)return;try{localStorage.setItem('lastwatch.save',JSON.stringify(S));localStorage.setItem('lastwatch.when',Date.now())}catch(e){}}
 
 /* ---------- player commands ---------- */
 async function run(f){if(busy||mode!=='play'||S.over)return;busy=true;wake();refresh();try{await f()}catch(e){if(FAST)throw e;console.error(e)}busy=false;settle()}

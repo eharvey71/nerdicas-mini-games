@@ -33,6 +33,17 @@ h1{font-family:var(--font-display);font-size:clamp(18px,5vw,28px);letter-spacing
 .cab h2{font-family:var(--font-display);font-size:18px;letter-spacing:.2em;margin:0}
 .cab p{margin:0;font-size:13px;line-height:1.45}
 .cab .tags{font-size:11px;letter-spacing:.08em}
+/* games in progress: one row each, the whole row is the link */
+.conts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.conts a{display:flex;align-items:center;gap:12px;height:100%;border:2px solid var(--fg);padding:10px 12px;color:var(--fg);text-decoration:none}
+.conts .what{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35}
+.conts b{font-size:16px;letter-spacing:.12em}
+.conts .go{background:var(--fg);color:var(--bg);font-weight:700;font-size:14px;letter-spacing:.06em;padding:12px 10px}
+.conts a:hover .go,.conts a:active .go{background:var(--bg);color:var(--fg);outline:2px solid var(--fg);outline-offset:-2px}
+.conts a:focus-visible,#more:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
+#more{font:inherit;font-size:14px;font-weight:700;letter-spacing:.1em;color:var(--fg);background:var(--bg);border:2px solid var(--fg);border-radius:0;padding:12px;cursor:pointer}
+#cont{display:flex;flex-direction:column;gap:12px}
+#cont[hidden],#more[hidden],#rest[hidden]{display:none}
 .play{margin-top:auto;display:block;text-align:center;font-weight:700;letter-spacing:.15em;font-size:15px;color:var(--fg);background:var(--bg);border:2px solid var(--fg);padding:12px;text-decoration:none}
 .play:hover,.play:active{background:var(--fg);color:var(--bg)}
 .play:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
@@ -43,6 +54,8 @@ footer{font-size:12px;line-height:1.5;border-top:2px solid var(--fg);padding-top
 <main>
   <header><h1>Nerdica's mini-games</h1><button id="tone" type="button">TONE</button></header>
   <p class="lead">Small games that run in the browser. No accounts, no downloads. Progress is kept on the device you play on. TONE sets the screen colour for the whole site.</p>
+  <section id="cont" hidden><h2 class="sec">Continue</h2><ul id="conts" class="conts"></ul><button id="more" type="button" hidden></button></section>
+  <h2 class="sec" id="rest" hidden>Games</h2>
   <ul id="games" class="games"></ul>
   <h2 class="sec">Work in progress</h2>
   <p class="lead">Playable, but unfinished and still changing. Saves in these may not carry over between updates.</p>
@@ -461,6 +474,62 @@ for(const gm of GAMES){
 const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 let raf=0,lastDraw=0;
 function run(){if(still||raf)return;const tick=ts=>{raf=0;const live=shots.filter(q=>q[2]);if(!live.length)return;if(ts-lastDraw>66){lastDraw=ts;for(const q of live)preview(q[0],q[1],Math.max(.001,(ts-q[2])/1000))}raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+/* ---------- games in progress ----------
+   Each entry reads a game's own save and returns a short line on where the player is. It returns '' (or throws) when
+   there is nothing to resume, and the game is then left out. Settings and best scores live under other names and are never read here.
+   To add a game: have its save() also store Date.now() under '<slug>.when', and add an entry with the same checks its CONTINUE makes. */
+const read=k=>JSON.parse(localStorage.getItem(k)||'null');
+const num=v=>{if(!Number.isFinite(v))throw new Error('damaged save');return v},word=v=>{if(typeof v!=='string'||!v)throw new Error('damaged save');return v};
+const some=(n,one)=>`${num(n)} ${one}${n===1?'':'s'}`;
+const SAVED={
+  hollowdeep(){const o=read('hollowdeep.save');if(!o)return'';const g=o.g;if(!o.seen)return'';
+    return `Level ${num(g.lvl)} ${({F:'fighter',M:'mage',T:'thief'})[g.cls]||'delver'}, ${o.inn?'at the Inn':'depth '+num(g.depth)}${g.won?', crown won':''}`},
+  skerry(){const o=read('skerry.save');if(!o)return'';const S=o.S;num(S.seed);word(o.e);if(S.adv){num(S.seed2);word(o.e2)}
+    return `${S.adv?'Advanced, day':'Day'} ${num(S.day)}, level ${num(S.lvl)}, ${S.adv?num(S.shards+S.sh2)+' of 5':num(S.shards)+' of 3'} shards`},
+  farlane(){const S=read('farlane.save');if(!S||S.won)return'';return `Day ${num(S.day)}, docked at ${word(S.sys[S.at].n)}, ${some(S.cr,'credit')}`},
+  cryptward(){let q=null;try{q=read('cryptward.save')}catch(e){}
+    if(q&&q.furn&&q.camp)return `Quest ${num(q.cq)}, round ${num(q.round)}`;
+    const c=read('cryptward.camp');if(!c)return'';num(c.sel.length);num(c.h.length);return `Quest ${num(c.quest)} is next, ${num(c.gold)} gold to spend`},
+  stoppress(){const G=read('stoppress.save');if(!G||G.f.won)return'';
+    return `In ${word({news:'the newsroom',ed:"the editor's office",hall:'the hallway',dark:'the darkroom',base:'the basement',roof:'the roof'}[G.room])}, ${some(G.moves,'move')} made`},
+  dusthaven(){const S=read('dusthaven.save');if(!S)return'';num(S.ter.length);num(S.tube.length);
+    return `Month ${num(S.month)} of ${num({charter:36,debt:40,hold:48}[S.goal])}, ${some(S.pop,'colonist')}`},
+  grimhold(){const S=read('grimhold.save');if(!S||S.over)return'';num(S.rank);return `Wave ${num(S.wave+1)} of ${num(S.waves.length)} is next, ${num(S.hoard)} gold in the hoard`},
+  castaway(){const S=read('castaway.save');if(!S||S.over||!S.par)return'';
+    return `Day ${num(S.day)}, at the ${word({camp:'beach camp',palms:'palm grove',jungle:'jungle',stream:'stream',rocks:'tide rocks',hill:'hilltop',cave:'cave'}[S.at])}, health ${num(S.hp)} of 10`},
+  beaconfall(){const S=read('beaconfall.save');if(!S)return'';
+    return `At the ${word({jetty:'jetty',cave:'sea cave',cross:'crossways',boat:'boathouse',station:'weather station',tide:'tide house',door:'lighthouse door',hall:'engine room',lamp:'lamp room'}[S.at])}, ${S.limit?num(S.t)+' of '+some(S.limit,'minute'):some(S.t,'minute')} gone`},
+  lastwatch(){let S=null;try{S=read('lastwatch.save')}catch(e){}
+    if(S){if(S.over)return'';num(S.units.length);return `${S.ci?`Campaign mission ${num(S.ci)} of 5`:word({fetch:'Fetch',sweep:'Sweep',bomb:'Bomb',hold:'Hold'}[S.obj])+' mission'}, turn ${num(S.turn)} of ${num(S.limit)}`}
+    const c=read('lastwatch.camp');if(!c)return'';num(c.squad.length);return `Campaign mission ${num(c.n+1)} of 5 is next`},
+  farhaven(){const S=read('farhaven.save');if(!S||S.over)return'';num(S.nodes.length);return `Day ${num(S.day)} of ${num(S.limit)}, ${num(S.sleep)} of 100 sleepers alive`},
+  moonsurvival(){const o=read('moonsurvival.save');if(!o||!o.S.M||o.S.over)return'';return `${num(o.S.T1)} of 400 minutes gone`},
+  gravenhall(){const S=read('gravenhall.save');if(!S||S.over||!S.sol||!S.stmt)return'';const m=21*60+num(S.t)*10,h=Math.floor(m/60)%24;
+    return `${(h+11)%12+1}:${String(m%60).padStart(2,'0')} ${h>=12?'PM':'AM'}, in the ${word(['hall','library','study','kitchen','dining room','parlour','cellar','gallery','chapel'][S.me])}`},
+  reedmark(){const S=read('reedmark.save');if(!S||S.over||!S.pop||!S.price)return'';return `Year ${num(S.year)} of 10, ${num(S.pop)} people`},
+  emberhenge(){const S=read('emberhenge.save');if(!S||S.over||!S.w||!S.rock)return'';return `Duel ${num(S.duel+1)} of 3, round ${num(S.round)}, health ${num(S.w[0].hp)} of ${num(S.w[0].max)}`},
+  thornwild(){const S=read('thornwild.save');if(!S||S.over||!('ll' in S)||!('wi' in S))return'';word(S.seen);return `${word(['Lost','Survival','Search','Rescue'][S.scen])}, turn ${num(S.turn)}`}
+};
+/* saves made before the time was recorded have no '.when', and then nothing is said about it */
+function ago(t){if(!(t>0))return'';const d=new Date(t),day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()),n=Math.round((day(new Date())-day(d))/864e5);
+  return n<1?'Played today':n===1?'Played yesterday':n<14?`Played ${n} days ago`:'Played '+d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+let allConts=false;
+function showConts(){
+  const list=[];
+  for(const gm of GAMES){const f=SAVED[gm.slug];if(!f)continue;let line='',t=0;try{line=f();t=+localStorage.getItem(gm.slug+'.when')||0}catch(e){line=''}if(line)list.push({gm,line,t})}
+  list.sort((a,b)=>b.t-a.t);   // most recent first; those with no time keep the order of the site
+  const box=document.getElementById('cont'),ul=document.getElementById('conts'),more=document.getElementById('more'),top=window.matchMedia&&matchMedia('(min-width:700px)').matches?6:3,n=allConts||list.length<=top+1?list.length:top;
+  box.hidden=document.getElementById('rest').hidden=!list.length;ul.textContent='';
+  for(const {gm,line,t} of list.slice(0,n)){
+    const li=document.createElement('li'),a=document.createElement('a'),w=document.createElement('span'),b=document.createElement('b'),go=document.createElement('span');
+    a.href=gm.slug+'/';w.className='what';b.textContent=gm.title;w.appendChild(b);
+    for(const s of [line,ago(t)])if(s){const e=document.createElement('span');e.textContent=s;w.appendChild(e)}
+    go.className='go';go.textContent='CONTINUE';a.append(w,go);li.appendChild(a);ul.appendChild(li)}
+  more.hidden=n===list.length;more.textContent=`SHOW ${list.length-n} MORE`;
+}
+document.getElementById('more').onclick=()=>{allConts=true;showConts()};
+addEventListener('pageshow',e=>{if(e.persisted)showConts()});   // coming back from a game with the back button
+showConts();
 setTone();
 </script>
 </body>

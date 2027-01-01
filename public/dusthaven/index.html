@@ -414,7 +414,7 @@ function endMonth(){
 function best(v){try{const k='dusthaven.best.'+S.goal,b=+localStorage.getItem(k)||0;if(!b||v<b)localStorage.setItem(k,v);return +localStorage.getItem(k)}catch(e){return v}}
 function win(t){mode='won';wipe();sfx('win');const b=best(S.month);show([['COLONY SECURE','big'],[t],[`Month ${S.month}. ${S.pop} colonists. ${S.dead} lost along the way.`],[`Quickest so far: month ${b}.`]]);render()}
 function lose(big,t){mode='dead';wipe();sfx('die');show([[big,'big'],[t],[`Month ${S.month}. ${S.dead} lost.`]]);render()}
-function save(){try{localStorage.setItem('dusthaven.save',JSON.stringify(S,(k,v)=>v instanceof Uint8Array?Array.from(v):v))}catch(e){}}
+function save(){try{localStorage.setItem('dusthaven.save',JSON.stringify(S,(k,v)=>v instanceof Uint8Array?Array.from(v):v));localStorage.setItem('dusthaven.when',Date.now())}catch(e){}}
 function hasSave(){try{return !!localStorage.getItem('dusthaven.save')}catch(e){return false}}
 function wipe(){try{localStorage.removeItem('dusthaven.save')}catch(e){}}
 function load(){try{S=JSON.parse(localStorage.getItem('dusthaven.save'))}catch(e){S=null}if(!S)return;S.ter=Uint8Array.from(S.ter);S.tube=Uint8Array.from(S.tube);begin(true)}

@@ -346,7 +346,7 @@ function win(){
   show([['THE LIGHT IS LIT','big'],[S.limit?`The ship turns for the harbour with ${left} minutes to spare.`:`It took you ${S.t} minutes. Try it against the clock.`],[S.limit?(isBest?`A new best for ${k}.`:`Best for ${k}: ${best[k]} minutes to spare.`):'']]);render();
 }
 function lose(){mode='lost';sfx('die');wipe();say('Out in the dark, timber breaks on rock.','bad');show([['TOO LATE','big'],['The ship came in with no light to steer by.'],[`You were at ${PLACE[S.at].toLowerCase()}. The island will be different next time.`]]);render()}
-function save(){if(mode==='play')try{localStorage.setItem('beaconfall.save',JSON.stringify(S))}catch(e){}}
+function save(){if(mode==='play')try{localStorage.setItem('beaconfall.save',JSON.stringify(S));localStorage.setItem('beaconfall.when',Date.now())}catch(e){}}
 function wipe(){try{localStorage.removeItem('beaconfall.save')}catch(e){}}
 
 /* ---------- log, status, notebook ---------- */

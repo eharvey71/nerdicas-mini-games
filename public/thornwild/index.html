@@ -403,7 +403,7 @@ function end(k){S.over=k;const key=`thornwild.best${S.scen}`;let best=0;try{best
   else{const why=S.wi>=4?'Thirst ends it.':S.fi>=8?'Hunger ends it.':'Your strength gives out.';say(`Turn ${S.turn}. ${why}`,'bad');sfx('lose');show([['LOST TO THE WILD','big'],[why+` You lasted ${S.turn} turns.`],[best?`Fewest turns for ${SCEN[S.scen].n}: ${best}.`:'']])}
   try{localStorage.removeItem('thornwild.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{const o=Object.assign({},S,{seen:S.seen.join('')});localStorage.setItem('thornwild.save',JSON.stringify(o))}catch(e){}}
+function save(){if(FAST||!S||S.over)return;try{const o=Object.assign({},S,{seen:S.seen.join('')});localStorage.setItem('thornwild.save',JSON.stringify(o));localStorage.setItem('thornwild.when',Date.now())}catch(e){}}
 function load(){const o=JSON.parse(localStorage.getItem('thornwild.save'));if(!('ll' in o)||!('wi' in o))throw new Error('old save');o.seen=o.seen.split('').map(Number);S=o;scen=S.scen;look()}
 
 /* ---------- the map on screen ---------- */

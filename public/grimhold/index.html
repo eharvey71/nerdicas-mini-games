@@ -439,7 +439,7 @@ function end(won){S.over=won?'won':'lost';S.phase='over';const R=RANKS[S.rank];l
   else{say('The hoard is empty. There is nothing left to keep.','bad');sfx('lose');show([['PLUNDERED','big'],[`The hoard was emptied in wave ${S.wave+1} of ${WAVES.length}.`],[`${S.kills} heroes killed.`+(best?` Best as ${R.n}: ${best}.`:'')]])}
   try{localStorage.removeItem('grimhold.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&S.phase==='build')save()}
-function save(){if(FAST||!S||S.phase!=='build')return;try{localStorage.setItem('grimhold.save',JSON.stringify(S))}catch(e){}}
+function save(){if(FAST||!S||S.phase!=='build')return;try{localStorage.setItem('grimhold.save',JSON.stringify(S));localStorage.setItem('grimhold.when',Date.now())}catch(e){}}
 
 /* ---------- drawing ---------- */
 const cv=$('cv');let ctx=cv.getContext('2d'),C=32,DPR=1;

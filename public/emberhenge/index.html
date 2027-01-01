@@ -352,7 +352,7 @@ function wonDuel(){S.total+=S.round;if(S.duel>=2){S.over='win';const R=RANKS[S.r
 function pick(k){if(!S||S.phase!=='draft'||!S.offer.includes(k))return;S.w[0].book.push(k);say(`You learn ${SP[k].n}.`,'good',true);S.duel++;newDuel()}
 function lost(){S.over='lose';busy=false;say(`${RIVALS[S.duel].n} strikes you down in duel ${S.duel+1}.`,'bad');sfx('lose');if(typeof show==='function')show([['STRUCK DOWN','big'],[`${RIVALS[S.duel].n} wins duel ${S.duel+1} of 3.`]]);try{localStorage.removeItem('emberhenge.save')}catch(e){}}
 function after(){if(typeof refresh==='function')refresh();save()}
-function save(){if(FAST||!S||S.over||busy||(S.phase==='play'&&S.turn!==0))return;try{localStorage.setItem('emberhenge.save',JSON.stringify(S))}catch(e){}}
+function save(){if(FAST||!S||S.over||busy||(S.phase==='play'&&S.turn!==0))return;try{localStorage.setItem('emberhenge.save',JSON.stringify(S));localStorage.setItem('emberhenge.when',Date.now())}catch(e){}}
 
 /* ---------- how a wizard thinks (the rival, and the scripted testers) ---------- */
 const nextMana=i=>{const w=S.w[i];return Math.min(MAXM,w.mana+2+(S.well.includes(w.at)?1:0)+(w.idle?1:0))};

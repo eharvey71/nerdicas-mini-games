@@ -405,7 +405,7 @@ function end(k){S.over=k;const R=RANKS[S.rank],key='castaway.best'+S.rank;let be
     say(`Day ${S.day}. ${why}`,'bad');sfx('lose');show([['MAROONED','big'],[why],[`You lasted ${S.day} days.`+(best?` Best as ${R.n}: ${best}.`:'')]])}
   try{localStorage.removeItem('castaway.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('castaway.save',JSON.stringify(S))}catch(e){}}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('castaway.save',JSON.stringify(S));localStorage.setItem('castaway.when',Date.now())}catch(e){}}
 
 /* ---------- the island, drawn one place at a time ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=230,DPR=1,info='',sheet='',logFrom=-1,sure=0,pads=[],sub='';

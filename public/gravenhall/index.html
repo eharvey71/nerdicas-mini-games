@@ -320,7 +320,7 @@ function end(k){S.over=k;const R=RANKS[S.rank],s=S.sol,key='gravenhall.best'+S.r
   else{say(k==='late'?`${clock(S.time)}. The constable arrives to find you still asking questions. ${truth}`:`You are wrong, and the real killer walks out into the night. ${truth}`,'bad');sfx('lose');if(typeof show==='function')show([[k==='late'?'OUT OF TIME':'WRONG','big'],[truth]])}
   try{localStorage.removeItem('gravenhall.save')}catch(e){}if(typeof refresh==='function')refresh()}
 function after(){if(typeof refresh==='function')refresh();if(S&&!S.over)save()}
-function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('gravenhall.save',JSON.stringify(S))}catch(e){}}
+function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('gravenhall.save',JSON.stringify(S));localStorage.setItem('gravenhall.when',Date.now())}catch(e){}}
 /* every answer that still fits what you have seen and heard (used by the scripted testers and the end-of-game note) */
 function worlds(){const out=[],Q=S.asked,st=S.stmt;for(let c=0;c<NW;c++)for(let m=0;m<NR;m++){let ok=true;
     for(const r of S.searched)if((r===S.sol.m)!==(r===m)){ok=false;break}

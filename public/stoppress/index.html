@@ -197,7 +197,7 @@ function say(t,q){lines.push({t,q});if(lines.length>300){lines.splice(0,100);log
 const quote=t=>say(t,1);
 const progress=()=>['mug','coffeeMade','key','coin','film','cam','loaded','bdoor','met','sciss','freed','shot','photo','plate'].filter(k=>G.f[k]).length;
 const clock=()=>{const m=40+Math.min(19,Math.floor(progress()*19/14));return `11:${m} PM`};
-function save(){try{localStorage.setItem('stoppress.save',JSON.stringify(G))}catch(e){}}
+function save(){try{localStorage.setItem('stoppress.save',JSON.stringify(G));localStorage.setItem('stoppress.when',Date.now())}catch(e){}}
 const hasSave=()=>{try{return !!localStorage.getItem('stoppress.save')}catch(e){return false}};
 function newGame(){
   G={room:'news',x:160,face:1,inv:[],f:{},moves:0,coinAt:['phone','coat','vend'][ri(3)],scisAt:['board','desk'][ri(2)]};

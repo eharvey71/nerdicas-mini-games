@@ -385,7 +385,7 @@ function log(s){lines.push(s);if(lines.length>300){lines.splice(0,100);logN=-1}}
 /* ---------- saving ---------- */
 function packBits(a){let s='';for(let i=0;i<a.length;i+=8){let b=0;for(let j=0;j<8;j++)b|=(a[i+j]?1:0)<<j;s+=String.fromCharCode(b)}return btoa(s)}
 function unpackBits(t,n){const s=atob(t),a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=(s.charCodeAt(i>>3)>>(i&7))&1;return a}
-function save(){if(lair||mode!=='play')return;try{localStorage.setItem('skerry.save',JSON.stringify(S.adv?{S,e:packBits(exps[0]),e2:packBits(exps[1])}:{S,e:packBits(explored)}))}catch(e){}}
+function save(){if(lair||mode!=='play')return;try{localStorage.setItem('skerry.save',JSON.stringify(S.adv?{S,e:packBits(exps[0]),e2:packBits(exps[1])}:{S,e:packBits(explored)}));localStorage.setItem('skerry.when',Date.now())}catch(e){}}
 const hasSave=()=>{try{return !!localStorage.getItem('skerry.save')}catch(e){return false}};
 function loadGame(){
   try{const o=JSON.parse(localStorage.getItem('skerry.save'));S=o.S;isles=[genWorld(S.seed)];exps=[unpackBits(o.e,WN*WN)];if(S.adv){isles[1]=genWorld(S.seed2,true);exps[1]=unpackBits(o.e2,WN*WN)}world=isles[S.isle||0];explored=exps[S.isle||0];lair=null;lairF=[];menu=null;mode='play';lines=[];logN=-1;show(null);log('You wake on the island, the fog a little closer.');quest()}
