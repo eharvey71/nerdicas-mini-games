@@ -54,11 +54,11 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
 - TONE (green, amber or white) is one setting for the whole site, stored in the browser as `nmg.tone`.
   The landing page and every game have a TONE key and read the same value.
   On the landing page it colours the title, game names, buttons and still pictures. Pictures turn to full colour while they move.
-- Castaway has two looks: pixel art (`public/castaway/pixel.js`, the default) and the original sticks and lines (in its `index.html`).
+- Castaway has two looks: pixel art (`public/castaway/pixel.js`, the default) and PHOSPHOR, the original glowing line drawing (in its `index.html`, which also holds both names, in `LOOKS`).
   The player's choice is stored as `castaway.look`, apart from the save. `pixel.js` paints a place from the game's state and knows nothing else
   about the rules, so a new state has to be drawn in both. In the pixel look TONE colours the title, buttons and plain text, and the picture keeps its own colours.
   The game changes at once and the picture catches up: `Stage` in `pixel.js` walks the figure along the ways listed in `ROAM` and fades in the rest.
-  A new action in a place can have its own spot there. With reduced motion, and in the line look, the picture changes at once.
+  A new action in a place can have its own spot there. With reduced motion, and in PHOSPHOR, the picture changes at once.
 - The home page's Castaway card shows the game itself while it moves: `CLIP` in `pixel.js` holds states recorded from a real game, painted by the same code
   (`REAL` in `public/index.html`). To do the same for another game, give it a file like that and add it to `REAL`.
   When `pixel.js` changes, raise its `v=` number in both `index.html` files.

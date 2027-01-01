@@ -446,9 +446,11 @@ function save(){if(FAST||!S||S.over)return;try{localStorage.setItem('castaway.sa
 const cv=$('cv'),ctx=cv.getContext('2d');let VW_=320,VH_=230,DPR=1,info='',sheet='',logFrom=-1,sure=0,pads=[],sub='';
 const PH=()=>!WIDE.matches;
 const C={sea:'#6cb8ff',sand:'#ffd866',leaf:'#2fe05a',wood:'#e0b56a',fire:'#ff9a9a',gold:'#ffdc6b',white:'#fff',grey:'#b3b3b3',dim:'#6a6a6a'};
-/* two looks: pixel art (pixel.js), or the sticks and lines below. The choice stays on this device, apart from the save */
+/* two looks: pixel art (pixel.js), or the glowing line drawing below, after the old monitors. LOOKS holds the names players see.
+   The choice stays on this device, apart from the save */
+const LOOKS={pixel:'PIXEL ART',lines:'PHOSPHOR'};
 let look='pixel',pxLast=0;try{if(localStorage.getItem('castaway.look')==='lines')look='lines'}catch(e){}
-const ART=typeof CastawayArt==='undefined'?null:CastawayArt,PIX=()=>!!ART&&look==='pixel',OTHER=()=>PIX()?'SWITCH TO STICKS AND LINES':'SWITCH TO PIXEL ART';
+const ART=typeof CastawayArt==='undefined'?null:CastawayArt,PIX=()=>!!ART&&look==='pixel',OTHER=()=>LOOKS[PIX()?'lines':'pixel'];
 const STILL=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 function setLook(v){look=v;try{localStorage.setItem('castaway.look',v)}catch(e){}cv.width=0;refresh()}
 $('look').onclick=()=>{$('look').blur();setLook(PIX()?'lines':'pixel')};
@@ -603,7 +605,7 @@ function newOver(saved,label,go,redraw){
 }
 function drawPad(){const pad=$('pad');pad.textContent='';pads=[];pad.className='';const ph=PH();
   const btn=(t,f,keys,hot,span,cls)=>{const e=mk('button',hot&&f?'hot':'',t);e.type='button';if(span)e.classList.add('s'+span);if(cls)e.classList.add(cls);if(!f)e.disabled=true;else{e.onclick=()=>{wake();e.blur();info='';f()};pads.push({keys:keys||[],f})}pad.appendChild(e);return e};
-  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('castaway.save')}catch(e){}pad.className='c3';if(ART)btn(OTHER(),()=>{sfx('sel');setLook(PIX()?'lines':'pixel')},['l'],false,3,'lk');
+  if(mode!=='play'||!S){let sv=false;try{sv=!!localStorage.getItem('castaway.save')}catch(e){}pad.className='c3';if(ART)btn('SWITCH TO '+OTHER(),()=>{sfx('sel');setLook(PIX()?'lines':'pixel')},['l'],false,3,'lk');
     btn('RANK: '+RANKS[rank].n,()=>{rank=(rank+1)%3;try{localStorage.setItem('castaway.rank',rank)}catch(e){}sfx('sel');refresh()},['r']);{const [t,f]=newOver(sv,'WASH ASHORE',newGame,()=>{if(mode==='title')refresh()});btn(t,f,sv?['n']:['n','Enter'],!sv)}
     btn('CONTINUE',sv?()=>{try{S=JSON.parse(localStorage.getItem('castaway.save'));if(!S.par)throw 0;rank=S.rank;mode='play';lines=[];logN=-1;seenN=0;sub='';say(`You wake on day ${S.day} at the ${PLACES[S.at].n}.`,'gold');show(null);refresh()}catch(e){localStorage.removeItem('castaway.save');refresh()}}:null,sv?['c','Enter']:['c'],sv);return}
   if(S.over){pad.className='c1';btn('NEW ISLAND',title,['n','Enter'],true);return}
@@ -632,7 +634,7 @@ function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=
   const hd=mk('div','sh',sheet==='menu'?'MENU':sheet==='log'?'LOG':'THE ISLAND');const x=mk('button','mini','CLOSE');x.type='button';x.onclick=close;hd.appendChild(x);el.appendChild(hd);
   const b=(t,f,cls)=>{const e=mk('button','sb'+(cls?' '+cls:''),t);e.type='button';e.onclick=()=>{wake();f()};el.appendChild(e);return e};
   if(sheet==='menu'){if(S&&mode==='play'){b('THE ISLAND MAP',()=>{sheet='island';refresh()});b('LOG',()=>{sheet='log';refresh()})}
-    if(ART)b(OTHER(),()=>{sheet='';setLook(PIX()?'lines':'pixel')});b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
+    if(ART)b('SWITCH TO '+OTHER(),()=>{sheet='';setLook(PIX()?'lines':'pixel')});b('TONE',()=>{$('tone').onclick();refresh()});b($('snd').textContent,()=>{$('snd').onclick();refresh()});b('HELP AND RULES',()=>{sheet='';refresh();const h=$('help');h.open=true;h.scrollIntoView&&h.scrollIntoView()});
     if(S&&mode==='play'&&!S.over)b(Date.now()<sure?'SURE? TAP AGAIN TO GIVE UP':'GIVE UP THIS ISLAND',()=>{if(Date.now()<sure){sure=0;title()}else{sure=Date.now()+3000;refresh()}})}
   else if(sheet==='log'){const box=mk('div','sl'),from=Math.max(0,lines.length-150);if(logFrom<0)logFrom=seenN;seenN=lines.length;for(let k=from;k<lines.length;k++){const l=lines[k];box.appendChild(mk('div',l[1]+(k>=logFrom&&logFrom>0?' fresh':''),l[0]))}el.appendChild(box);setTimeout(()=>{el.scrollTop=el.scrollHeight},0)}
   else if(S){const c=document.createElement('canvas');c.className='whole';el.appendChild(c);
@@ -647,7 +649,7 @@ function drawSheet(){const el=$('sheet');el.textContent='';if(!sheet){el.hidden=
     box.appendChild(mk('div','gold','WHAT YOU CAN BUILD'));for(const k of Object.keys(BUILDS)){const B=BUILDS[k],c=cost(k);box.appendChild(mk('div','',`${B.n} ${S.b[k]}/${B.max}, at the ${PLACES[B.at].n}${S.b[k]<B.max?` (next stage: ${c.w} wood${c.v?', '+c.v+' vine'+(c.v>1?'s':''):''}${c.extra?', and '+c.extra:''})`:''}: ${B.d}`))}
     el.appendChild(box)}
   else{sheet='';el.hidden=true}}
-function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S);document.documentElement.classList.toggle('px',PIX());$('look').hidden=!ART;$('look').textContent=PIX()?'STICKS AND LINES':'PIXEL ART'}
+function refresh(){const ph=PH(),b=document.body;if(b&&b.classList){b.classList.toggle('ph',ph);b.classList.toggle('ttl',mode!=='play'||!S);document.documentElement.classList.toggle('px',PIX());$('look').hidden=!ART;$('look').textContent=OTHER()}
   if(S&&sub==='build'&&!Object.keys(BUILDS).some(k=>BUILDS[k].at===S.at))sub='';
   $('top').textContent='';$('top').appendChild(mk('span','tt','CASTAWAY'));tableau();drawPad();drawHint();drawSheet();drawLog();fit()}
 $('menu').onclick=()=>{wake();sheet=sheet?'':'menu';refresh()};
