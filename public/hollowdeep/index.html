@@ -119,7 +119,7 @@ html.px{--bg:#0d0b1a;--n1:#1b1735;--n2:#2f2858;--ink:#efeaff;
 </div>
 </div>
 <!-- the pixel art. Raise the number when pixel.js changes, here and in the home page -->
-<script src="pixel.js?v=2"></script>
+<script src="pixel.js?v=3"></script>
 <script>
 "use strict";
 /* wide screens get a two-column layout; these help every sizing routine */
@@ -150,7 +150,13 @@ function hue(){hueI=(hueI+1)%HUES.length;try{localStorage.setItem('nmg.tone',hue
 /* ---------- perspective: x in [-1,1], y in [0,2] (floor..ceiling), k = depth in cells ---------- */
 const CX=139.5,CY=95.5;
 const sc=k=>0.7/(k+0.7);
-function L3(x0,y0,k0,x1,y1,k1){const a=sc(k0),b=sc(k1);line(CX+x0*CX*a,CY+(1-y0)*CY*a,CX+x1*CX*b,CY+(1-y1)*CY*b)}
+/* occ: how far the nearest wall is behind each column of the picture, in cells. While it is set, lines behind a wall are left out. off: cells to the side */
+let occ=null,off=0;
+function L3(x0,y0,k0,x1,y1,k1){const a=sc(k0),b=sc(k1);if(occ)return hid(CX+(x0+off*2)*CX*a,CY+(1-y0)*CY*a,a,CX+(x1+off*2)*CX*b,CY+(1-y1)*CY*b,b);line(CX+x0*CX*a,CY+(1-y0)*CY*a,CX+x1*CX*b,CY+(1-y1)*CY*b)}
+function hid(x0,y0,a,x1,y1,b){
+  const n=Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1));if(n>2500)return;
+  for(let i=0;i<=n;i++){const t=i/n,x=Math.round(x0+(x1-x0)*t),z=.7/(a+(b-a)*t)-.7;if(x>=0&&x<W&&z<=Math.max(occ[x],occ[x-1]||0,occ[x+1]||0)+.03)pset(x,Math.round(y0+(y1-y0)*t))}
+}
 function poly(pts,k,close){for(let i=0;i<pts.length-1;i++)L3(pts[i][0],pts[i][1],k,pts[i+1][0],pts[i+1][1],k);if(close){const a=pts[pts.length-1],b=pts[0];L3(a[0],a[1],k,b[0],b[1],k)}}
 
 /* ---------- vector art on a 20x20 grid (0,0 bottom-left) ---------- */
@@ -194,7 +200,7 @@ function edge(lv,x,y,dir){
 function setEdge(lv,x,y,dir,v){if(dir===0)lv.wn[y*N+x]=v;else if(dir===2)lv.wn[(y+1)*N+x]=v;else if(dir===3)lv.ww[y*N+x]=v;else lv.ww[y*N+x+1]=v}
 /* Doors, plan 2. A door always closes something off: with every door shut, no door has the same place on both sides of it.
    shut() hangs a door on every way into an area, so it serves any closed area, a room included. */
-const FAR=9,AREAS=18;
+const FAR=9,AREAS=18,ROOMS=6,VAULTS=2;
 // where each square leads in the four directions, or -1 for a wall
 function ways(lv){const w=new Int16Array(N*N*4);for(let c=0;c<N*N;c++)for(let i=0;i<4;i++)w[c*4+i]=edge(lv,c%N,c/N|0,i)===1?-1:c+DIRS[i][0]+DIRS[i][1]*N;return w}
 // steps from a to the square next to it without going straight there; Infinity when there is no other way
@@ -209,10 +215,10 @@ function necks(w,p,q){
   const go=(a,from)=>{at[a]=low[a]=++n;seq.push(a);
     for(let i=0;i<4;i++){const b=w[a*4+i];if(b<0||b===from||(a===p&&b===q)||(a===q&&b===p))continue;
       if(at[b])low[a]=Math.min(low[a],at[b]);else{const k=n;go(b,a);low[a]=Math.min(low[a],low[b]);if(low[b]>k)out.push([a,b,k,n])}}};
-  go(START*N+START,-1);return out.map(([a,b,k,e])=>[a,b,seq.slice(k,e)]);
+  go(START*N+START,-1);return out.map(([a,b,k,e])=>[a,b,seq.slice(k,e),seq]);
 }
 function shut(lv,area){const s=new Set(area);for(const c of area)for(let i=0;i<4;i++){const x=c%N,y=c/N|0;if(edge(lv,x,y,i)!==1&&!s.has(c+DIRS[i][0]+DIRS[i][1]*N))setEdge(lv,x,y,i,2)}}
-function hang(lv,ri){
+function hang(lv,ri,most=AREAS){
   // a door that could be walked round in a few steps becomes plain wall; the others stand open until they are needed
   for(let c=0;c<N*N;c++)for(const i of[0,3])if(edge(lv,c%N,c/N|0,i)===2)setEdge(lv,c%N,c/N|0,i,wayRound(ways(lv),c,c+DIRS[i][0]+DIRS[i][1]*N)<FAR?1:0);
   // the areas a door could close: one way in, or two that are well apart
@@ -220,17 +226,72 @@ function hang(lv,ri){
   for(const [a,b,part] of base)add(part,a,b);
   for(let c=0;c<N*N;c++)for(const i of[0,3]){
     const to=w[c*4+i];if(to<0||only.has(c*1000+to)||only.has(to*1000+c)||wayRound(w,c,to)<FAR)continue;
-    for(const [a,b,part] of necks(w,c,to)){if(only.has(a*1000+b)||wayRound(w,a,b)<FAR)continue;
-      const s=new Set(part);add(part.length<=N*N/2?part:[...Array(N*N).keys()].filter(q=>!s.has(q)),a,b,c,to)}
+    for(const [a,b,part,all] of necks(w,c,to)){if(only.has(a*1000+b)||wayRound(w,a,b)<FAR)continue;
+      const s=new Set(part);add(part.length<=N*N/2?part:all.filter(q=>!s.has(q)),a,b,c,to)}
   }
   // no square gets two doors
   const used=new Set();
-  for(let k=0;k<AREAS&&areas.length;){const [a,d]=areas.splice(ri(areas.length),1)[0];if(new Set(d).size<d.length||d.some(q=>used.has(q)))continue;shut(lv,a);d.forEach(q=>used.add(q));k++}
+  for(let k=0;k<most&&areas.length;){const [a,d]=areas.splice(ri(areas.length),1)[0];if(new Set(d).size<d.length||d.some(q=>used.has(q)))continue;shut(lv,a);d.forEach(q=>used.add(q));k++}
 }
+/* ---------- rooms and secret doors, plan 3 ----------
+   lv.room   which room each square is in, from 1; 0 is the maze. lv.rooms: {kind, guard: its bit, or -1 when nothing waits there}
+   lv.pan    furniture along a wall, by square*4+direction: {k, i: its bit}. k: B shelves of books, S a stone coffin, W a weapon rack, M an armor stand
+   lv.feat   also holds r a barrel, h an iron strongbox and g a hoard, each with a 0 behind it once it is empty
+   lv.odd    secret doors not found yet, by square*4+direction on the maze side: their bit. Until then they are plain wall, with an odd stone in it
+   Each thing that can be emptied, beaten or found has a bit in g.got[depth], so it stays that way, in saves and codes too */
+const KINDS={
+  crypt:{t:'A crypt. Stone coffins stand along the walls.',pan:'S',foes:['SKELETON','ZOMBIE','WRAITH','VAMPIRE','LICH']},
+  library:{t:'A library. Old books sag on every shelf.',pan:'B',foes:['GIANT BAT','GIANT SPIDER','WRAITH','GARGOYLE','LICH']},
+  armory:{t:'An armory. Blades and mail hang on the walls.',pan:'WMW',foes:['GOBLIN','ORC','OGRE','MINOTAUR','DEMON']},
+  store:{t:'A storeroom, thick with dust.',pan:'',foes:['GIANT RAT','SLIME','GIANT SPIDER','TROLL']},
+  vault:{t:'A hidden vault! Gold lies heaped on the floor.',pan:'',foes:[]}};
+const has=(lv,i)=>Math.floor(((g.got||{})[lv.dp]||0)/2**i)%2===1;   // up to some 40 to a level, so more than >> can reach
+/* room for everything: blocks of squares the maze runs round, never two side by side */
+function plot(lv,r,ri){
+  const kinds=['crypt','library','armory','store','crypt','library','armory'],q=[];for(let n=ROOMS;n--;)q.push(kinds.splice(ri(Math.min(kinds.length,n>2?4:kinds.length)),1)[0]);
+  for(let n=VAULTS;n--;)q.push('vault');
+  for(const kind of q)for(let t=0;t<80;t++){
+    const v=kind==='vault',w=v?1+ri(2):2+ri(3),h=v?(w===1?2:1+ri(2)):w===4?2+ri(2):2+ri(2)+(w===2&&r()<.4?1:0),x=ri(N-w+1),y=ri(N-h+1);let ok=true;
+    for(let j=y-1;j<=y+h;j++)for(let i=x-1;i<=x+w;i++)if((i===START&&j===START)||(i>=0&&j>=0&&i<N&&j<N&&lv.room[j*N+i]))ok=false;
+    if(!ok)continue;const cells=[];for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){lv.room[j*N+i]=lv.rooms.length+1;cells.push(j*N+i)}
+    lv.rooms.push({kind,guard:-1,cells});break;
+  }
+}
+/* open each block, give it a door or two, or a secret one, and furnish it */
+function furnish(lv,r,ri){
+  let bit=0;const doorAt=c=>{for(let i=0;i<4;i++)if(edge(lv,c%N,c/N|0,i)===2)return true;return false},pull=a=>a.splice(ri(a.length),1)[0];
+  for(const R of lv.rooms){
+    const id=lv.room[R.cells[0]],out=[];
+    for(const c of R.cells)for(let i=0;i<4;i++){const x=c%N,y=c/N|0,X=x+DIRS[i][0],Y=y+DIRS[i][1];if(X<0||Y<0||X>=N||Y>=N)continue;if(lv.room[Y*N+X]===id)setEdge(lv,x,y,i,0);else out.push([c,i,Y*N+X])}
+    if(R.kind==='vault'){const [c,i,o]=pull(out);lv.odd[o*4+(i+2)%4]=bit;lv.way[bit]=[c,i];bit++;const at=R.cells.filter(q=>q!==c);lv.feat[at[ri(at.length)]]='g'+bit++;continue}
+    const doors=[];
+    for(let n=r()<.5?2:1;n&&out.length;){const [c,i,o]=pull(out);if(doorAt(o)||doorAt(c))continue;
+      if(doors.length&&(doors[0][1]===i||wayRound(ways(lv),doors[0][2],o)<FAR))continue;
+      setEdge(lv,c%N,c/N|0,i,2);doors.push([c,i,o]);n--}
+    /* walls free for furniture; the first piece faces the door */
+    const walls=[];for(const c of R.cells)for(let i=0;i<4;i++)if(edge(lv,c%N,c/N|0,i)===1)walls.push(c*4+i);
+    const K=KINDS[R.kind].pan;
+    if(K){let c=doors[0][0];const i=(doors[0][1]+2)%4;while(!edge(lv,c%N,c/N|0,i))c+=DIRS[i][0]+DIRS[i][1]*N;
+      const put=k=>{const j=walls.indexOf(k);if(j>=0)walls.splice(j,1);lv.pan[k]={k:K[bit%K.length],i:bit++}};if(edge(lv,c%N,c/N|0,i)===1)put(c*4+i);
+      for(let n=1+ri(2)+(R.cells.length>6?1:0);n--&&walls.length;)put(walls[ri(walls.length)])}
+    const free=R.cells.filter(c=>!doorAt(c));
+    if(free.length&&r()<.8){lv.feat[pull(free)]='h'+bit++;if(r()<.75)R.guard=bit++}
+    if(R.kind==='store')for(let n=2+ri(2);n--&&free.length;)lv.feat[pull(free)]='r'+bit++;
+  }
+}
+/* what has been emptied or found already */
+function settle(lv){
+  for(const k in lv.feat){const f=lv.feat[k];if(f.length>1){lv.box[k]=+f.slice(1);lv.feat[k]=f[0]+(has(lv,lv.box[k])?'0':'')}}
+  for(const k in lv.pan)if(has(lv,lv.pan[k].i))lv.pan[k].off=1;
+  for(const k in lv.odd)if(has(lv,lv.odd[k]))reveal(lv,k);
+}
+function reveal(lv,k){const [c,i]=lv.way[lv.odd[k]];setEdge(lv,c%N,c/N|0,i,2);delete lv.odd[k];lv.rev++}
+function take(lv,i){const q=g.got||(g.got={});if(!has(lv,i))q[lv.dp]=(q[lv.dp]||0)+2**i;lv.rev++;for(const k in lv.pan)if(lv.pan[k].i===i)lv.pan[k].off=1}
 function genLevel(dp){
   const r=mulberry(g.seed*131+dp*7919),ri=n=>Math.floor(r()*n);
   const lv={wn:new Uint8Array(N*N).fill(1),ww:new Uint8Array(N*N).fill(1),feat:{}};
-  const vis=new Uint8Array(N*N),st=[[START,START]];vis[START*N+START]=1;
+  const big=g.plan>=3;if(big){Object.assign(lv,{dp,room:new Uint8Array(N*N),rooms:[],pan:{},odd:{},way:{},box:{},rev:0});plot(lv,r,ri)}
+  const vis=big?lv.room.map(v=>v?1:0):new Uint8Array(N*N),st=[[START,START]];vis[START*N+START]=1;
   while(st.length){
     const [x,y]=st[st.length-1],o=[];
     for(let i=0;i<4;i++){const nx=x+DIRS[i][0],ny=y+DIRS[i][1];if(nx>=0&&ny>=0&&nx<N&&ny<N&&!vis[ny*N+nx])o.push(i)}
@@ -239,20 +300,24 @@ function genLevel(dp){
   }
   for(let y=0;y<N;y++)for(let x=0;x<N;x++)for(const dir of[0,3]){
     if((dir===0&&y===0)||(dir===3&&x===0))continue;
+    if(big&&(lv.room[y*N+x]||lv.room[(y+DIRS[dir][1])*N+x+DIRS[dir][0]]))continue;
     if(edge(lv,x,y,dir)===1&&r()<.22)setEdge(lv,x,y,dir,0);
     if(edge(lv,x,y,dir)===0&&r()<.12)setEdge(lv,x,y,dir,2);
   }
-  if(g.plan)hang(lv,ri);   // a delve begun before plan 2 keeps the doors it was made with
-  const put=(t,n)=>{for(let i=0;i<n;i++){let c,tries=0;do{c=ri(N*N)}while((lv.feat[c]||c===START*N+START)&&tries++<50);lv.feat[c]=t}};
+  if(g.plan)hang(lv,ri,big?9:AREAS);   // a delve begun before plan 2 keeps the doors it was made with
+  if(big)furnish(lv,r,ri);
+  const odd=big&&new Set(Object.keys(lv.odd).map(k=>k>>2)),busy=c=>lv.feat[c]||c===START*N+START||(big&&(lv.room[c]||odd.has(c)));
+  const put=(t,n)=>{for(let i=0;i<n;i++){let c,tries=0;do{c=ri(N*N)}while(busy(c)&&(big||tries++<50));lv.feat[c]=t}};
   if(dp===1)lv.feat[START*N+START]='U';
   if(dp<MAXL){put('D',3);put('P',3)}
   put('U',2);put('F',2);put('T',1);put('A',1);put('X',2);put('C',1);if(dp===MAXL&&!g.crown)put('K',1);
+  if(big)settle(lv);
   return lv;
 }
 const levelAt=dp=>levels[dp]||(levels[dp]=genLevel(dp));const lvl=()=>levelAt(g.depth);
 const seenArr=()=>seen[g.depth]||(seen[g.depth]=new Uint8Array(N*N));
-const mark=()=>{seenArr()[g.y*N+g.x]=1};
-const feat=()=>lvl().feat[g.y*N+g.x];
+const mark=()=>{seenArr()[g.y*N+g.x]=1;const lv=lvl();if(lv.rooms)for(const k in lv.odd)if(lv.room[lv.way[lv.odd[k]][0]]===lv.room[g.y*N+g.x]){const i=lv.odd[k];reveal(lv,k);take(lv,i);log('From in here the hidden door is plain to see.');break}};
+const feat=()=>lvl().feat[g.y*N+g.x],roomAt=()=>{const lv=lvl();return lv.rooms?lv.rooms[lv.room[g.y*N+g.x]-1]:undefined};
 
 function drawSide(lv,sg,i,x,y,sd){
   const e=edge(lv,x,y,sd);
@@ -275,10 +340,40 @@ function drawFeature(t,i){
   else if(t==='A'){poly([[-.5,.6],[.5,.6],[.5,.75],[-.5,.75]],k,1);poly([[-.4,.6],[-.4,0]],k);poly([[.4,.6],[.4,0]],k);poly([[0,.75],[0,1]],k);poly([[0,1],[-.06,1.1],[0,1.25],[.06,1.1]],k,1)}
   else if(t==='C'){const sq=[[-.4,.3],[.4,.3],[.4,1.5],[-.4,1.5]],k0=i+.35,k1=i+.75;poly(sq,k0,1);poly(sq,k1,1);for(const q of sq)L3(q[0],q[1],k0,q[0],q[1],k1)}
   else if(t==='K')drawArt(ART.king,i+.5);
+  else if(t==='h'||t==='h0'){const o=t==='h'?0:1,y=.62;poly([[-.45,0],[.45,0],[.45,y],[-.45,y]],a,1);poly([[-.45,y],[-.45,y+(o?.5:.0)],[.45,y+(o?.5:.0)],[.45,y]],b);for(const s of[-.45,.45]){L3(s,y,a,s,y,b);if(!o)L3(s,0,a,s,0,a)}poly([[-.28,0],[-.28,y]],a);poly([[.28,0],[.28,y]],a);if(!o)poly([[-.08,.25],[.08,.25],[.08,.45],[-.08,.45]],a,1)}
+  else if(t==='r'){poly([[-.24,0],[-.32,.25],[-.32,.55],[-.24,.8],[.24,.8],[.32,.55],[.32,.25],[.24,0]],k,1);poly([[-.32,.25],[.32,.25]],k);poly([[-.32,.55],[.32,.55]],k);poly([[-.24,.8],[-.1,.88],[.1,.88],[.24,.8]],k)}
+  else if(t==='r0'){poly([[-.4,0],[-.1,.12],[.2,0]],k);poly([[0,0],[.3,.2],[.42,0]],k);poly([[-.3,0],[-.36,.24]],k)}
+  else if(t==='g'){poly([[-.75,0],[-.5,.22],[-.3,.3],[-.1,.52],[.14,.5],[.36,.28],[.56,.2],[.78,0]],k,1);for(const [x,y] of[[-.4,.1],[-.15,.3],[.05,.14],[.3,.14],[.1,.36],[-.2,.12],[.5,.08]])poly([[x-.05,y],[x,y+.05],[x+.05,y],[x,y-.05]],k,1);poly([[-.05,.52],[-.08,.74],[.1,.72],[.06,.5]],k)}
+  else if(t==='g0'){for(const [x,y] of[[-.4,.04],[.3,.05]])poly([[x-.05,y],[x,y+.04],[x+.05,y],[x,y-.04]],k,1)}
   else if(t==='X'){poly([[0,.3],[.4,1],[0,1.7],[-.4,1]],k,1);poly([[0,.6],[.22,1],[0,1.4],[-.22,1]],k,1)}
 }
 function frontWall(e,k){poly([[-1,0],[1,0],[1,2],[-1,2]],k,1);if(e===2)poly([[-.45,0],[-.45,1.5],[.45,1.5],[.45,0]],k)}
+/* the line drawing of a level with rooms: every wall in sight, from the nearest to seven squares off, with what is behind it left out */
+const SHELF=[[[-.8,0],[-.8,1.6],[.8,1.6],[.8,0]],[[-.8,.5],[.8,.5]],[[-.8,1],[.8,1]]],PAN={
+  B:SHELF.concat([-.62,-.44,-.3,.02,.2,.5,.66].map((u,i)=>[[u,1],[u+(i===4?.1:0),1.42]]),[-.66,-.5,-.1,.1,.34,.48].map((u,i)=>[[u,.5],[u+(i===2?.12:0),.9]]),[-.6,-.2,0,.26,.6].map(u=>[[u,.06],[u,.42]])),
+  S:[[[-.5,0],[-.5,1.3],[-.28,1.66],[.28,1.66],[.5,1.3],[.5,0]],[[-.36,.1],[-.36,1.24],[-.2,1.5],[.2,1.5],[.36,1.24],[.36,.1],[-.36,.1]],[[0,1.3],[0,.6]],[[-.18,1.06],[.18,1.06]]],
+  W:[[[-.8,1.3],[.8,1.3]],[[-.8,.5],[.8,.5]],[[-.55,1.55],[-.55,.35]],[[-.7,1.3],[-.4,1.3]],[[-.1,1.65],[-.1,.1]],[[-.1,1.62],[.12,1.5],[.12,1.25],[-.1,1.15]],[[.5,1.6],[.5,.3]],[[.42,1.45],[.5,1.68],[.58,1.45],[.5,1.3],[.42,1.45]]],
+  M:[[[0,0],[0,1.5]],[[-.3,0],[.3,0]],[[-.42,1.25],[-.14,1.36],[.14,1.36],[.42,1.25],[.34,1],[.26,1.05],[.24,.55],[-.24,.55],[-.26,1.05],[-.34,1],[-.42,1.25]],[[-.14,1.45],[-.14,1.68],[0,1.78],[.14,1.68],[.14,1.45],[-.14,1.45]],[[-.24,.8],[.24,.8]]]};
+PAN.b=SHELF.concat([[[-.6,.5],[-.3,.62]],[[.3,1],[.3,1.36]]]);PAN.s=[PAN.S[0],PAN.S[1],[[-.36,1.24],[.36,.1]],[[.36,1.24],[-.36,.1]]];PAN.w=PAN.W.slice(0,2);PAN.m=[PAN.M[0],PAN.M[1],[[-.3,1.3],[.3,1.3]]];
+const ODD=[[[-.3,.8],[.26,.86],[.3,1.2],[-.24,1.16],[-.3,.8]],[[-.24,1.16],[-.34,1.36],[-.28,1.5]],[[.26,.86],[.38,.66],[.34,.5]],[[.02,.84],[-.06,.98],[.06,1.04],[0,1.18]]];
+function drawDeep(){
+  const lv=lvl(),F=DIRS[g.dir],R=DIRS[(g.dir+1)%4],lf=(g.dir+3)%4,rt=(g.dir+1)%4,cell=(i,j)=>[g.x+F[0]*i+R[0]*j,g.y+F[1]*i+R[1]*j],inn=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+  const Z=new Float32Array(W);
+  for(let X=0;X<W;X++){const m=(X-CX)/CX/1.4;let i=0,j=0,k=0;
+    for(let n=0;n<24;n++){const [x,y]=cell(i,j),kf=i+1,ks=m?((m>0?j+.5:j-.5)/m)-.7:99;
+      if(kf<=ks){k=kf;if(kf>=7||edge(lv,x,y,g.dir))break;i++}else{k=ks;if(edge(lv,x,y,m>0?rt:lf))break;j+=m>0?1:-1}}
+    Z[X]=k}
+  occ=Z;const on=(k,f)=>{const q=lv.pan[k],a=q?PAN[has(lv,q.i)?q.k.toLowerCase():q.k]:lv.odd[k]!==undefined?ODD:null;if(a)for(const l of a)for(let n=0;n+1<l.length;n++){const p=f(l[n][0]),q=f(l[n+1][0]);L3(p[0],l[n][1],p[1],q[0],l[n+1][1],q[1])}};
+  for(let i=0;i<7;i++)for(let j=-i-1;j<=i+1;j++){const [x,y]=cell(i,j);if(!inn(x,y))continue;off=j;const c=y*N+x;
+    for(const [sg,d] of[[-1,lf],[1,rt]]){if(j*sg<0)continue;const e=edge(lv,x,y,d);if(!e)continue;
+      L3(sg,0,i,sg,0,i+1);L3(sg,2,i,sg,2,i+1);L3(sg,0,i+1,sg,2,i+1);L3(sg,0,i,sg,2,i);if(e===2){const a=i+.3,b=i+.7;L3(sg,0,a,sg,1.5,a);L3(sg,1.5,a,sg,1.5,b);L3(sg,1.5,b,sg,0,b)}
+      on(c*4+d,u=>[sg,i+.5-sg*u/2])}
+    const e=edge(lv,x,y,g.dir);if(e){frontWall(e,i+1);on(c*4+g.dir,u=>[u,i+1])}
+    const f=lv.feat[c];if(f)drawFeature(f,i)}
+  occ=null;off=0;
+}
 function drawDungeon(){
+  if(lvl().rooms)return drawDeep();
   const lv=lvl(),lf=(g.dir+3)%4,rt=(g.dir+1)%4;let x=g.x,y=g.y;
   for(let i=0;i<7;i++){
     drawSide(lv,-1,i,x,y,lf);drawSide(lv,1,i,x,y,rt);
@@ -287,7 +382,7 @@ function drawDungeon(){
     x+=DIRS[g.dir][0];y+=DIRS[g.dir][1];
   }
 }
-const GLY={U:"1...1|1...1|1...1|1...1|.111.",D:"111..|1..1.|1..1.|1..1.|111..",F:"1111.|1....|111..|1....|1....",T:"11111|..1..|..1..|..1..|..1..",A:".111.|1...1|11111|1...1|1...1",P:"111..|1..1.|111..|1....|1....",X:"1...1|.1.1.|..1..|.1.1.|1...1",C:".111.|1....|1....|1....|.111.",K:"1...1|1..1.|111..|1..1.|1...1"};
+const GLY={U:"1...1|1...1|1...1|1...1|.111.",D:"111..|1..1.|1..1.|1..1.|111..",F:"1111.|1....|111..|1....|1....",T:"11111|..1..|..1..|..1..|..1..",A:".111.|1...1|11111|1...1|1...1",P:"111..|1..1.|111..|1....|1....",X:"1...1|.1.1.|..1..|.1.1.|1...1",C:".111.|1....|1....|1....|.111.",K:"1...1|1..1.|111..|1..1.|1...1",h:".....|11111|1...1|11111|.....",g:"..1..|.111.|1.1..|.111.|..1..",r:".....|.111.|.1.1.|.111.|....."};
 function drawMap(){
   const lv=levelAt(mapD),s=seen[mapD]||new Uint8Array(N*N),here=mapD===g.depth&&mode==='explore',cs=9,ox=50,oy=6;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
@@ -295,10 +390,11 @@ function drawMap(){
     const seg=(e,ax,ay,bx,by)=>{if(e===1)line(ax,ay,bx,by);else if(e===2){line(ax,ay,ax+(bx-ax)/3,ay+(by-ay)/3);line(bx,by,bx-(bx-ax)/3,by-(by-ay)/3)}};
     seg(edge(lv,x,y,0),x0,y0,x0+cs,y0);seg(edge(lv,x,y,2),x0,y0+cs,x0+cs,y0+cs);
     seg(edge(lv,x,y,3),x0,y0,x0,y0+cs);seg(edge(lv,x,y,1),x0+cs,y0,x0+cs,y0+cs);
+    if(lv.pan)for(let i=0;i<4;i++){const q=lv.pan[(y*N+x)*4+i];if(q&&!has(lv,q.i)){if(i%2){const X=i===1?x0+cs-2:x0+2;line(X,y0+2,X,y0+cs-2)}else{const Y=i?y0+cs-2:y0+2;line(x0+2,Y,x0+cs-2,Y)}}}
     const f=lv.feat[y*N+x];
     if(here&&x===g.x&&y===g.y){const c=[x0+4,y0+4],dv=DIRS[g.dir],tip=[c[0]+dv[0]*3,c[1]+dv[1]*3];
       line(c[0]-dv[0]*3,c[1]-dv[1]*3,tip[0],tip[1]);line(tip[0],tip[1],tip[0]-dv[0]*2+dv[1]*2,tip[1]-dv[1]*2+dv[0]*2);line(tip[0],tip[1],tip[0]-dv[0]*2-dv[1]*2,tip[1]-dv[1]*2-dv[0]*2)}
-    else if(f){GLY[f].split('|').forEach((row,j)=>{for(let i=0;i<5;i++)if(row[i]==='1')pset(x0+2+i,y0+2+j)})}
+    else if(f&&GLY[f]){GLY[f].split('|').forEach((row,j)=>{for(let i=0;i<5;i++)if(row[i]==='1')pset(x0+2+i,y0+2+j)})}
   }
 }
 function drawTitle(){
@@ -377,7 +473,7 @@ function loadGame(){
 }
 function roll(){
   const r=()=>d(6)+d(6)+d(6);
-  g={seed:rnd(1,2147483646),str:r(),int:r(),dex:r(),con:r(),lvl:1,xp:0,gold:0,depth:1,x:START,y:START,dir:0,sw:0,ar:0,sh:0,rp:0,regen:0,boots:0,pot:1,scr:0,elx:0,wand:0,amu:0,ward:0,steps:0,kills:0,plan:2};
+  g={seed:rnd(1,2147483646),str:r(),int:r(),dex:r(),con:r(),lvl:1,xp:0,gold:0,depth:1,x:START,y:START,dir:0,sw:0,ar:0,sh:0,rp:0,regen:0,boots:0,pot:1,scr:0,elx:0,wand:0,amu:0,ward:0,steps:0,kills:0,plan:3};
   g.mhp=g.hp=12+d(8)+Math.max(0,bonus(g.con));g.msp=g.sp=Math.max(1,2+bonus(g.int));levels={};seen={};
 }
 function newGame(){roll();mode='create';lines=[];log('FIGHTER: tough, slow to learn spells.');log('MAGE: frail, strong magic.');log('THIEF: slippery, beats traps, more gold.');log('Pick a class, or roll again.');render()}
@@ -428,7 +524,7 @@ function turn(n){sfx('turn');g.dir=(g.dir+n+4)%4;render()}
 function step(back){
   const dir=back?(g.dir+2)%4:g.dir;
   if(edge(lvl(),g.x,g.y,dir)===1){sfx('bump');log('A wall.');return render()}
-  sfx('step');showMap=false;g.x+=DIRS[dir][0];g.y+=DIRS[dir][1];g.steps++;mark();
+  const from=roomAt();sfx('step');showMap=false;g.x+=DIRS[dir][0];g.y+=DIRS[dir][1];g.steps++;mark();
   if(g.ward>0&&--g.ward===0)log('Your ward fades.');
   if(g.regen&&g.steps%3===0&&g.hp<g.mhp)g.hp++;
   const f=feat();
@@ -439,7 +535,10 @@ function step(back){
   }
   if(f==='X'){sfx('BLINK');blink(true);log('A shimmering diamond swallows you. You stand somewhere else.');return render()}
   if(f==='K'){log('A crowned shape rises from a throne of bone.');encounter(0,KING);return render()}
-  if(f)log({U:g.depth===1&&g.x===START&&g.y===START?'A ladder climbs to the Inn.':'A ladder climbs through the ceiling.',D:'Stairs sink into deeper dark.',F:'A fountain bubbles here.',T:'A dusty throne stands here.',A:'An altar, candle still burning.',C:'A misty cube hangs in the air, humming.'}[f]);
+  if(f)log({U:g.depth===1&&g.x===START&&g.y===START?'A ladder climbs to the Inn.':'A ladder climbs through the ceiling.',D:'Stairs sink into deeper dark.',F:'A fountain bubbles here.',T:'A dusty throne stands here.',A:'An altar, candle still burning.',C:'A misty cube hangs in the air, humming.',h:'An iron strongbox stands here.',r:'A barrel stands here.',g:'Gold lies heaped here.'}[f]||'Nothing is left here.');
+  const R=roomAt();
+  if(R&&R!==from){log(KINDS[R.kind].t);if(guarded(R)){ambush(R);return render()}}
+  if(draft())log('A cold draft slips between the stones here.');
   const r=Math.random();
   if(r<.14)encounter();else if(r<.24)treasure();
   render();
@@ -487,13 +586,47 @@ function pray(){
   render();
 }
 
+/* ---------- rooms: what waits there, and what there is to find ---------- */
+let post=-1;   // the bit of the guard about to step out
+const guarded=R=>R.guard>=0&&!has(lvl(),R.guard),draft=()=>{const lv=lvl();if(lv.rooms)for(let i=0;i<4;i++)if(lv.odd[(g.y*N+g.x)*4+i]!==undefined)return true;return false};
+function foeFor(kind){const l=MON.filter(m=>m.min<=g.depth),q=l.filter(m=>KINDS[kind].foes.includes(m.n)).slice(-2);return q.length?q[rnd(0,q.length-1)]:l[rnd(0,l.length-1)]}
+function ambush(R){log('Something was waiting here.');post=R.guard;encounter(g.depth>1?1:0,foeFor(R.kind))}
+function coins(a,b,s){const n=Math.round(rnd(a,b)*g.depth*gm());g.gold+=n;sfx('gold');log(s.replace('#',n))}
+/* the wall in front: furniture, a secret door, or only stone */
+function searchWall(){
+  const lv=lvl(),k=(g.y*N+g.x)*4+g.dir,q=lv.pan[k];
+  if(lv.odd[k]!==undefined){const i=lv.odd[k];reveal(lv,k);take(lv,i);sfx('SECRET');log('An odd stone gives. The wall swings back: a hidden door!');return render()}
+  if(!q){sfx('RUMMAGE');log(draft()?'Solid stone. The draft comes from another side.':'You run your hands over solid stone.');return render()}
+  if(has(lv,q.i)){log('Nothing is left here.');return render()}
+  take(lv,q.i);sfx('RUMMAGE');const r=Math.random(),D=g.depth;
+  if(q.k==='S'){
+    if(r<.25&&D>1){log('The lid slides off. Its owner sits up!');encounter(0,foeFor('crypt'));return render()}
+    if(r<.6)coins(8,26,'Grave goods: # gold.');else if(r<.75)item();else log('Bones and dust.')}
+  else if(q.k==='B'){
+    if(r<.16)item(70);else if(r<.28)item(80);else if(r<.6){const n=rnd(4,11)*D;log(`You read of old battles. +${n} XP.`);gainXP(n)}
+    else if(r<.7&&g.sp<g.msp){sfx('MEND');g.sp=g.msp;log('A page bursts into light. Spell points restored.')}else log('Mildewed pages. Nothing of use.')}
+  else if(r<.36)item(q.k==='W'?10:rnd(0,1)?30:40);else if(r<.5)coins(6,18,'A purse hangs behind it: # gold.');else log('Rusted through. Nothing of use.');
+  render();
+}
+/* a strongbox, a barrel or a hoard underfoot */
+function openBox(){
+  const lv=lvl(),c=g.y*N+g.x,f=lv.feat[c],R=roomAt(),r=Math.random();
+  if(f==='h'&&R&&guarded(R)){ambush(R);return render()}
+  take(lv,lv.box[c]);lv.feat[c]=f+'0';
+  if(f==='h'){if(R.guard<0&&r<(g.cls==='T'?.08:.2)){const dm=d(3*g.depth);sfx('trap');log(`A needle in the lock! ${dm} damage.`);if(hurt(dm,'a poisoned lock'))return render()}
+    coins(25,55,'The strongbox holds # gold.');item()}
+  else if(f==='g'){coins(45,95,'You scoop up # gold.');item();if(r<.25)item()}
+  else{sfx('RUMMAGE');if(r<.16)item(60);else if(r<.42)coins(5,16,'Under the grain: # gold.');else if(r<.56){log('The barrel is not empty!');encounter(0,foeFor('store'));return render()}else log('Salt fish, long spoiled.')}
+  render();
+}
+
 /* ---------- combat ---------- */
 function encounter(boost,type){
   const el=MON.filter(m=>m.min<=g.depth).slice(-6),t=type||el[rnd(0,el.length-1)];
   const L=g.depth===1?(g.lvl>1&&Math.random()<.4?2:1)+(boost||0):g.depth+rnd(0,1)+(boost||0)+(Math.random()<.1?rnd(1,2):0);
   if(!type&&!boost&&Math.random()<.08)return friendly(t,L);
   let hp=L;for(let i=0;i<L;i++)hp+=d(t.hd);
-  mon={t,lvl:L,hp,mhp:hp,sleep:0};mode='combat';showMap=false;menu=null;
+  mon={t,lvl:L,hp,mhp:hp,sleep:0};if(post>=0)mon.guard=post;post=-1;mode='combat';showMap=false;menu=null;
   sfx('foe');log(`A LEVEL ${L} ${t.n} bars your way!`);
   if(g.cls==='T'){if(Math.random()<.2){log('You strike from the shadows!');hitMon((d(8)+g.sw+(g.lvl>>1))*2,'Your blade finds')}}
   else if(Math.random()<.15){log('It strikes first!');monTurn()}
@@ -506,16 +639,16 @@ function friendly(t,L){
 }
 function hitMon(dm,verb){sfx('hit');mon.hp-=dm;mon.sleep=0;log(`${verb} the ${mon.t.n} for ${dm}.`);if(mon.hp<=0)win()}
 function win(){
-  const m=mon;mon=null;mode='explore';g.kills++;const xp=m.t.xp*m.lvl;
+  const m=mon,w=m.guard!==undefined;mon=null;mode='explore';g.kills++;const xp=m.t.xp*m.lvl;if(w)take(lvl(),m.guard);
   if(m.t.boss){g.crown=1;const ft=lvl().feat;for(const k in ft)if(ft[k]==='K')delete ft[k];sfx('level');log(`The HOLLOW KING falls. +${xp} XP.`);log('His CROWN rolls to your feet. Carry it up to the Inn.');gainXP(xp);return}
-  sfx('kill');log(`The ${m.t.n} dies. +${xp} XP.`);gainXP(xp);if(Math.random()<.45)treasure();
+  sfx('kill');log(`The ${m.t.n} dies. +${xp} XP.`);gainXP(xp);if(w)log('Nothing guards this room now.');else if(Math.random()<.45)treasure();
 }
 /* what a monster, or the lid of a chest, just did: for the pixel art, which shows it. It changes nothing in the game */
 let deed={n:0,k:''};const did=k=>{deed={n:deed.n+1,k}};
 function monTurn(){
   const m=mon,t=m.t;
   if(m.sleep>0){m.sleep--;log(`The ${t.n} ${m.sleep?'sleeps on.':'stirs awake.'}`);return}
-  if(t.steal&&g.gold>0&&Math.random()<.25){const a=Math.min(g.gold,d(30*g.depth));g.gold-=a;log(`The ${t.n} snatches ${a} gold and flees!`);sfx('flee');did('hit');mon=null;mode='explore';return}
+  if(t.steal&&g.gold>0&&Math.random()<.25){const a=Math.min(g.gold,d(30*g.depth));g.gold-=a;log(`The ${t.n} snatches ${a} gold and flees!`);sfx('flee');did('hit');if(m.guard!==undefined)take(lvl(),m.guard);mon=null;mode='explore';return}
   if(t.regen&&m.hp<m.mhp){m.hp=Math.min(m.mhp,m.hp+m.lvl);log(`The ${t.n}'s wounds knit closed.`)}
   if(t.caster&&Math.random()<.3){const dm=d(m.lvl*2)+m.lvl;did('black');log(`The ${t.n} hurls black fire! ${dm} damage.`);hurt(dm,'a '+t.n);return}
   if(t.breath&&Math.random()<.25){const dm=d(m.lvl*3);did('fire');log(`The ${t.n} breathes fire! ${dm} damage.`);hurt(dm,'a '+t.n);return}
@@ -603,9 +736,10 @@ function openChest(){
   }
   const a=Math.round(rnd(20,60)*D*gm());g.gold+=a;sfx('gold');log(`Inside: ${a} gold.`);if(Math.random()<.4)item();render();
 }
-function item(){
+/* r picks the kind of find; left out, it is any */
+function item(r){
   sfx('item');
-  const D=g.depth,p=1+Math.floor(Math.random()*(1+D/3)),r=rnd(1,100);
+  const D=g.depth,p=1+Math.floor(Math.random()*(1+D/3));r=r||rnd(1,100);
   const gear=(key,name)=>{if(p>g[key]){g[key]=p;log(`You find ${name} +${p} and take it.`)}else log(`You find ${name} +${p}, no better than yours.`)};
   const potion=()=>{g.pot++;log('You find a POTION of healing.')};
   if(r<=18)gear('sw','a SWORD');else if(r<=36)gear('ar','ARMOR');else if(r<=49)gear('sh','a SHIELD');
@@ -625,6 +759,7 @@ const SFX={step:[['g',.04],['p',.025],['g',.07]],turn:[['g',.03]],bump:[[120,.09
  level:[[440,.09],[554,.09],[659,.09],[880,.09],[659,.09],[880,.25]],heal:[[440,.1,880]],up:[[262,.06],[330,.06],[392,.08]],down:[[392,.06],[330,.06],[262,.08]],
  fall:[[600,.3,80],['n',.1]],flee:[[500,.04],[700,.04],[900,.04]],inn:[[392,.1],[523,.1],[659,.18]],die:[[660,.25,330],[330,.3,165],[165,.5,90]],trap:[['n',.12],[160,.1]],
  DART:[[1400,.22,300]],BLAZE:[['n',.5]],MEND:[[400,.35,1000]],SLUMBER:[[520,.25,390],[390,.3,260]],BLINK:[[900,.04],[300,.04],[1200,.04],[200,.04],[700,.04],[1500,.06]]};
+SFX.SECRET=[['n',.22],[98,.12],['n',.1],[131,.1],[196,.18]];SFX.RUMMAGE=[['g',.06],['p',.03],['g',.05],['p',.04],['g',.09]];
 SFX.TURN=[[523,.12],[784,.2]];SFX.WARD=[[300,.3,600]];SFX.STORM=[['n',.15],[110,.1],['n',.3]];SFX.DOOM=[[220,.7,60],['n',.15]];SFX.RETURN=SFX.BLINK;SFX.RESTORE=SFX.MEND;
 let actx=null,muted=false,vol=1,sq=0,nbuf=null;const VM=[0,.15,.45],VS=[0,.4,1];
 let unl=null;
@@ -761,7 +896,7 @@ function buttons(){
   if(mode==='dead')return[{t:'NEW DELVE',k:['n','Enter'],f:newGame},hueB,helpB];
   if(mode==='combat')return[{t:'FIGHT',k:['f',' '],f:fight},{t:'CAST',k:['c'],f:castMenu},{t:'EVADE',k:['e'],f:evade},{t:'ITEMS',k:['i'],f:itemMenu},null,helpB];
   if(mode==='chest')return[{t:'OPEN',k:['o',' ','Enter'],f:openChest},{t:'LEAVE',k:['l','Escape'],f:()=>{mode='explore';log('You leave it be.');render()}},helpB];
-  const m={U:['CLIMB',climb],D:['DESCEND',descend],F:['DRINK',drink],T:['SIT',sit],A:['PRAY',pray],C:['ENTER',cube]}[feat()];
+  const m={U:['CLIMB',climb],D:['DESCEND',descend],F:['DRINK',drink],T:['SIT',sit],A:['PRAY',pray],C:['ENTER',cube],h:['OPEN',openBox],r:['SEARCH',openBox],g:['TAKE',openBox]}[feat()]||(lvl().rooms&&edge(lvl(),g.x,g.y,g.dir)===1?['SEARCH',searchWall]:undefined);
   return[
     {t:'↰ TURN',k:['a','q','ArrowLeft'],f:()=>turn(-1)},{t:'▲ AHEAD',k:['w','ArrowUp'],f:()=>step(false)},{t:'TURN ↱',k:['d','e','ArrowRight'],f:()=>turn(1)},
     m?{t:m[0],k:[' ','Enter'],f:m[1]}:null,{t:'▼ BACK',k:['s','ArrowDown'],f:()=>step(true)},mapB,
@@ -821,6 +956,7 @@ function drawStatus(){
   }
   clearTimeout(stT);if(again)stT=setTimeout(drawStatus,400);
 }
+const lvl2=()=>g&&g.plan>=3;
 let cur=[];
 function drawScene(){
   if(mode==='title')drawTitle();
@@ -839,6 +975,7 @@ function render(){
   else
   if(help)o.innerHTML='<p>Twenty levels down, the HOLLOW KING wears a crown. Kill him, carry the crown back up to the Inn, and you have won. Death is permanent.</p><p>MOVE with the pad, arrow keys or WASD. Doors open as you walk through.</p><p>Gold does nothing below ground. Carry it up to the INN (the ladder where you start on level 1). There you can TRADE GOLD for experience, one for one, or spend it in the SHOP on potions, elixirs, recall scrolls and wand charges. Shop prices rise with your level. The Inn also heals you.</p>'
    +'<h2>CLASSES</h2><ul><li>FIGHTER: d9 hit points a level, +5% to hit, +1 damage, starts with a sword +1. Needs twice the level for each spell and gains spell points slowly.</li><li>MAGE: d6 hit points a level, 5% worse to hit. Extra spell points, stronger spells, starts with an elixir.</li><li>THIEF: d7 hit points a level, EVADE 20% surer, never falls in pits, spots mimics, fewer chest traps, 25% more gold, and sometimes strikes first for double damage. Needs half again the level for each spell. Starts with a recall scroll.</li></ul><p>When a monster appears: FIGHT, CAST or EVADE. Deeper levels are meaner and richer.</p><p>Fountains, thrones and altars can help or harm. Pits drop you a level. Floating diamonds teleport you. A misty cube lets you jump to a level of your choice. Each fountain, throne and altar works once, then stays spent until your next visit to the Inn.</p><p>MAP shows where you have walked. U and D mark stairs. The game saves only at the Inn. Quit below ground and you wake at your last Inn visit; die and the delver is gone. SAVE CODE at the Inn gives a code that carries your delver to another device.</p>'
+   +(g&&!(g.plan>=3)?'':'<h2>ROOMS AND SECRET DOORS</h2><p>Crypts, libraries, armories and storerooms lie behind doors. Face a shelf, rack or coffin and press SEARCH. Stand at a barrel or strongbox to open it. Some strongboxes are guarded: beat the guard first. What you empty stays empty.</p><p>A cold draft means a secret door is near. Face the wall with the odd stone and press SEARCH.</p>')
    +'<h2>ATTRIBUTES</h2><ul><li>STR: chance to hit (2% a point) and melee damage.</li><li>INT: spell points and spell power. At 14 or more, 2 SP a level instead of 1.</li><li>DEX: dodging blows (1% a point), EVADE (3% a point) and stepping around pits.</li><li>CON: hit points at the start and at each level.</li></ul><p>Rolled 3d6 each. Fountains and altars can change them.</p>'
    +'<h2>WEAPONS AND GEAR</h2><ul><li>SWORD +N: N more damage, 2N% better to hit.</li><li>ARMOR +N, SHIELD +N, RING of protection +N: each point makes you 2% harder to hit.</li><li>RING of regeneration: 1 HP every 3 steps.</li><li>ELVEN BOOTS: EVADE is 20% surer.</li><li>POTION: heals 2d8 plus twice your level.</li><li>SCROLL of recall: carries you to the Inn, even mid-fight.</li><li>ELIXIR: restores all spell points.</li><li>WAND of fire: each charge burns a foe for 3d6 plus your level.</li><li>AMULET of life: cheats death once, leaving you at half health.</li></ul><p>You start bare-handed at +0. Better finds replace what you carry; deeper levels hold bigger bonuses.</p>'
    +'<h2>SPELLS</h2><ul>'+SPELLS.map(x=>`<li>${x.n}, ${x.c} SP, level ${x.l}: ${x.d}</li>`).join('')+'</ul><p>Levels shown are for a mage. INT above 11 adds to damage, healing and the odds of SLUMBER, TURN and DOOM. Spell points return at the Inn, and sometimes at fountains and altars.</p>'
@@ -846,7 +983,7 @@ function render(){
   drawStatus();
   // log
   const lg=$('log');lg.textContent='';
-  for(const s of(mode==='title'?['Somewhere below, gold. Somewhere below that, worse.','Twenty levels down, a dead king wears a crown.']:showMap?['U up   D down   F fountain   T throne','A altar  P pit  X teleporter  C cube  K king','Gaps in walls are doors. The arrow is you.']:lines)){const e=document.createElement('div');e.textContent=s;lg.appendChild(e)}
+  for(const s of(mode==='title'?['Somewhere below, gold. Somewhere below that, worse.','Twenty levels down, a dead king wears a crown.']:showMap?['U up   D down   F fountain   T throne','A altar  P pit  X teleporter  C cube  K king',lvl2()?'$ hoard  Box: strongbox  Bar: furniture  Gap: door':'Gaps in walls are doors. The arrow is you.']:lines)){const e=document.createElement('div');e.textContent=s;lg.appendChild(e)}
   // pad
   cur=buttons();const pad=$('pad');pad.textContent='';
   cur.forEach(b=>{const e=document.createElement('button');e.type='button';if(b){e.textContent=b.t;if(b.hot)e.className='hot';if(b.wide)e.className='wide';e.onclick=()=>{if(busy)return;wake();e.blur();b.f()}}else{e.disabled=true;e.textContent='·'}pad.appendChild(e)});
