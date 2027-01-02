@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nerdica's mini-games</title>
 <meta name="theme-color" content="#2a2450">
-<meta name="description" content="Small browser games by Nerdica: Hollowdeep, a wireframe dungeon crawl; Regolith, a vector moon lander; Gamblelands, a turn-based territory war; Lumenor, a tiny island quest; Tradevector, a space trading run. Champion Quest, a dungeon board game; Longshot, an artillery duel. Work in progress: Underdeck, Stop the Press.">
+<meta name="description" content="Small browser games by Nerdica: Hollowdeep, a first-person dungeon crawl; Regolith, a vector moon lander; Gamblelands, a turn-based territory war; Lumenor, a tiny island quest; Tradevector, a space trading run. Champion Quest, a dungeon board game; Longshot, an artillery duel. Work in progress: Underdeck, Stop the Press.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Cpath d='M1 1h14v14H1zM5 5h6v6H5zM1 1l4 4M15 1l-4 4M1 15l4-4M15 15l-4-4' fill='none' stroke='%2333ff66'/%3E%3C/svg%3E">
 <style>
 /* pixel art: filled panels with stepped corners on a night ground. Sections are separate grounds with a dithered edge; nothing is outlined.
@@ -105,7 +105,7 @@ h1 span{white-space:nowrap}
    The stills are in the tone colour; a picture moves, in full colour, while the mouse is over its card. */
 const GAMES=[
   {slug:'hollowdeep',title:'HOLLOWDEEP',
-   blurb:'A wireframe dungeon crawl. Twenty levels down, a dead king wears a crown. Pick fighter, mage or thief, haul gold back to the Inn, and bring the crown home. Death is permanent.',
+   blurb:'A first-person dungeon crawl. Twenty levels down, a dead king wears a crown. Pick fighter, mage or thief, haul gold back to the Inn, and bring the crown home. Death is permanent.',
    tags:'DUNGEON CRAWL · 1 PLAYER · TOUCH OR KEYS'},
   {slug:'regolith',title:'REGOLITH',
    blurb:'A vector moon lander. Feather the thrust, cancel the drift and set down on a pad before the fuel runs out. Narrow pads pay more.',
@@ -179,11 +179,12 @@ document.getElementById('tone').onclick=()=>{hue=(hue+1)%HUES.length;try{localSt
    A game listed in REAL keeps its picture as the cover, and while it moves the card shows the game itself: a recorded game, drawn by
    the game's own pixel.js, so it cannot differ from what the player gets. That file is fetched once the card is near the screen.
    A touch screen has no rollover, so there the cover carries a small screen from the game, in full colour, and a tap plays the recording. */
-const REAL={castaway:{src:'castaway/pixel.js?v=1',art:()=>typeof CastawayArt==='undefined'?null:CastawayArt,best:8}};   // best: the moment shown when nothing may move
+const REAL={castaway:{src:'castaway/pixel.js?v=1',art:()=>typeof CastawayArt==='undefined'?null:CastawayArt,best:8},
+  hollowdeep:{src:'hollowdeep/pixel.js?v=1',art:()=>typeof HollowdeepArt==='undefined'?null:HollowdeepArt,best:12}};   // best: the moment shown when nothing may move
 const noHover=!!window.matchMedia&&matchMedia('(hover: none)').matches;
 function realArt(slug){const R=REAL[slug];if(!R)return null;if(!R.asked){R.asked=true;const e=document.createElement('script');e.src=R.src;e.onload=pictures;document.head.appendChild(e)}return R.art()}
-/* rows 5 to 225 of the game's 320 by 230, which is the shape of a card */
-function gamePic(d,A){const c=document.createElement('canvas');c.width=A.W;c.height=220;const g=c.getContext('2d'),im=g.createImageData(A.W,220);new Uint32Array(im.data.buffer).set(d.subarray(5*A.W,225*A.W));g.putImageData(im,0,0);return c}
+/* the middle 220 rows of the game's picture, 320 across, which is the shape of a card */
+function gamePic(d,A){const c=document.createElement('canvas');c.width=A.W;c.height=220;const g=c.getContext('2d'),im=g.createImageData(A.W,220);new Uint32Array(im.data.buffer).set(d.subarray((A.H-220>>1)*A.W,((A.H-220>>1)+220)*A.W));g.putImageData(im,0,0);return c}
 function playReal(cv,A,sec,held){const k=Math.min(3,Math.max(2,Math.ceil(cv.clientWidth*(window.devicePixelRatio||1)/A.W))),W=A.W*k,H=220*k;if(cv.width!==W){cv.width=W;cv.height=H}
   const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=false;g.drawImage(gamePic(held?A.paint(held,0):A.clip(sec),A),0,0,W,H);
   g.font=`${8*k}px "Press Start 2P","Courier New",monospace`;const n=held?held.n:A.at();g.fillStyle='#0d0b1a';g.fillRect(6*k,5*k,g.measureText(n).width+7*k,14*k);g.fillStyle='#ffdc6b';g.fillText(n,10*k,16*k)}

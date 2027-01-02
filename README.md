@@ -11,7 +11,7 @@ public/
   404.html               not-found page
   sync.js                optional accounts: sign-in and copies of saves
   account/index.html     the sign-in page
-  hollowdeep/index.html  Hollowdeep, a wireframe dungeon crawl
+  hollowdeep/index.html  Hollowdeep, a first-person dungeon crawl
   regolith/index.html    Regolith, a vector moon lander
   marchlands/index.html  Gamblelands, a turn-based territory war (was Marchlands; the address and setting names stay marchlands)
   skerry/index.html      Lumenor, a tiny top-down island quest (was Skerry; the address and save names stay skerry)
@@ -68,7 +68,12 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
   about the rules, so a new state has to be drawn in both. In the pixel look TONE colours the title, buttons and plain text, and the picture keeps its own colours.
   The game changes at once and the picture catches up: `Stage` in `pixel.js` walks the figure along the ways listed in `ROAM` and fades in the rest.
   A new action in a place can have its own spot there. With reduced motion, and in GREEN PHOSPHOR, the picture changes at once.
-- The home page's Castaway card shows the game itself while it moves: `CLIP` in `pixel.js` holds states recorded from a real game, painted by the same code
+- Hollowdeep has the same two looks, kept as `hollowdeep.look` (`LOOKS` in its `index.html`, switch on the title screen, under HELP, or with L there).
+  Its `pixel.js` draws the walls by casting a ray for each column from the same eye point as the line drawing, so both looks agree square for square.
+  Creatures are modelled from rounded parts on the line drawing's own 20 by 20 grid (`MONSTERS`); things in the dungeon are in `THINGS`, spells in `SPELL`.
+  The game hands over its state (`view()` in `index.html`) and says what a monster just did (`did()`); `Stage` glides, turns and fades to it. A new monster,
+  feature or spell has to be drawn in both looks.
+- The home page's Castaway and Hollowdeep cards show the game itself while they move: `CLIP` in each `pixel.js` holds states recorded from a real game, painted by the same code
   (`REAL` in `public/index.html`). To do the same for another game, give it a file like that and add it to `REAL`.
   When `pixel.js` changes, raise its `v=` number in both `index.html` files.
 - A custom domain is added in the Firebase console under Hosting.
