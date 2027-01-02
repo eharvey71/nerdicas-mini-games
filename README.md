@@ -73,6 +73,7 @@ or a preview channel: `firebase hosting:channel:deploy preview`.
   Creatures are modelled from rounded parts on the line drawing's own 20 by 20 grid (`MONSTERS`); things in the dungeon are in `THINGS`, spells in `SPELL`.
   The game hands over its state (`view()` in `index.html`) and says what a monster just did (`did()`); `Stage` glides, turns and fades to it. A new monster,
   feature or spell has to be drawn in both looks.
+- Hollowdeep's levels are made again from `g.seed` each time, so a change to how they are made needs a new `g.plan`. Plan 2 (`hang()`) hangs doors only where they close something off; a delve without `g.plan` keeps the levels it began with
 - The home page's Castaway and Hollowdeep cards show the game itself while they move: `CLIP` in each `pixel.js` holds states recorded from a real game, painted by the same code
   (`REAL` in `public/index.html`). To do the same for another game, give it a file like that and add it to `REAL`.
   When `pixel.js` changes, raise its `v=` number in both `index.html` files.

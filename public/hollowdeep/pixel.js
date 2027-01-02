@@ -694,24 +694,25 @@ function still(s){const q=new Stage();q.set(s);q.now=0;return q.frame(s,0)}
 /* ---------- the home page's clip: a recorded game ----------
    CLIP holds states saved from the game as it was played, in order: a mage's first steps and, later, a dragon on level 9. cast: the spell that led
    to a state; up: a level gained. FLOORS are the walls of the two levels, three squares to a letter, and what stands where. */
-const FLOORS={1:['nnnnnnmdhbaandbjndzmakebamadjdajtwqjynsabcjpnjskapnjncnnedgawmqhjaanaabahjhjannfdvjbmbaedakdjaajdjamjmbjadpfehbkakbomksmvsdnjjasbnadoa','jbgajazedmwmpeveckcbkdgtdhkadkcbjdjedjdnjkqlaanaajjdkwaavjjdjbkhakebfmmadvnbjcfbolnjaaekafjnammbanbsmdbaakheaaaxmeedjaejmhjbgknedgsagj',{7:'T',21:'A',35:'X',55:'D',60:'P',71:'D',95:'U',154:'C',199:'D',210:'U',238:'F',244:'P',250:'X',273:'F',315:'P',372:'U'}],9:['nnnnnnmfdnnmmbjjhdnafpdbdajajmmaakmpajjmbbkfgnajmkaneaqakotjAjbmajajeqskjjmmasjaaeyamnmkdsabdcamjbsddvdjsbjnpkjmekvglbhdnebjhbamalckja','mdaaavbbujhbbmeevkdfnkjmdnkjajjnjdkkmnkamdhddaekaqetcejmabnbjmdtpsnajanabesadjpajvdwaabkvvjnpdmjdombjjkkmmblajwgpdabbjcbjjmdeabaaglaaa',{44:'P',106:'X',107:'X',111:'C',128:'F',158:'D',168:'U',211:'D',218:'P',263:'A',277:'F',323:'U',329:'D',353:'P',389:'T'}]};
+const FLOORS={1:['nnnnnnmdrdmmjdandfvbeajjbnaammjvdjnjdbadetdmnjjnmadvmeaejnvadjdejmpjkngmdkeajefbmnddmdjjbebddajkanalmdbkscjdbbmkdanjvejglmkbnmkjbkjbaa','pbdcadbkkbdkwmkjakjmmdjknhedbdkknedamjhjjdnbkaehadlkkmkddsjmmkddkdkdkanhdddbdjnckbdljaekjdeabmbbaskdnbbgnnejeehanmjtjjsdjddfjdkadcbdaa',{16:'U',38:'D',41:'D',47:'P',80:'X',89:'D',131:'C',179:'U',196:'P',210:'U',250:'F',268:'A',284:'X',311:'T',342:'F',359:'P'}],9:['nnnnnnmbdcoeabmfjedjajmkedjjjkebejmdaeedalnkejgmjbmdbeemblejguogkelnsbckmcbjnmddjnbabdjjkfoaeamjavkbmmaadwjnaemdbwsjddgjdeeskeabdabbaa','kjeadtbjdkkdmnbpqaakmaaajjkbedadfejjedanmefbcekasndksmmjnbjamebbkaebdmmkbemajpajqaedndekdkmnmmjdmbddljnamnebepjbkmebkadbmajbaaejajjmbs',{2:'X',16:'P',26:'T',28:'P',40:'D',103:'D',119:'F',134:'U',143:'U',153:'C',181:'D',245:'X',271:'F',273:'A',357:'P'}]};
 const CLIP=[
   {mode:'inn',depth:1,x:10,y:10,dir:0,deed:{n:0,k:''}},
   {mode:'explore',depth:1,x:10,y:10,dir:0,deed:{n:0,k:''}},
   {mode:'explore',depth:1,x:10,y:9,dir:0,deed:{n:0,k:''}},
-  {mode:'explore',depth:1,x:10,y:8,dir:0,deed:{n:0,k:''}},
-  {mode:'explore',depth:1,x:10,y:8,dir:3,deed:{n:0,k:''}},
-  {mode:'combat',depth:1,x:9,y:8,dir:3,mon:{id:11,a:'goblin',hp:2,sleep:0},was:{id:11,hp:2},deed:{n:1,k:'hit'}},
-  {mode:'chest',depth:1,x:9,y:8,dir:3,was:{id:11,hp:-7},deed:{n:1,k:'hit'},cast:'DART'},
-  {mode:'explore',depth:1,x:9,y:8,dir:3,was:{id:11,hp:-7},deed:{n:2,k:'open'}},
+  {mode:'explore',depth:1,x:10,y:9,dir:1,deed:{n:0,k:''}},
+  {mode:'explore',depth:1,x:11,y:9,dir:1,deed:{n:0,k:''}},
+  {mode:'explore',depth:1,x:11,y:9,dir:2,deed:{n:0,k:''}},
+  {mode:'explore',depth:1,x:11,y:10,dir:2,deed:{n:0,k:''}},
+  {mode:'explore',depth:1,x:11,y:11,dir:2,deed:{n:0,k:''}},
+  {mode:'combat',depth:1,x:11,y:12,dir:2,mon:{id:11,a:'goblin',hp:6,sleep:0},was:{id:11,hp:6},deed:{n:0,k:''}},
+  {mode:'chest',depth:1,x:11,y:12,dir:2,was:{id:11,hp:-3},deed:{n:0,k:''},cast:'DART'},
+  {mode:'explore',depth:1,x:11,y:12,dir:2,was:{id:11,hp:-3},deed:{n:1,k:'open'}},
   {mode:'explore',depth:9,x:10,y:10,dir:0,deed:{n:100,k:''}},
   {mode:'explore',depth:9,x:10,y:9,dir:0,deed:{n:100,k:''}},
-  {mode:'explore',depth:9,x:10,y:9,dir:3,deed:{n:100,k:''}},
-  {mode:'explore',depth:9,x:9,y:9,dir:3,deed:{n:100,k:''}},
-  {mode:'combat',depth:9,x:8,y:9,dir:3,mon:{id:21,a:'dragon',hp:86,sleep:0},was:{id:21,hp:86},deed:{n:100,k:''}},
-  {mode:'combat',depth:9,x:8,y:9,dir:3,mon:{id:21,a:'dragon',hp:54,sleep:0},was:{id:21,hp:54},deed:{n:101,k:'fire'},cast:'BLAZE'},
-  {mode:'combat',depth:9,x:8,y:9,dir:3,mon:{id:21,a:'dragon',hp:7,sleep:0},was:{id:21,hp:7},deed:{n:102,k:'fire'},cast:'STORM'},
-  {mode:'explore',depth:9,x:8,y:9,dir:3,was:{id:21,hp:-28},deed:{n:102,k:'fire'},cast:'BLAZE',up:1}];
+  {mode:'combat',depth:9,x:10,y:8,dir:0,mon:{id:21,a:'dragon',hp:78,sleep:0},was:{id:21,hp:78},deed:{n:100,k:''}},
+  {mode:'combat',depth:9,x:10,y:8,dir:0,mon:{id:21,a:'dragon',hp:51,sleep:0},was:{id:21,hp:51},deed:{n:101,k:'fire'},cast:'BLAZE'},
+  {mode:'combat',depth:9,x:10,y:8,dir:0,mon:{id:21,a:'dragon',hp:10,sleep:0},was:{id:21,hp:10},deed:{n:102,k:'fire'},cast:'STORM'},
+  {mode:'explore',depth:9,x:10,y:8,dir:0,was:{id:21,hp:-23},deed:{n:102,k:'fire'},cast:'BLAZE',up:1}];
 const LEVEL={};for(const k in FLOORS){const un=s=>{const o=[];for(const ch of s){const v='abcdefghijklmnopqrstuvwxyzA'.indexOf(ch);o.push(v/9|0,(v/3|0)%3,v%3)}return Uint8Array.from(o.slice(0,N*N))};LEVEL[k]={wn:un(FLOORS[k][0]),ww:un(FLOORS[k][1]),feat:FLOORS[k][2]}}
 const CASTS={DART:.38,BLAZE:.8,STORM:.7};
 for(const c of CLIP){c.lv=LEVEL[c.depth];c.n=c.mode==='inn'?'THE INN':'DEPTH '+c.depth}

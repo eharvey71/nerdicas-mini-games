@@ -180,7 +180,7 @@ document.getElementById('tone').onclick=()=>{hue=(hue+1)%HUES.length;try{localSt
    the game's own pixel.js, so it cannot differ from what the player gets. That file is fetched once the card is near the screen.
    A touch screen has no rollover, so there the cover carries a small screen from the game, in full colour, and a tap plays the recording. */
 const REAL={castaway:{src:'castaway/pixel.js?v=1',art:()=>typeof CastawayArt==='undefined'?null:CastawayArt,best:8},
-  hollowdeep:{src:'hollowdeep/pixel.js?v=1',art:()=>typeof HollowdeepArt==='undefined'?null:HollowdeepArt,best:12}};   // best: the moment shown when nothing may move
+  hollowdeep:{src:'hollowdeep/pixel.js?v=2',art:()=>typeof HollowdeepArt==='undefined'?null:HollowdeepArt,best:14}};   // best: the moment shown when nothing may move
 const noHover=!!window.matchMedia&&matchMedia('(hover: none)').matches;
 function realArt(slug){const R=REAL[slug];if(!R)return null;if(!R.asked){R.asked=true;const e=document.createElement('script');e.src=R.src;e.onload=pictures;document.head.appendChild(e)}return R.art()}
 /* the middle 220 rows of the game's picture, 320 across, which is the shape of a card */

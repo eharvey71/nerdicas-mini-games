@@ -119,7 +119,7 @@ html.px{--bg:#0d0b1a;--n1:#1b1735;--n2:#2f2858;--ink:#efeaff;
 </div>
 </div>
 <!-- the pixel art. Raise the number when pixel.js changes, here and in the home page -->
-<script src="pixel.js?v=1"></script>
+<script src="pixel.js?v=2"></script>
 <script>
 "use strict";
 /* wide screens get a two-column layout; these help every sizing routine */
@@ -192,6 +192,41 @@ function edge(lv,x,y,dir){
   return x===N-1?1:lv.ww[y*N+x+1];
 }
 function setEdge(lv,x,y,dir,v){if(dir===0)lv.wn[y*N+x]=v;else if(dir===2)lv.wn[(y+1)*N+x]=v;else if(dir===3)lv.ww[y*N+x]=v;else lv.ww[y*N+x+1]=v}
+/* Doors, plan 2. A door always closes something off: with every door shut, no door has the same place on both sides of it.
+   shut() hangs a door on every way into an area, so it serves any closed area, a room included. */
+const FAR=9,AREAS=18;
+// where each square leads in the four directions, or -1 for a wall
+function ways(lv){const w=new Int16Array(N*N*4);for(let c=0;c<N*N;c++)for(let i=0;i<4;i++)w[c*4+i]=edge(lv,c%N,c/N|0,i)===1?-1:c+DIRS[i][0]+DIRS[i][1]*N;return w}
+// steps from a to the square next to it without going straight there; Infinity when there is no other way
+function wayRound(w,a,b){
+  const s=new Int16Array(N*N).fill(-1),q=[a];s[a]=0;
+  for(const c of q){if(c===b)return s[c];for(let i=0;i<4;i++){const n=w[c*4+i];if(n>=0&&s[n]<0&&(c!==a||n!==b)){s[n]=s[c]+1;q.push(n)}}}
+  return Infinity;
+}
+// the steps that are the only way to a part of the level, with the step between p and q walled up: [from, to, the part behind it]
+function necks(w,p,q){
+  const at=new Int16Array(N*N),low=new Int16Array(N*N),seq=[],out=[];let n=0;
+  const go=(a,from)=>{at[a]=low[a]=++n;seq.push(a);
+    for(let i=0;i<4;i++){const b=w[a*4+i];if(b<0||b===from||(a===p&&b===q)||(a===q&&b===p))continue;
+      if(at[b])low[a]=Math.min(low[a],at[b]);else{const k=n;go(b,a);low[a]=Math.min(low[a],low[b]);if(low[b]>k)out.push([a,b,k,n])}}};
+  go(START*N+START,-1);return out.map(([a,b,k,e])=>[a,b,seq.slice(k,e)]);
+}
+function shut(lv,area){const s=new Set(area);for(const c of area)for(let i=0;i<4;i++){const x=c%N,y=c/N|0;if(edge(lv,x,y,i)!==1&&!s.has(c+DIRS[i][0]+DIRS[i][1]*N))setEdge(lv,x,y,i,2)}}
+function hang(lv,ri){
+  // a door that could be walked round in a few steps becomes plain wall; the others stand open until they are needed
+  for(let c=0;c<N*N;c++)for(const i of[0,3])if(edge(lv,c%N,c/N|0,i)===2)setEdge(lv,c%N,c/N|0,i,wayRound(ways(lv),c,c+DIRS[i][0]+DIRS[i][1]*N)<FAR?1:0);
+  // the areas a door could close: one way in, or two that are well apart
+  const w=ways(lv),areas=[],add=(a,...d)=>{if(a.length>1&&a.length<=40)areas.push([a,d])},base=necks(w,-1,-1),only=new Set(base.map(([a,b])=>a*1000+b));
+  for(const [a,b,part] of base)add(part,a,b);
+  for(let c=0;c<N*N;c++)for(const i of[0,3]){
+    const to=w[c*4+i];if(to<0||only.has(c*1000+to)||only.has(to*1000+c)||wayRound(w,c,to)<FAR)continue;
+    for(const [a,b,part] of necks(w,c,to)){if(only.has(a*1000+b)||wayRound(w,a,b)<FAR)continue;
+      const s=new Set(part);add(part.length<=N*N/2?part:[...Array(N*N).keys()].filter(q=>!s.has(q)),a,b,c,to)}
+  }
+  // no square gets two doors
+  const used=new Set();
+  for(let k=0;k<AREAS&&areas.length;){const [a,d]=areas.splice(ri(areas.length),1)[0];if(new Set(d).size<d.length||d.some(q=>used.has(q)))continue;shut(lv,a);d.forEach(q=>used.add(q));k++}
+}
 function genLevel(dp){
   const r=mulberry(g.seed*131+dp*7919),ri=n=>Math.floor(r()*n);
   const lv={wn:new Uint8Array(N*N).fill(1),ww:new Uint8Array(N*N).fill(1),feat:{}};
@@ -207,6 +242,7 @@ function genLevel(dp){
     if(edge(lv,x,y,dir)===1&&r()<.22)setEdge(lv,x,y,dir,0);
     if(edge(lv,x,y,dir)===0&&r()<.12)setEdge(lv,x,y,dir,2);
   }
+  if(g.plan)hang(lv,ri);   // a delve begun before plan 2 keeps the doors it was made with
   const put=(t,n)=>{for(let i=0;i<n;i++){let c,tries=0;do{c=ri(N*N)}while((lv.feat[c]||c===START*N+START)&&tries++<50);lv.feat[c]=t}};
   if(dp===1)lv.feat[START*N+START]='U';
   if(dp<MAXL){put('D',3);put('P',3)}
@@ -341,7 +377,7 @@ function loadGame(){
 }
 function roll(){
   const r=()=>d(6)+d(6)+d(6);
-  g={seed:rnd(1,2147483646),str:r(),int:r(),dex:r(),con:r(),lvl:1,xp:0,gold:0,depth:1,x:START,y:START,dir:0,sw:0,ar:0,sh:0,rp:0,regen:0,boots:0,pot:1,scr:0,elx:0,wand:0,amu:0,ward:0,steps:0,kills:0};
+  g={seed:rnd(1,2147483646),str:r(),int:r(),dex:r(),con:r(),lvl:1,xp:0,gold:0,depth:1,x:START,y:START,dir:0,sw:0,ar:0,sh:0,rp:0,regen:0,boots:0,pot:1,scr:0,elx:0,wand:0,amu:0,ward:0,steps:0,kills:0,plan:2};
   g.mhp=g.hp=12+d(8)+Math.max(0,bonus(g.con));g.msp=g.sp=Math.max(1,2+bonus(g.int));levels={};seen={};
 }
 function newGame(){roll();mode='create';lines=[];log('FIGHTER: tough, slow to learn spells.');log('MAGE: frail, strong magic.');log('THIEF: slippery, beats traps, more gold.');log('Pick a class, or roll again.');render()}
